@@ -33,6 +33,7 @@ export class KhachHangController {
     await this.conn.limit(r.ip || 'unknown', 'options', 120);
     return this.rooms.options();
   }
+  @Get('gioi-thieu') async catalog(@Req() r:Request){await this.conn.limit(r.ip||'unknown','catalog',60);return this.rooms.catalog();}
   @Get('phong') async search(
     @Req() r: Request,
     @Query() q: Record<string, unknown>,
@@ -47,6 +48,10 @@ export class KhachHangController {
     await this.conn.limit(r.ip || 'unknown', 'quote', 60);
     return this.rooms.quote(x || {});
   }
+  @Get('combo-noi-bat') async featuredCombos(@Req() r: Request, @Query() q: Record<string, unknown>) {
+    await this.conn.limit(r.ip || 'unknown', 'featured-combos', 60);
+    return this.rooms.featuredCombos(q);
+  }
   @Post('combo') async combos(
     @Req() r: Request,
     @Body() x: Record<string, unknown>,
@@ -60,6 +65,10 @@ export class KhachHangController {
   ) {
     await this.conn.limit(r.ip || 'unknown', 'book', 3, 600);
     return this.rooms.create(x || {}, r.headers.authorization);
+  }
+  @Get('gio-hang/so-don') async cartCount(@Req() r:Request) {
+    await this.conn.limit(r.ip||'unknown','cart-count',60);
+    return this.rooms.cartCount(r.headers.authorization);
   }
   @Get('don-cua-toi') async history(@Req() r: Request) {
     await this.conn.limit(r.ip || 'unknown', 'history', 60);
@@ -145,6 +154,10 @@ export class KhachHangController {
       before,
       around,
     );
+  }
+  @Post('chat/:id/ai') async aiMode(@Req() r:Request,@Param('id') id:string,@Body() b:Record<string,unknown>){
+    await this.conn.limit(r.ip||'unknown','chat-ai-mode',30);
+    return this.chat.aiMode(id,b?.che_do,r.headers.authorization,r.headers['x-guest-chat'] as string);
   }
   @Post('chat/:id/tep')
   @UseInterceptors(

@@ -1,0 +1,7 @@
+{
+  "private": true,
+  "scripts": {
+    "web": "npm --prefix trang-web run dev",
+    "server": "npm --prefix may-chu run start:dev"
+  }
+}

@@ -1,3 +1,5 @@
+import {nhanKhoa,xongKhoa} from './khoa-yeu-cau.sql.js';
+import {traVoucher,luuVoucher} from './voucher.sql.js';
 import {soTienDaGhiNhan} from './thanh-toan-don.js';
 import {TRANG_THAI_PHONG} from './trang-thai-phong.sql.js';
 import {COMBO_THEO_PHONG} from './combo.input.js';
@@ -14,7 +16,7 @@ export class LichPhongService{
  private async db(){const c=new Client({connectionString:process.env.DATABASE_URL,ssl:{rejectUnauthorized:true},connectionTimeoutMillis:5000,query_timeout:8000});await c.connect();return c;}
  private validId(v:string){if(!UUID.test(v))throw new BadRequestException('ID không hợp lệ');}
  private dates(start:string,end:string){const a=new Date(start),b=new Date(end);if(!Number.isFinite(a.getTime())||!Number.isFinite(b.getTime())||a>=b||b.getTime()-a.getTime()>90*86400000)throw new BadRequestException('Khoảng thời gian không hợp lệ hoặc dài quá 90 ngày');return [a.toISOString(),b.toISOString()];}
- private failure(e:unknown):never{const code=(e as {code?:string})?.code;if(code==='42P01'||code==='42703')throw new ServiceUnavailableException('Database chưa đồng bộ phiên bản mới. Trong thư mục may-chu, chạy npm.cmd run db:dong-bo-dat-phong và npm.cmd run db:dong-bo-combo, sau đó khởi động lại backend. Nếu migration báo lỗi, cần xử lý lỗi đó trước khi mở Lịch hoặc Đơn đặt phòng.');if(code==='23P01'||code==='23505'||code==='P0001')throw new ConflictException('Khoảng thời gian đã có khóa hoặc đơn đặt phòng');throw e;}
+ private failure(e:unknown):never{const code=(e as {code?:string})?.code;if(code==='42P01'||code==='42703')throw new ServiceUnavailableException('Database chưa đồng bộ phiên bản mới. Trong thư mục may-chu, chạy npm.cmd run db:dong-bo-dat-phong và npm.cmd run db:dong-bo-combo, sau đó khởi động lại backend. Nếu migration báo lỗi, cần xử lý lỗi đó trước khi mở Lịch hoặc Đơn đặt phòng.');if(code==='23P01'||code==='23505'||code==='P0001')throw new ConflictException('Khoảng thời gian đã có khóa, đơn đặt phòng hoặc chưa cách đơn khác đủ 30 phút');throw e;}
  async calendar(uid:string,branch:string,start:string,end:string){await this.admin.kiemTraTrang(uid,'lich|dat-phong');if(branch)this.validId(branch);const [a,b]=this.dates(start,end);const c=await this.db();try{
  const rooms=await c.query('SELECT p.id,p.ma_phong,p.ten_phong,p.homestay_id,p.loai_phong_id,h.ten_homestay,p.gia_moi_dem,p.gia_moi_gio,p.gia_moi_ngay,p.gia_phu_thu_gio,p.so_gio_toi_thieu,p.trang_thai_van_hanh,'+TRANG_THAI_PHONG+' AS trang_thai_hien_thi FROM public.phong p JOIN public.homestay h ON h.id=p.homestay_id WHERE ($1::uuid IS NULL OR p.homestay_id=$1) ORDER BY h.ten_homestay,p.ma_phong',[branch||null]);
  const ids=rooms.rows.map(x=>x.id);if(!ids.length)return {phong:[],khoa:[],dat_phong:[],gia:[]};
@@ -75,11 +77,13 @@ export class LichPhongService{
   if(!Number.isInteger(guests)||guests<1||guests>100)throw new BadRequestException('Số khách phải là số nguyên từ 1 đến 100');
   if(!Number.isSafeInteger(amount)||amount<0||amount>1e12)throw new BadRequestException('Tiền phòng phải là số nguyên VND từ 0 đến 1.000.000.000.000');
   // Đơn được tạo tại API quản trị luôn xác nhận, không tin trạng thái từ client.
+  const requestId=String(x.khoa_yeu_cau||randomUUID());this.validId(requestId);
   const state='Đã xác nhận',payment=String(x.trang_thai_thanh_toan||'Chưa thanh toán');
   if(!['Chưa thanh toán','Cọc','Đủ'].includes(payment))throw new BadRequestException('Trạng thái thanh toán không hợp lệ');
-  const paidAmount=soTienDaGhiNhan(payment,x.tien_da_thanh_toan,amount);
+  let paidAmount=soTienDaGhiNhan(payment,x.tien_da_thanh_toan,amount);
   const c=await this.db();try{
    await c.query('BEGIN');
+   const idem=await nhanKhoa(c,uid,'',requestId,x,'quan_tri_tao_dat_phong');if(idem.ket_qua){await c.query('COMMIT');return idem.ket_qua;}
    const selected=await c.query('SELECT p.*,'+TRANG_THAI_PHONG+' AS trang_thai_hien_thi,l.suc_chua,h.trang_thai AS trang_thai_chi_nhanh FROM public.phong p JOIN public.loai_phong l ON l.id=p.loai_phong_id JOIN public.homestay h ON h.id=p.homestay_id WHERE p.id=$1 FOR UPDATE OF p',[room]);
    if(!selected.rowCount)throw new BadRequestException('Không tìm thấy phòng');
    const o=selected.rows[0],flag=kind==='Theo giờ'?'cho_dat_theo_gio':kind==='Theo ngày'?'cho_dat_theo_ngay':'cho_dat_theo_dem';
@@ -90,13 +94,17 @@ export class LichPhongService{
    const hours=kiemTraCauHinhGio(config.rows[0]?.khung_gio);
    kiemTraThoiGianDat(kind,start,end,hours,Number(o.so_gio_toi_thieu));
    if(comboId){const combo=await c.query(COMBO_THEO_PHONG+" AND co.trang_thai='Đang bán' AND (co.bat_dau IS NULL OR co.bat_dau<=$4) AND (co.ket_thuc IS NULL OR co.ket_thuc>=$5) AND (co.so_gio_bao_gom IS NULL OR $6='Theo giờ') FOR SHARE OF co",[comboId,o.homestay_id,room,start.toISOString(),end.toISOString(),kind]);if(!combo.rowCount)throw new BadRequestException('Combo không áp dụng cho phòng, kiểu đặt hoặc thời gian đã chọn');}
+   const voucher=await traVoucher(c,x.ma_voucher,o.homestay_id,amount,undefined,true);
+   paidAmount=soTienDaGhiNhan(payment,x.tien_da_thanh_toan,amount-(voucher?.tien_giam||0));
    const customer=await c.query('SELECT id FROM public.nguoi_dung WHERE so_dien_thoai=$1 LIMIT 1',[phone]);
    const code='DP'+randomUUID().replace(/-/g,'').toUpperCase();
    const snapshot={so_gio_toi_thieu:o.so_gio_toi_thieu,gia_moi_gio:o.gia_moi_gio,gia_moi_ngay:o.gia_moi_ngay,gia_moi_dem:o.gia_moi_dem,gia_phu_thu_gio:o.gia_phu_thu_gio,khung_gio:hours,tien_phong_chot:amount,nguoi_tao_id:uid};
    const r=await c.query(`INSERT INTO public.dat_phong(ma_dat_phong,ten_don,nguoi_dung_id,homestay_id,phong_id,hinh_thuc_dat,nhan_phong_luc,tra_phong_luc,so_khach,trang_thai,tien_phong,het_han_giu_cho,ghi_chu,so_dien_thoai_dat,nguon_dat,can_xac_nhan_lai,trang_thai_thanh_toan,combo_id,cau_hinh_gia_chot)
     VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,NULL,$12,$13,'quan_tri',false,$14,$15,$16::jsonb) RETURNING id,ma_dat_phong,ten_don,hinh_thuc_dat`,
     [code,name,customer.rows[0]?.id??null,o.homestay_id,room,kind,start.toISOString(),end.toISOString(),guests,state,amount,String(x.ghi_chu||'').slice(0,2000),phone,payment,comboId||null,JSON.stringify(snapshot)]);
+   if(voucher)await luuVoucher(c,r.rows[0].id,voucher);
    await c.query('UPDATE public.dat_phong SET xac_nhan_luc=now(),nguoi_xac_nhan_id=$1,tien_da_thanh_toan=$3 WHERE id=$2',[uid,r.rows[0].id,paidAmount]);
+   await xongKhoa(c,idem.id,r.rows[0]);
    await c.query('COMMIT');return r.rows[0];
   }catch(e){await c.query('ROLLBACK');this.failure(e);}finally{await c.end();}
  }
