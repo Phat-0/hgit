@@ -22,6 +22,7 @@ cd hgit
 
 ### Tài khoản kiểm thử
 
+tài khoản kiểm thử onthinhphat@gmail.com mk 123451234
 Tạo tài khoản khách bằng chức năng **Tạo tài khoản** trên web. Dùng hai email kiểm thử khác nhau nếu kiểm tra đặt trùng. Hoàn tất xác nhận email theo thiết lập Supabase.
 
 Để tạo quản trị viên đầu tiên, tạo một người dùng email đã xác nhận trong **Supabase → Authentication → Users**, sao chép UUID rồi thay giá trị mẫu trong SQL dưới đây. Mật khẩu do người cài đặt tự đặt.
