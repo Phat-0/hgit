@@ -14,7 +14,8 @@ export type KetQuaDatPhong = {
   ma_dat_phong: string;
   tong_tien: number | string;
   trang_thai: string;
-  het_han_giu_cho: string;
+  het_han_giu_cho: string | null;
+  thanh_toan_qr?: { anh_png: string; ten_chu_tai_khoan: string; so_tai_khoan: string; noi_dung: string };
 };
 export type MucDatPhong = {
   room?: PhongKhach;
@@ -110,6 +111,24 @@ export default function DatPhongKhach({
       so_khach: guests,
       ghi_chu: "",
     });
+  useEffect(() => {
+    if (!token) return;
+    const controller = new AbortController();
+    void fetch("/api/xac-thuc/ho-so", {
+      headers: { Authorization: "Bearer " + token },
+      signal: controller.signal,
+    }).then(async response => {
+      if (!response.ok) return;
+      const profile = await response.json();
+      if (controller.signal.aborted) return;
+      setForm(current => ({
+        ...current,
+        ten_khach: current.ten_khach || profile.ho_ten || "",
+        so_dien_thoai: current.so_dien_thoai || profile.so_dien_thoai || profile.dien_thoai_tai_khoan || "",
+      }));
+    }).catch(() => {});
+    return () => controller.abort();
+  }, [token]);
   const allRooms = rooms.filter(
       (p) => !target.roomIds || target.roomIds.includes(p.id),
     ),
@@ -183,6 +202,13 @@ export default function DatPhongKhach({
     closeRef = useRef(onClose),
     busyRef = useRef(false),
     hiddenRef = useRef(hidden);
+  const guestDialog = useRef<HTMLDialogElement>(null);
+  const askGuest = !token && guestConfirm && !hidden;
+  useEffect(() => {
+    const popup = guestDialog.current;
+    if (askGuest && popup && !popup.open) popup.showModal();
+    return () => popup?.close();
+  }, [askGuest]);
   const unavailable = !!request.q && conflictKey === serialized;
   const conflictMessage = "Lịch của bạn đã được đặt, xin vui lòng chọn lại.";
   closeRef.current = onClose;
@@ -259,7 +285,7 @@ export default function DatPhongKhach({
     document.body.style.overflow = "hidden";
     dialog.current?.querySelector<HTMLButtonElement>("button")?.focus();
     const listener = (e: KeyboardEvent) => {
-      if (hiddenRef.current) return;
+      if (hiddenRef.current || guestDialog.current?.open) return;
       if (e.key === "Escape" && !busyRef.current) closeRef.current();
       if (e.key === "Tab") {
         const nodes = Array.from(
@@ -409,11 +435,12 @@ export default function DatPhongKhach({
             <small>Đặt phòng HomeStay</small>
             <h2 id="kh-reserve-title">Chọn lịch nghỉ của bạn</h2>
           </div>
-          {unavailable && (
-            <span className="kh-reserve-conflict" role="img" aria-label="Phòng không thể đặt" title="Phòng không thể đặt">
-              ⚠
-            </span>
-          )}
+          <div className="kh-reserve-heading-actions">
+            {room && (unavailable || typeof room.dang_su_dung === "boolean") && (
+              <span className={"kh-room-status" + (unavailable || room.dang_su_dung ? " is-busy" : "")} role="status">
+                {unavailable ? "Giờ không khả dụng" : room.dang_su_dung ? "Đang sử dụng" : "Đang trống"}
+              </span>
+            )}
           <button
             type="button"
             disabled={busy}
@@ -422,6 +449,7 @@ export default function DatPhongKhach({
           >
             ×
           </button>
+          </div>
         </header>
         <form onSubmit={(e) => void submit(e)} noValidate>
           <fieldset disabled={busy} className="kh-reserve-fields">
@@ -726,26 +754,6 @@ export default function DatPhongKhach({
                 Đã gồm phụ thu nhận sớm/trả muộn: {money(surcharge)}
               </small>
             )}
-            {!token && guestConfirm && (
-              <div className="kh-reserve-notice" role="note">
-                Bạn hãy đăng nhập hoặc đăng ký để xác nhận đơn thêm lần nữa nhé.
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => onLogin(form.so_dien_thoai)}
-                >
-                  Đăng nhập / Đăng ký
-                </button>
-                <button
-                  type="button"
-                  disabled={busy || quoting || quoteKey !== serialized}
-                  onClick={() => void submit(undefined, true)}
-                >
-                  Tiếp tục đặt không đăng nhập
-                </button>
-              </div>
-            )}
-            {unavailable && <p role="status" className="kh-error">Giờ không khả dụng</p>}
             {(error || request.message) && (
               <p role="alert" className="kh-error">
                 {error || request.message}
@@ -774,6 +782,18 @@ export default function DatPhongKhach({
           </aside>
         </form>
       </section>
+      {askGuest && <dialog ref={guestDialog} className="kh-guest-confirm" aria-labelledby="kh-guest-confirm-title"
+        onCancel={e=>{e.preventDefault();if(!busy)setGuestConfirm(false)}}>
+        <header>
+          <h3 id="kh-guest-confirm-title">Đặt phòng khi chưa đăng nhập</h3>
+          <button type="button" aria-label="Đóng thông báo" disabled={busy} onClick={()=>setGuestConfirm(false)}>×</button>
+        </header>
+        <p>Đăng nhập hoặc đăng ký để theo dõi và xác nhận đơn trong giỏ hàng.</p>
+        <div>
+          <button type="button" disabled={busy} onClick={()=>{setGuestConfirm(false);onLogin(form.so_dien_thoai)}}>Đăng nhập / Đăng ký</button>
+          <button type="button" disabled={busy || quoting || quoteKey !== serialized} onClick={()=>{setGuestConfirm(false);void submit(undefined,true)}}>Tiếp tục đặt không đăng nhập</button>
+        </div>
+      </dialog>}
     </div>,
     document.body,
   );

@@ -1,4 +1,3 @@
-/* One uninterrupted site background; no second dark panel behind the hero. */
 .kh-site.kh-cms-custom {
   background-image: var(--kh-site-image) !important;
   background-color: var(--kh-bg) !important;
@@ -526,6 +525,5 @@
     transition: none;
   }
 }
-/* Reset generic application header/footer rules inside editorial sections. */
 .kh-showcase>header,.kh-reviews>header,.kh-review-track article>header,.kh-review-track article>footer{height:auto;min-height:0;border:0;padding:0;background:transparent;box-shadow:none;position:static}.kh-showcase>header{margin:0 0 24px}.kh-reviews>header{display:block;margin:0 0 28px}.kh-review-track article>header{display:flex;justify-content:flex-start;gap:12px;align-items:center}.kh-review-track article>footer{margin:8px 0 0}.kh-review-track article{min-height:260px;justify-content:flex-start}.kh-showcases-home .kh-showcase-cards,.kh-review-track{scrollbar-width:thin;scrollbar-color:#8d704f #ffffff0a}
 .kh-showcases-home:has(>.kh-showcase:only-child){grid-template-columns:minmax(0,1fr)}

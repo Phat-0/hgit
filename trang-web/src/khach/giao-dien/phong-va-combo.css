@@ -1,4 +1,3 @@
-/* Background belongs to the whole guest site; hero photography remains independently editable. */
 .kh-site.kh-cms-custom {
   background-image:
     linear-gradient(#17120ed9, #17120ee6), var(--kh-site-image) !important;

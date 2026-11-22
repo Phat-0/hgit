@@ -160,7 +160,17 @@ export class KhachHangQuanTriService {
             )
           ).rows
         : [];
-      return { ho_so: profile, so_thich: prefs, don };
+      const accountId = profile?.nguoi_dung_id ?? (key.startsWith('u:') ? key.slice(2) : null);
+      const account = accountId
+        ? (await c.query(
+            `SELECT n.ho_ten, a.email, COALESCE(NULLIF(a.phone, ''), n.so_dien_thoai) AS so_dien_thoai
+             FROM auth.users a
+             LEFT JOIN public.nguoi_dung n ON n.id = a.id
+             WHERE a.id::text = $1`,
+            [accountId],
+          )).rows[0] ?? null
+        : null;
+      return { ho_so: profile, so_thich: prefs, don, tai_khoan: account };
     } finally {
       await c.end();
     }
@@ -250,3 +260,4 @@ export class KhachHangQuanTriService {
     }
   }
 }
+

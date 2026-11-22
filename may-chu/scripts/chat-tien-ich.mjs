@@ -10,8 +10,6 @@ if (!process.env.DATABASE_URL) {
   );
   process.exit(1);
 }
-// Nạp CA trực tiếp: NODE_EXTRA_CA_CERTS chỉ có tác dụng khi Node khởi động.
-// Dùng cùng file CA với start-dev.mjs, đường dẫn độc lập thư mục terminal.
 const caUrl = new URL('../certificates/supabase-ca.crt', import.meta.url);
 let ca;
 try {
@@ -24,8 +22,6 @@ try {
   );
 }
 const connectionUrl = new URL(process.env.DATABASE_URL);
-// pg phân tích các tùy chọn SSL trong URL sau cấu hình Client. Không để URL
-// ghi đè CA ở trên hoặc vô hiệu hóa kiểm tra chứng chỉ.
 for (const key of [
   'ssl',
   'sslmode',

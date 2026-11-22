@@ -1,4 +1,3 @@
-/** Read-only layout checks, using the isolated API fixture (never production data). */
 import { duLieuGiaoDien } from './du-lieu-giao-dien.mjs';
 export async function kiemTraGiaoDienToanTrang(page) {
   const original=page.viewportSize();

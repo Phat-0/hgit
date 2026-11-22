@@ -1,4 +1,3 @@
-/** Context dùng duLieuGiaoDien(page), tab Thống kê đã mở. */
 export async function kiemTraCanChinhBieuDo(page){
  const check=(v,m)=>{if(!v)throw Error(m)};
  await page.setViewportSize({width:1440,height:1000});

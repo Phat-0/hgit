@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { khachApi } from "../api/khach-api";
 import { TepDinhKem, type TepChat } from "./chat-tep";
-import QuanLyCauTraLoi from "./QuanLyCauTraLoi";
+import QuanLyCauTraLoi, { apiCauTraLoiMau } from "./QuanLyCauTraLoi";
 import BieuTuong from "../giao-dien/BieuTuong";
 type Mau = {
   thu_tu?: number;
@@ -104,19 +104,6 @@ export default function ChatCongCu({
       clearTimeout(timer);
     };
   }, [id, mode, query, offset, token, guest, reload]);
-  async function adminApi(path: string, method: string, body?: unknown) {
-    const r = await fetch("/api/quan-tri/cau-tra-loi-mau" + path, {
-      method,
-      headers: {
-        Authorization: "Bearer " + token,
-        ...(body ? { "Content-Type": "application/json" } : {}),
-      },
-      body: body ? JSON.stringify(body) : undefined,
-    });
-    const d = await r.json();
-    if (!r.ok) throw Error(d.message || "Không cập nhật được mẫu");
-    return d;
-  }
   const filtered = replies.filter((m) =>
     (m.tieu_de + " " + m.nhom + " " + m.noi_dung_da_dien)
       .toLowerCase()
@@ -133,7 +120,7 @@ export default function ChatCongCu({
         return;
       setBusy(true);
       try {
-        await adminApi("/" + m.id, "DELETE");
+        await apiCauTraLoiMau(token, "/" + m.id, "DELETE");
         setReplies((v) => v.filter((x) => x.id !== m.id));
       } catch (e) {
         setError((e as Error).message);
@@ -153,7 +140,7 @@ export default function ChatCongCu({
     setBusy(true);
     setError("");
     try {
-      await adminApi("/thu-tu", "PUT", { ids });
+      await apiCauTraLoiMau(token, "/thu-tu", "PUT", { ids });
       setReload((v) => v + 1);
     } catch (e) {
       setError((e as Error).message);

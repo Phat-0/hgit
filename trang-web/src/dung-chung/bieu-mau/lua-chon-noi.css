@@ -1,4 +1,3 @@
-/* Top-layer panels stay inside the viewport and above tables/scrolling cards. */
 html body [data-lua-chon].lua-chon-noi {
   box-sizing: border-box !important;
   display: grid !important;

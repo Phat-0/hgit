@@ -1,4 +1,3 @@
-/* Photo-led HomeStay landing: shared with the CMS preview, no text baked into images. */
 .kh-site.kh-cms-custom { position:relative; isolation:isolate; background:var(--kh-bg,#1e1813)!important; }
 .kh-hero-backdrop { position:absolute; inset:0 0 auto; height:820px; z-index:-1; pointer-events:none; background-image:linear-gradient(90deg,#17120eeb 0%,#17120e9c 54%,#17120e40),linear-gradient(0deg,var(--kh-bg,#1e1813),transparent 65%),var(--kh-hero-image); background-size:cover; background-position:center; }
 .kh-site .kh-nav { height:88px; border-bottom:1px solid #e9bd8038; }

@@ -36,7 +36,7 @@ export type Daily = {
   so_huy: number;
   doanh_thu: string;
   tien_phong: string;
-  tien_dich_vu: string;
+
   tien_giam: string;
 };
 export type Group = {
@@ -104,3 +104,4 @@ export type Go = (
   page: string,
   filter?: { tu_ngay?: string; den_ngay?: string; don_id?: string },
 ) => void;
+

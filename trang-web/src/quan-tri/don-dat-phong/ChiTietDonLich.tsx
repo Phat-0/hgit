@@ -26,7 +26,7 @@ type Don = DonSua & {
   ten_homestay: string;
   trang_thai: string;
   trang_thai_thanh_toan: string;
-  tien_dich_vu: string;
+
   tien_giam: string;
   tong_tien: string;
   tien_da_thanh_toan: string;
@@ -134,7 +134,7 @@ export default function ChiTietDonLich({
                 ["Trạng thái đơn", don.trang_thai],
                 ["Thanh toán", don.trang_thai_thanh_toan],
                 ["Tiền phòng", vnd(don.tien_phong)],
-                ["Tiền dịch vụ", vnd(don.tien_dich_vu)],
+
                 ["Tiền giảm", vnd(don.tien_giam)],
                 ["Tổng tiền", vnd(don.tong_tien)],
                 ["Đã thanh toán", vnd(don.tien_da_thanh_toan)],
@@ -218,3 +218,4 @@ export default function ChiTietDonLich({
     document.body,
   );
 }
+

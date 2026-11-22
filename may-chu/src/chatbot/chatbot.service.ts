@@ -1,3 +1,4 @@
+import { baoTinMoi } from '../khach-hang/chat-thoi-gian-thuc.js';
 import { assignStaff, releaseStaff } from './tiep-quan.js';
 import { previewHistory } from './thu-hoi-thoai.js';
 import { parseCondition, matchSituations } from './tinh-huong.js';
@@ -73,6 +74,7 @@ ${config.huong_dan}`;
 export class ChatbotService {
   private timer?: ReturnType<typeof setInterval>;
   private running = false;
+  private wakePending = false;
   private stopped = false;
   private readonly logger = new Logger('Chatbot');
   constructor(
@@ -81,13 +83,7 @@ export class ChatbotService {
     private readonly tools: ChatbotCongCu,
   ) {}
   onModuleInit() {
-    this.timer = setInterval(() => {
-      void this.tick().catch(() =>
-        this.logger.warn(
-          'Không xử lý được hàng đợi chatbot; kiểm tra migration và kết nối máy chủ',
-        ),
-      );
-    }, 2500);
+    this.timer = setInterval(() => this.wake(), 2500);
     this.timer.unref();
   }
   onModuleDestroy() {
@@ -101,7 +97,6 @@ export class ChatbotService {
       )
     ).rows[0];
   }
-  // Shared configuration affects every branch and conversation: system admin only.
   private async allowed(uid: string) {
     await this.admin.kiemTraQuanTri(uid);
   }
@@ -372,6 +367,20 @@ export class ChatbotService {
       })),
     };
   }
+  wake() {
+    if (this.stopped || this.wakePending) return;
+    this.wakePending = true;
+    if (!this.running) this.scheduleTick();
+  }
+  private scheduleTick() {
+    setImmediate(() => {
+      if (this.running || this.stopped) return;
+      this.wakePending = false;
+      void this.tick().catch(() =>
+        this.logger.warn('Không xử lý được hàng đợi chatbot; kiểm tra migration và kết nối máy chủ'),
+      );
+    });
+  }
   async tick() {
     if (this.running || this.stopped || !getBotKey()) return;
     this.running = true;
@@ -468,6 +477,7 @@ export class ChatbotService {
       } else throw e;
     } finally {
       this.running = false;
+      if (this.wakePending && !this.stopped) this.scheduleTick();
     }
   }
   private async complete(
@@ -536,6 +546,7 @@ export class ChatbotService {
         ],
       );
       await c.query('COMMIT');
+      if (valid) baoTinMoi(t.id);
     } catch (e) {
       await c.query('ROLLBACK');
       throw e;

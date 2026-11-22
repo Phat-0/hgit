@@ -1,4 +1,3 @@
-/* Một nguồn màu nền chung cho trang khách và mọi trang quản trị. */
 :root {
   --nen-tim-co-ban: #7041a5;
   --nen-tim-bong:
@@ -20,7 +19,6 @@ body:has(.admin-shell) {
   background-repeat: no-repeat !important;
   background-size: cover !important;
 }
-/* Không để màu nền của workspace/nội dung che các lớp sáng bên dưới. */
 .qt-layout.qt-layout .qt-workspace,
 .qt-layout.qt-layout .qt-workspace > .qt-content {
   background: transparent !important;

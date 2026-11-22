@@ -58,7 +58,7 @@ export default function BaoCao({
       | "so_huy"
       | "doanh_thu"
       | "tien_phong"
-      | "tien_dich_vu"
+
       | "tien_giam",
   ) => data?.theo_ngay.reduce((s, d) => s + Number(d[key]), 0) || 0;
   function excel() {
@@ -81,7 +81,7 @@ export default function BaoCao({
               "Hủy",
               "Doanh thu",
               "Tiền phòng",
-              "Dịch vụ",
+
               "Giảm",
             ],
             ...data.theo_ngay.map((d) => [
@@ -90,7 +90,7 @@ export default function BaoCao({
               d.so_huy,
               Number(d.doanh_thu),
               Number(d.tien_phong),
-              Number(d.tien_dich_vu),
+
               Number(d.tien_giam),
             ]),
           ],
@@ -163,14 +163,14 @@ export default function BaoCao({
     const contents =
       "\ufeff" +
       [
-        ["Ngày", "Số đơn", "Hủy", "Doanh thu", "Tiền phòng", "Dịch vụ", "Giảm"],
+        ["Ngày", "Số đơn", "Hủy", "Doanh thu", "Tiền phòng", "Giảm"],
         ...data.theo_ngay.map((d) => [
           d.ngay,
           d.so_don,
           d.so_huy,
           d.doanh_thu,
           d.tien_phong,
-          d.tien_dich_vu,
+          
           d.tien_giam,
         ]),
       ]
@@ -414,7 +414,7 @@ export default function BaoCao({
                       "Đơn",
                       "Hủy",
                       "Tiền phòng",
-                      "Dịch vụ",
+
                       "Giảm",
                       "Doanh thu",
                       "Liên kết",
@@ -430,7 +430,7 @@ export default function BaoCao({
                       <td>{d.so_don}</td>
                       <td>{d.so_huy}</td>
                       <td>{vnd(d.tien_phong)}</td>
-                      <td>{vnd(d.tien_dich_vu)}</td>
+
                       <td>{vnd(d.tien_giam)}</td>
                       <td>{vnd(d.doanh_thu)}</td>
                       <td>
@@ -499,3 +499,4 @@ export default function BaoCao({
     </section>
   );
 }
+

@@ -1,5 +1,4 @@
 import {duLieuGiaoDien} from './du-lieu-giao-dien.mjs';
-/** All API calls are intercepted in an isolated context. No customer data or provider calls. */
 export async function kiemTraChatbotUi(page){
  await duLieuGiaoDien(page);
  const state={co_khoa:true,model:'gemini-3.5-flash-lite',cau_hinh:{bat:false,ten_bot:'Trợ lý HomeStay',huong_dan:'Hỏi rõ nhu cầu.',loi_chuyen:'Đã chuyển nhân viên.',gioi_han_ngay:300,phien_ban:1},kien_thuc:[],nhat_ky:[],hoi_thoai:[]};const previews=[];let writes=0,mode='AI hỗ trợ',toggles=0,proposalCalls=0,approvals=0;

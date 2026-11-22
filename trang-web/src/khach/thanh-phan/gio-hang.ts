@@ -1,11 +1,13 @@
-/** Only locally created receipts are kept for anonymous visitors, never phone-based order lookup. */
 export type DonGioHang = {
   ma_dat_phong: string;
   trang_thai: string;
+  tra_phong_luc?: string;
+  da_tra_phong_luc?: string | null;
   het_han_giu_cho?: string | null;
 };
-export const khoaGioHang = "homestay_guest_pending_orders";
+export const khoaGioHang = "homestay_guest_pending_orders_v2";
 export function donChuaHoanThanh(d: DonGioHang, now = Date.now()) {
+  if (d.da_tra_phong_luc || (d.tra_phong_luc && Date.parse(d.tra_phong_luc) + 7200000 <= now)) return false;
   if (
     ![
       "Chờ thanh toán",
@@ -53,7 +55,5 @@ export function nhoDonCucBo(d: DonGioHang) {
         d,
       ]),
     );
-  } catch {
-    /* Storage may be disabled; the current receipt remains available. */
-  }
+  } catch {}
 }

@@ -1,3 +1,4 @@
+import { ChatbotService, getBotKey } from '../chatbot/chatbot.service.js';
 import { assignStaff, releaseStaff, resumeUnassigned } from '../chatbot/tiep-quan.js';
 import {
   chatStorage,
@@ -9,14 +10,16 @@ import {
   BadRequestException,
   ForbiddenException,
   Injectable,
+  Optional,
   UnauthorizedException,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { randomBytes, randomUUID } from 'node:crypto';
+import { baoTinMoi } from './chat-thoi-gian-thuc.js';
 import { KetNoiKhachService, hash, type KhachDb } from './ket-noi.service.js';
 @Injectable()
 export class ChatService {
-  constructor(private readonly conn: KetNoiKhachService) {}
+  constructor(private readonly conn: KetNoiKhachService, @Optional() private readonly bot?: ChatbotService) {}
   private guest(token?: string) {
     if (!token) return null;
     if (!/^[a-f0-9]{64}$/.test(token))
@@ -53,6 +56,16 @@ export class ChatService {
     )
       throw new ForbiddenException('Không có quyền xem hội thoại');
     return { t, staff };
+  }
+  async authorizeSocket(id: string, token: string | undefined, guest: string | undefined, ip: string) {
+    await this.conn.limit(ip, 'chat-socket', 30, 60);
+    const user = await this.conn.identity(token ? 'Bearer ' + token : undefined);
+    const db = await this.conn.db();
+    try {
+      await this.access(db, id, user?.id, guest);
+    } finally {
+      await db.end();
+    }
   }
   async start(
     x: Record<string, unknown>,
@@ -101,14 +114,12 @@ export class ChatService {
         ).rowCount
       )
         throw new BadRequestException('Chi nhánh không tồn tại');
-      // Token ngẫu nhiên chỉ lưu ở trình duyệt khách; database chỉ lưu hash.
-      const token =
-          guestToken || (!user ? randomBytes(32).toString('hex') : null),
-        guestHash = token ? this.guest(token) : null;
+      let token = guestToken || null;
+      let guestHash = token ? this.guest(token) : null;
       if (guestHash) {
         const existing = await c.query(
-          'SELECT id,homestay_id,khach_hang_id FROM public.cuoc_tro_chuyen WHERE khach_vang_lai_hash=$1 FOR UPDATE',
-          [guestHash],
+          'SELECT id,homestay_id,khach_hang_id FROM public.cuoc_tro_chuyen WHERE khach_vang_lai_hash=$1 AND ($2::boolean OR khach_hang_id IS NULL) FOR UPDATE',
+          [guestHash, !!user],
         );
         if (existing.rowCount) {
           const id = existing.rows[0].id;
@@ -139,6 +150,10 @@ export class ChatService {
           return { id, guest_token: token };
         }
       }
+      if (!user) {
+        token = randomBytes(32).toString('hex');
+        guestHash = this.guest(token);
+      }
       if (user) {
         await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', [user.id]);
         const existing = await c.query(
@@ -151,8 +166,8 @@ export class ChatService {
         }
       }
       const r = await c.query(
-        "INSERT INTO public.cuoc_tro_chuyen(khach_hang_id,homestay_id,khach_vang_lai_hash,che_do_xu_ly) VALUES($1,$2,$3,CASE WHEN EXISTS(SELECT 1 FROM public.chatbot_cau_hinh WHERE id=true AND bat) THEN 'AI hỗ trợ' ELSE 'Nhân viên tiếp quản' END) RETURNING id",
-        [user?.id ?? null, branch, guestHash],
+        "INSERT INTO public.cuoc_tro_chuyen(khach_hang_id,homestay_id,khach_vang_lai_hash,che_do_xu_ly) VALUES($1,$2,$3,CASE WHEN $4::boolean AND EXISTS(SELECT 1 FROM public.chatbot_cau_hinh WHERE id=true AND bat) THEN 'AI hỗ trợ' ELSE 'Nhân viên tiếp quản' END) RETURNING id",
+        [user?.id ?? null, branch, guestHash, !!getBotKey()],
       );
       if (user)
         await c.query(
@@ -164,6 +179,34 @@ export class ChatService {
     } catch (e) {
       await c.query('ROLLBACK');
       throw e;
+    } finally {
+      await c.end();
+    }
+  }
+  async internalPeople(authorization?: string) {
+    const user = await this.conn.identity(authorization);
+    if (!user) throw new UnauthorizedException();
+    const c = await this.conn.db();
+    try {
+      const result = await c.query(
+        `WITH nhan_vien AS (
+          SELECT n.id, n.ho_ten AS ten_hien_thi
+          FROM public.nguoi_dung n
+          WHERE n.trang_thai = 'Đang hoạt động' AND EXISTS (
+            SELECT 1 FROM public.nguoi_dung_vai_tro nv
+            JOIN public.vai_tro v ON v.id = nv.vai_tro_id
+            WHERE nv.nguoi_dung_id = n.id AND nv.ngay_thu_hoi IS NULL
+              AND v.ma_vai_tro <> 'Khách hàng'
+          )
+        )
+        SELECT id, ten_hien_thi FROM nhan_vien
+        WHERE EXISTS (SELECT 1 FROM nhan_vien WHERE id = $1)
+        ORDER BY ten_hien_thi, id`,
+        [user.id],
+      );
+      if (!result.rows.some((person) => person.id === user.id))
+        throw new ForbiddenException('Danh bạ chỉ dành cho nhân viên');
+      return { nguoi_dung: result.rows.filter((person) => person.id !== user.id) };
     } finally {
       await c.end();
     }
@@ -209,10 +252,11 @@ export class ChatService {
     query = '',
     offset = 0,
     simple = false,
+    internalOnly = false,
   ) {
     const user = await this.conn.identity(authorization),
       guestHash = this.guest(token);
-    if (!user && !guestHash) throw new UnauthorizedException();
+    if (!user && (internalOnly || !guestHash)) throw new UnauthorizedException();
     if (
       query.length > 100 ||
       !Number.isInteger(offset) ||
@@ -222,9 +266,9 @@ export class ChatService {
       throw new BadRequestException('Bộ lọc hội thoại không hợp lệ');
     const c = await this.conn.db();
     try {
-      if(user?.phone&&user.phone_verified){
+      if(!internalOnly&&user?.phone&&user.phone_verified){
        const raw=user.phone.replace(/[ .()+-]/g,''),number=raw.startsWith('0')?'+84'+raw.slice(1):'+'+raw;
-       await c.query(`WITH claimed AS(UPDATE public.cuoc_tro_chuyen t SET khach_hang_id=$1 WHERE t.khach_hang_id IS NULL AND t.so_dien_thoai_lien_ket=$2 AND EXISTS(SELECT 1 FROM public.hoi_thoai_don_dat_phong h JOIN public.dat_phong d ON d.id=h.dat_phong_id WHERE h.cuoc_tro_chuyen_id=t.id AND (d.nguoi_dung_id IS NULL OR d.nguoi_dung_id=$1) AND CASE WHEN regexp_replace(d.so_dien_thoai_dat,'[ .()+-]','','g')~'^0[0-9]{9}$' THEN '+84'||substr(regexp_replace(d.so_dien_thoai_dat,'[ .()+-]','','g'),2) WHEN regexp_replace(d.so_dien_thoai_dat,'[ .()+-]','','g')~'^84[0-9]{9}$' THEN '+'||regexp_replace(d.so_dien_thoai_dat,'[ .()+-]','','g') ELSE d.so_dien_thoai_dat END=$2) RETURNING id) INSERT INTO public.thanh_vien_tro_chuyen(cuoc_tro_chuyen_id,nguoi_dung_id) SELECT id,$1 FROM claimed ON CONFLICT DO NOTHING`,[user.id,number]);
+       await c.query(`WITH claimed AS(UPDATE public.cuoc_tro_chuyen t SET khach_hang_id=$1 WHERE t.khach_hang_id IS NULL AND t.so_dien_thoai_lien_ket=$2 AND EXISTS(SELECT 1 FROM public.dat_phong d WHERE d.cuoc_tro_chuyen_id=t.id AND (d.nguoi_dung_id IS NULL OR d.nguoi_dung_id=$1) AND CASE WHEN regexp_replace(d.so_dien_thoai_dat,'[ .()+-]','','g')~'^0[0-9]{9}$' THEN '+84'||substr(regexp_replace(d.so_dien_thoai_dat,'[ .()+-]','','g'),2) WHEN regexp_replace(d.so_dien_thoai_dat,'[ .()+-]','','g')~'^84[0-9]{9}$' THEN '+'||regexp_replace(d.so_dien_thoai_dat,'[ .()+-]','','g') ELSE d.so_dien_thoai_dat END=$2) RETURNING id) INSERT INTO public.thanh_vien_tro_chuyen(cuoc_tro_chuyen_id,nguoi_dung_id) SELECT id,$1 FROM claimed ON CONFLICT DO NOTHING`,[user.id,number]);
       }
 
       const r = await c.query(
@@ -235,6 +279,14 @@ export class ChatService {
         FROM public.cuoc_tro_chuyen t LEFT JOIN public.homestay h ON h.id=t.homestay_id LEFT JOIN public.nguoi_dung n ON n.id=t.khach_hang_id
       ), items AS (
         SELECT e.id,e.loai,e.trang_thai,e.ngay_cap_nhat,e.ten_homestay,
+        (e.loai='truc_tiep' AND e.member AND (
+          SELECT count(DISTINCT m.nguoi_dung_id)
+          FROM public.thanh_vien_tro_chuyen m
+          JOIN public.nguoi_dung n ON n.id=m.nguoi_dung_id AND n.trang_thai='Đang hoạt động'
+          JOIN public.nguoi_dung_vai_tro nv ON nv.nguoi_dung_id=n.id AND nv.ngay_thu_hoi IS NULL
+          JOIN public.vai_tro v ON v.id=nv.vai_tro_id AND v.ma_vai_tro<>'Khách hàng'
+          WHERE m.cuoc_tro_chuyen_id=e.id
+        )=2 AND (SELECT count(*) FROM public.thanh_vien_tro_chuyen m WHERE m.cuoc_tro_chuyen_id=e.id)=2) AS noi_bo,
         CASE WHEN e.loai='truc_tiep' THEN COALESCE((SELECT n2.ho_ten FROM public.thanh_vien_tro_chuyen m JOIN public.nguoi_dung n2 ON n2.id=m.nguoi_dung_id WHERE m.cuoc_tro_chuyen_id=e.id AND m.nguoi_dung_id<>$1 LIMIT 1),'Người liên hệ')
         WHEN e.staff AND e.khach_hang_id IS DISTINCT FROM $1 THEN COALESCE(e.ho_ten,'Khách #'||lpad(e.ma_khach_chat::text,greatest(6,length(e.ma_khach_chat::text)),'0')) ELSE 'Hỗ trợ HomeStay' END AS ten_hien_thi,
         last.noi_dung AS tin_cuoi,last.ngay_gui AS tin_cuoi_luc,
@@ -244,8 +296,8 @@ export class ChatService {
         FROM eligible e LEFT JOIN LATERAL(SELECT noi_dung,ngay_gui FROM public.tin_nhan WHERE cuoc_tro_chuyen_id=e.id ORDER BY ngay_gui DESC,id DESC LIMIT 1) last ON true
         LEFT JOIN public.trang_thai_doc_chat d ON d.cuoc_tro_chuyen_id=e.id AND d.khoa_nguoi_doc=$3
         WHERE (e.member OR e.staff OR ($2::text IS NOT NULL AND e.khach_vang_lai_hash=$2 AND (e.khach_hang_id IS NULL OR e.khach_hang_id=$1))) AND (NOT $6::boolean OR e.loai='ho_tro' AND (e.khach_hang_id=$1 OR e.khach_vang_lai_hash=$2))
-      ), filtered AS(SELECT * FROM items WHERE $4='' OR position($4 in translate(lower(ten_hien_thi||' '||coalesce(ten_homestay,'')),'àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ','aaaaaaaaaaaaaaaaaeeeeeeeeeeeiiiiiooooooooooooooooouuuuuuuuuuuyyyyyd'))>0), page AS(SELECT * FROM filtered ORDER BY coalesce(tin_cuoi_luc,ngay_cap_nhat) DESC,id DESC LIMIT 40 OFFSET $5)
-      SELECT coalesce((SELECT jsonb_agg(p ORDER BY coalesce(p.tin_cuoi_luc,p.ngay_cap_nhat) DESC,p.id DESC) FROM page p),'[]') AS hoi_thoai,(SELECT count(*)::int FROM filtered) AS tong_so,coalesce((SELECT sum(chua_doc)::int FROM items),0) AS tong_chua_doc`,
+      ), filtered AS(SELECT * FROM items WHERE (NOT $7::boolean OR noi_bo AND tin_cuoi_luc IS NOT NULL) AND ($4='' OR position($4 in translate(lower(ten_hien_thi||' '||coalesce(ten_homestay,'')),'àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ','aaaaaaaaaaaaaaaaaeeeeeeeeeeeiiiiiooooooooooooooooouuuuuuuuuuuyyyyyd'))>0)), page AS(SELECT * FROM filtered ORDER BY coalesce(tin_cuoi_luc,ngay_cap_nhat) DESC,id DESC LIMIT 40 OFFSET $5)
+      SELECT coalesce((SELECT jsonb_agg(p ORDER BY coalesce(p.tin_cuoi_luc,p.ngay_cap_nhat) DESC,p.id DESC) FROM page p),'[]') AS hoi_thoai,(SELECT count(*)::int FROM filtered) AS tong_so,coalesce((SELECT sum(chua_doc)::int FROM items WHERE NOT $7::boolean OR noi_bo),0) AS tong_chua_doc`,
         [
           user?.id || null,
           guestHash,
@@ -258,6 +310,7 @@ export class ChatService {
             .replace(/đ/g, 'd'),
           offset,
           simple,
+          internalOnly,
         ],
       );
       return { toi: user?.id || null, ...r.rows[0] };
@@ -328,8 +381,8 @@ export class ChatService {
       );
       return {
         duoc_dung_mau: !!staff,
-        che_do_ai: staff ? thread.che_do_xu_ly : undefined,
-        co_the_bat_ai: !!staff && !!(process.env.GEMINI_API_KEY?.trim() || process.env.GOOGLE_API_KEY?.trim()) && !!(await c.query('SELECT bat FROM public.chatbot_cau_hinh WHERE id=true')).rows[0]?.bat,
+        che_do_ai: thread.loai === 'ho_tro' ? thread.che_do_xu_ly : undefined,
+        co_the_bat_ai: !!staff && !!getBotKey() && !!(await c.query('SELECT bat FROM public.chatbot_cau_hinh WHERE id=true')).rows[0]?.bat,
         toi: user?.id ?? null,
         tin_nhan: r.rows.reverse().map((m) => {
           const own = user
@@ -470,6 +523,7 @@ export class ChatService {
       }
       commitAttempted = true;
       await c.query('COMMIT');
+      baoTinMoi(id);
       return { ok: true, id: message };
     } catch (e) {
       await c.query('ROLLBACK').catch(() => {});
@@ -592,7 +646,7 @@ export class ChatService {
       if(t.trang_thai!=='Đang mở')throw new BadRequestException('Hội thoại đã đóng');
       if(mode==='AI hỗ trợ'){
         const cfg=(await c.query('SELECT bat FROM public.chatbot_cau_hinh WHERE id=true')).rows[0];
-        if(!cfg?.bat||!(process.env.GEMINI_API_KEY?.trim()||process.env.GOOGLE_API_KEY?.trim()))throw new BadRequestException('Bot chưa được bật trong thiết lập hoặc chưa có khóa');
+        if(!cfg?.bat||!getBotKey())throw new BadRequestException('Bot chưa được bật trong thiết lập hoặc chưa có khóa');
       }
       if(mode==='AI hỗ trợ') await releaseStaff(c,id); else await assignStaff(c,id,user.id);
       await c.query('UPDATE public.cuoc_tro_chuyen SET che_do_xu_ly=$2,ngay_cap_nhat=now() WHERE id=$1',[id,mode]);
@@ -612,6 +666,7 @@ export class ChatService {
     const messageId = this.conn.id(String(x.ma_phia_khach || '')),
       user = await this.conn.identity(authorization),
       c = await this.conn.db();
+    let queued = false;
     try {
       await c.query('BEGIN');
       await c.query('SELECT id FROM public.cuoc_tro_chuyen WHERE id=$1 FOR UPDATE',[id]);
@@ -635,19 +690,22 @@ export class ChatService {
         );
       if(r.rowCount && t.loai==='ho_tro') {
         if(staff) { await assignStaff(c,id,user!.id); await c.query("UPDATE public.cuoc_tro_chuyen SET che_do_xu_ly='Nhân viên tiếp quản' WHERE id=$1",[id]); }
-        else if(t.che_do_xu_ly==='AI hỗ trợ' || ((process.env.GEMINI_API_KEY?.trim()||process.env.GOOGLE_API_KEY?.trim()) && await resumeUnassigned(c,id))) {
-          // Serialize the budget check across processes; enqueue and customer send commit together.
+        else if(getBotKey() && (t.che_do_xu_ly==='AI hỗ trợ' || await resumeUnassigned(c,id))) {
           await c.query('SELECT pg_advisory_xact_lock(776635)');
           const cfg=(await c.query('SELECT bat,gioi_han_ngay FROM public.chatbot_cau_hinh WHERE id=true')).rows[0];
           const budget=(await c.query("SELECT count(*)::int AS total,count(*) FILTER(WHERE cuoc_tro_chuyen_id=$1 AND ngay_tao>now()-interval '1 minute')::int AS recent FROM public.chatbot_tac_vu WHERE ngay_tao>=date_trunc('day',now() AT TIME ZONE 'Asia/Ho_Chi_Minh') AT TIME ZONE 'Asia/Ho_Chi_Minh'",[id])).rows[0];
-          if(cfg?.bat && budget.total<cfg.gioi_han_ngay && budget.recent<6) await c.query('INSERT INTO public.chatbot_tac_vu(cuoc_tro_chuyen_id,tin_nhan_id) VALUES($1,$2) ON CONFLICT(tin_nhan_id) DO NOTHING',[id,r.rows[0].id]);
-          else if(cfg?.bat) {
+          if(cfg?.bat && budget.total<cfg.gioi_han_ngay && budget.recent<6) {
+            const task = await c.query('INSERT INTO public.chatbot_tac_vu(cuoc_tro_chuyen_id,tin_nhan_id) VALUES($1,$2) ON CONFLICT(tin_nhan_id) DO NOTHING',[id,r.rows[0].id]);
+            queued = !!task.rowCount;
+          } else {
             await c.query("UPDATE public.cuoc_tro_chuyen SET che_do_xu_ly='Nhân viên tiếp quản' WHERE id=$1",[id]);
             await c.query("INSERT INTO public.tin_nhan(cuoc_tro_chuyen_id,loai_nguoi_gui,noi_dung) VALUES($1,'Hệ thống','Yêu cầu đã được chuyển đến nhân viên để hỗ trợ bạn.')",[id]);
           }
         }
       }
       await c.query('COMMIT');
+      if (r.rowCount) baoTinMoi(id);
+      if (queued) this.bot?.wake();
       return { ok: true, id: r.rows[0]?.id };
     } catch (e) {
       await c.query('ROLLBACK');

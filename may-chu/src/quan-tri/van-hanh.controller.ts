@@ -5,7 +5,6 @@ import {
   Get,
   Post,
   Put,
-  Delete,
   Param,
   Query,
   Req,
@@ -91,40 +90,6 @@ export class VanHanhController {
 export class ThietBiController {
   private async db(uid:string){const c=await moDb();try{const state=(await c.query('SELECT trang_thai FROM public.nguoi_dung WHERE id=$1',[uid])).rows[0]?.trang_thai;if(state!=='Đang hoạt động')throw new ForbiddenException('Tài khoản không hoạt động');return c;}catch(e){await c.end();throw e;}}
 
-  @Post('thiet-bi') async register(
-    @Req() r: R,
-    @Body() b: Record<string, unknown>,
-  ) {
-    const token = chu(b.ma_thiet_bi, 20, 4096),
-      platform = String(b.nen_tang);
-    if (!['Android', 'iOS', 'Web'].includes(platform))
-      throw new BadRequestException('Nền tảng không hợp lệ');
-    const c = await this.db(r.nguoiDung.id);
-    try {
-      await c.query(
-        'INSERT INTO public.thiet_bi_thong_bao(nguoi_dung_id,ma_thiet_bi,nen_tang) VALUES($1,$2,$3) ON CONFLICT(ma_thiet_bi) DO UPDATE SET nguoi_dung_id=$1,nen_tang=$3,ngay_cap_nhat=now()',
-        [r.nguoiDung.id, token, platform],
-      );
-      return { ok: true };
-    } finally {
-      await c.end();
-    }
-  }
-  @Delete('thiet-bi') async remove(
-    @Req() r: R,
-    @Body() b: Record<string, unknown>,
-  ) {
-    const c = await this.db(r.nguoiDung.id);
-    try {
-      await c.query(
-        'DELETE FROM public.thiet_bi_thong_bao WHERE nguoi_dung_id=$1 AND ma_thiet_bi=$2',
-        [r.nguoiDung.id, chu(b.ma_thiet_bi, 20, 4096)],
-      );
-      return { ok: true };
-    } finally {
-      await c.end();
-    }
-  }
   @Get('thong-bao') async notices(@Req() r: R) {
     const c = await this.db(r.nguoiDung.id);
     try {

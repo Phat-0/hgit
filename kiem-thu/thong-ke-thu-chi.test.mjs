@@ -88,8 +88,8 @@ try {
   assert.equal(
     tinhGiaTri(data, p, { ...c, cachTinh: "tb_ngay" }, days),
     160 / 7,
-  ); // Include zero days.
-  assert.equal(tinhGiaTri(data, p, { ...c, cachTinh: "tb_tuan" }, days), 80); // Two Monday-based weeks, including partial.
+  );  
+  assert.equal(tinhGiaTri(data, p, { ...c, cachTinh: "tb_tuan" }, days), 80);  
   const mondays = nhomNgay(
     { ...c, thu: [0], chia: "ngay" },
     "2026-11-01",
@@ -169,11 +169,11 @@ try {
       },
     ],
   };
-  assert.equal(tinhGiaTri(more, p, hourly, days), 15 / 4); // Weighted overall, type filtered.
+  assert.equal(tinhGiaTri(more, p, hourly, days), 15 / 4);  
   assert.equal(
     tinhGiaTri(more, p, { ...hourly, cachTinh: "tb_ngay" }, days),
     4,
-  ); // (3 + 6 + 3)/3, ignore days without orders.
+  );  
   assert.equal(
     tinhGiaTri(more, p, { ...hourly, cachTinh: "tb_tuan" }, days),
     15 / 4,
@@ -212,15 +212,15 @@ try {
   assert.equal(
     tinhGiaTri(data, p, { ...c, chiSo: "so_du" }, ["2026-11-02"]),
     1060,
-  ); // Includes transactions before selected weekday.
+  );  
   assert.equal(
     tinhGiaTri(data, branch, { ...c, chiSo: "so_du" }, ["2026-11-02"]),
     70,
-  ); // Scope's historical cash flow, no shared opening.
+  );  
   assert.equal(
     tinhGiaTri(data, p, { ...c, chiSo: "so_du" }, ["2026-12-01"]),
     2025,
-  ); // Month opening resets correctly.
+  );  
   assert.equal(
     nhomNgay(
       {

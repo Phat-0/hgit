@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { RangePicker } from "../../dung-chung/lich/RangePicker";
-import ChonGio from "../../dung-chung/lich/ChonGio";
+import { TimePicker } from "../../dung-chung/lich/GioNuaTieng";
 import NhapTien from "../../dung-chung/bieu-mau/NhapTien";
 import { khoangThoiGianLich } from "../../dung-chung/lich/khung-gio-dat-phong";
 import { goiYThoiGian } from "../../dung-chung/lich/mac-dinh-thoi-gian";
@@ -24,7 +24,7 @@ export type DonSua = {
   combo_id?: string | null;
   combo_da_chon?: {id:string;ten_combo:string;so_luong?:number;gia_combo:number;so_gio_bao_gom?:number|null;gia_chua_xac_dinh?:boolean}[];
   cau_hinh_gia_chot?: {gio_nhan_som?:number;gio_tra_muon?:number};
-  trang_thai?:string;trang_thai_thanh_toan?:string;tien_da_thanh_toan?:string;tien_dich_vu?:string;tien_giam?:string;
+  trang_thai?:string;trang_thai_thanh_toan?:string;tien_da_thanh_toan?:string;tien_giam?:string;
 };
 export type SeedDon = {
   phong_id?: string;
@@ -74,7 +74,9 @@ export default function FormDonDatPhong({
 }) {
   const requestKey=useRef({body:'',id:crypto.randomUUID()});
   const [rooms, setRooms] = useState<Room[]>([]),
+    [branches, setBranches] = useState<{id:string;ten_homestay:string;trang_thai:string}[]>([]),
     [combos, setCombos] = useState<Combo[]>([]),
+    [formTab, setFormTab] = useState<"don" | "combo">("don"),
     [hours, setHours] = useState<Record<string, string>>({}),
     [ready, setReady] = useState(false),
     [error, setError] = useState(""),
@@ -102,12 +104,12 @@ export default function FormDonDatPhong({
   const [paymentTouched,setPaymentTouched]=useState(!don);
   const [paid,setPaid]=useState(String(don?.tien_da_thanh_toan||'0')),[newState,setNewState]=useState(don?.trang_thai||'Đã xác nhận'),[stateReason,setStateReason]=useState('');
   const [voucher,setVoucher]=useState(don?.ma_khuyen_mai||""),[voucherTouched,setVoucherTouched]=useState(false),[discount,setDiscount]=useState(Number(don?.tien_giam||0)),[voucherError,setVoucherError]=useState(""),[voucherBusy,setVoucherBusy]=useState(false);
-  const fullAmount=Number(price||0)+Number(don?.tien_dich_vu||0)-discount;
-  useEffect(()=>{if(!voucherTouched&&(!voucher||(Number(price)===Number(don?.tien_phong)&&roomId===don?.phong_id)))return;let active=true;setVoucherError("");if(!voucher.trim()){setDiscount(0);setVoucherBusy(false);return;}setVoucherBusy(true);const t=setTimeout(()=>void quanTriApi<{tien_giam:number}>(token,"voucher/thu","POST",{ma_voucher:voucher,dat_phong_id:don?.id,phong_id:roomId,tong_tien:Number(price||0)+Number(don?.tien_dich_vu||0)}).then(x=>{if(active)setDiscount(x.tien_giam)}).catch(e=>{if(active)setVoucherError(e.message)}).finally(()=>{if(active)setVoucherBusy(false)}),300);return()=>{active=false;clearTimeout(t)}},[voucher,voucherTouched,roomId,price,token]);
+  const fullAmount=Number(price||0)-discount;
+  useEffect(()=>{if(!voucherTouched&&(!voucher||(Number(price)===Number(don?.tien_phong)&&roomId===don?.phong_id)))return;let active=true;setVoucherError("");if(!voucher.trim()){setDiscount(0);setVoucherBusy(false);return;}setVoucherBusy(true);const t=setTimeout(()=>void quanTriApi<{tien_giam:number}>(token,"voucher/thu","POST",{ma_voucher:voucher,dat_phong_id:don?.id,phong_id:roomId,tong_tien:Number(price||0)}).then(x=>{if(active)setDiscount(x.tien_giam)}).catch(e=>{if(active)setVoucherError(e.message)}).finally(()=>{if(active)setVoucherBusy(false)}),300);return()=>{active=false;clearTimeout(t)}},[voucher,voucherTouched,roomId,price,token]);
   useEffect(()=>{if(!paymentTouched)return;if(payment==='Đủ')setPaid(String(fullAmount));else if(payment==='Chưa thanh toán')setPaid('0')},[payment,fullAmount,paymentTouched]);
   const [early, setEarly] = useState(String(don?.cau_hinh_gia_chot?.gio_nhan_som ?? 0));
   const [late, setLate] = useState(String(don?.cau_hinh_gia_chot?.gio_tra_muon ?? 0));
-  const validExtra = kind === "gio" || [early, late].every(v => /^[0-9]+$/.test(v) && Number(v) <= 12);
+  const validExtra = kind === "gio" || [early, late].every(v => /^[0-9]*$/.test(v) && Number(v) <= 12);
   const earlyHours = kind !== "gio" && validExtra ? Number(early) : 0;
   const lateHours = kind !== "gio" && validExtra ? Number(late) : 0;
   const [start, setStart] = useState(seed?.date || ngayVN()),
@@ -118,12 +120,14 @@ export default function FormDonDatPhong({
     let active = true;
     void quanTriApi<{
       rooms: Room[];
+      chi_nhanh?: {id:string;ten_homestay:string;trang_thai:string}[];
       combos: Combo[];
       cau_hinh_gio: Record<string, string>;
     }>(token, "lich-phong/don-dat-phong/tuy-chon")
       .then((j) => {
         if (!active) return;
         setRooms(j.rooms);
+        setBranches(j.chi_nhanh ?? []);
         setCombos(j.combos);
         setHours(j.cau_hinh_gio);
         setBranch(
@@ -217,6 +221,8 @@ export default function FormDonDatPhong({
     }).toString();
   }, [roomId, interval, don]);
   const [blockedSlot, setBlockedSlot] = useState("");
+  const [verifiedSlot, setVerifiedSlot] = useState('');
+  const [failedSlot, setFailedSlot] = useState('');
   const unavailable = !!slot && blockedSlot === slot;
   const conflictMessage = "Lịch của bạn đã được đặt, xin vui lòng chọn lại.";
   useEffect(() => {
@@ -224,8 +230,8 @@ export default function FormDonDatPhong({
     let active = true;
     const timer = window.setTimeout(() => {
       void quanTriApi<{kha_dung:boolean}>(token, "lich-phong/kiem-tra-khung-gio?" + slot)
-        .then(result => { if (active) setBlockedSlot(result.kha_dung ? "" : slot); })
-        .catch(() => { if (active) setBlockedSlot(""); });
+        .then(result => { if (active) { setBlockedSlot(result.kha_dung ? "" : slot); setVerifiedSlot(slot); setFailedSlot(''); } })
+        .catch(() => { if (active) { setBlockedSlot(''); setVerifiedSlot(''); setFailedSlot(slot); } });
     }, 250);
     return () => { active = false; window.clearTimeout(timer); };
   }, [slot, token]);
@@ -370,7 +376,57 @@ export default function FormDonDatPhong({
           </button>
         </header>
         <form onSubmit={save}>
-          <div className="fd-fields">
+          <div className="fd-tabs" role="tablist" aria-label="Nội dung đơn" style={{ display: "flex", gap: 8, padding: "0 16px 10px" }}>
+            <button type="button" role="tab" aria-selected={formTab === "don"} onClick={() => setFormTab("don")}>Đơn đặt phòng</button>
+            <button type="button" role="tab" aria-selected={formTab === "combo"} onClick={() => setFormTab("combo")}>Combo</button>
+          </div>
+          {formTab === "combo" && <div className="fd-fields" role="tabpanel" aria-label="Combo">
+            <label>
+              Combo
+              <select
+                value={combo}
+                onChange={(e) => {
+                  setCombo(e.target.value);
+                  setComboQuantity(String(don?.combo_da_chon?.find(c=>c.id===e.target.value)?.so_luong ?? 1));
+                  setPriceManual(false);
+                }}
+              >
+                <option value="">Không chọn combo</option>
+                {combos
+                  .filter(
+                    (c) =>
+                      (!c.so_gio_bao_gom || kind === "gio") &&
+                      (!c.bat_dau ||
+                        Date.parse(c.bat_dau) <= interval.start.getTime()) &&
+                      (!c.ket_thuc ||
+                        Date.parse(c.ket_thuc) >= interval.end.getTime()) &&
+                      (c.pham_vi === "toan_he_thong" ||
+                        (c.pham_vi === "chi_nhanh" &&
+                          c.chi_nhanh_ids.includes(branch)) ||
+                        (c.pham_vi === "phong" &&
+                          c.phong_ids.includes(roomId))),
+                  )
+                  .map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.ten_combo} · {vnd(c.gia_combo)}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            {combo && selectedCombo?.so_gio_bao_gom == null && (
+              <label>
+                Số lượng combo
+                <input inputMode="numeric" maxLength={2} value={comboQuantity}
+                  aria-invalid={!validQuantity}
+                  onChange={(e) => {
+                    setComboQuantity(e.target.value);
+                    setPriceManual(false);
+                  }} />
+              </label>
+            )}
+
+          </div>}
+          <div className="fd-fields" style={formTab === "combo" ? { display: "none" } : undefined}>
             <label>
               Tên khách hàng
               <input
@@ -403,7 +459,8 @@ export default function FormDonDatPhong({
                 <option value="">Chọn chi nhánh</option>
                 {[
                   ...new Map(
-                    rooms.map((r) => [r.homestay_id, r.ten_homestay]),
+                    branches.length ? branches.map((b) => [b.id, b.trang_thai === 'Đang hoạt động' ? b.ten_homestay : b.ten_homestay + ' · ' + b.trang_thai] as const)
+                      : rooms.map((r) => [r.homestay_id, r.ten_homestay] as const),
                   ).entries(),
                 ].map(([id, n]) => (
                   <option key={id} value={id}>
@@ -478,9 +535,8 @@ export default function FormDonDatPhong({
               <div className="fd-field fd-full">
                 <span>Giờ nhận / trả</span>
                 <div className="fd-times">
-                  <ChonGio
+                  <TimePicker
                     label="Giờ nhận"
-                    step={30}
                     value={from}
                     onChange={(v) => {
                       setFrom(v);
@@ -488,9 +544,8 @@ export default function FormDonDatPhong({
                     }}
                   />
                   <span>→</span>
-                  <ChonGio
+                  <TimePicker
                     label="Giờ trả"
-                    step={30}
                     value={to}
                     onChange={(v) => {
                       setTo(v);
@@ -519,49 +574,6 @@ export default function FormDonDatPhong({
                   }} />
               </label>
             ))}
-            <label>
-              Combo
-              <select
-                value={combo}
-                onChange={(e) => {
-                  setCombo(e.target.value);
-                  setComboQuantity(String(don?.combo_da_chon?.find(c=>c.id===e.target.value)?.so_luong ?? 1));
-                  setPriceManual(false);
-                }}
-              >
-                <option value="">Không chọn combo</option>
-                {combos
-                  .filter(
-                    (c) =>
-                      (!c.so_gio_bao_gom || kind === "gio") &&
-                      (!c.bat_dau ||
-                        Date.parse(c.bat_dau) <= interval.start.getTime()) &&
-                      (!c.ket_thuc ||
-                        Date.parse(c.ket_thuc) >= interval.end.getTime()) &&
-                      (c.pham_vi === "toan_he_thong" ||
-                        (c.pham_vi === "chi_nhanh" &&
-                          c.chi_nhanh_ids.includes(branch)) ||
-                        (c.pham_vi === "phong" &&
-                          c.phong_ids.includes(roomId))),
-                  )
-                  .map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.ten_combo} · {vnd(c.gia_combo)}
-                    </option>
-                  ))}
-              </select>
-            </label>
-            {combo && selectedCombo?.so_gio_bao_gom == null && (
-              <label>
-                Số lượng combo
-                <input inputMode="numeric" maxLength={2} value={comboQuantity}
-                  aria-invalid={!validQuantity}
-                  onChange={(e) => {
-                    setComboQuantity(e.target.value);
-                    setPriceManual(false);
-                  }} />
-              </label>
-            )}
             <label>
               Số khách
               <input
@@ -594,7 +606,7 @@ export default function FormDonDatPhong({
                   {vnd(room.gia_moi_gio)} / {room.so_gio_toi_thieu} giờ đầu
                 </span>
               )}
-              Tổng sau giảm: {vnd(fullAmount)} · Giá tự tính: {vnd(auto)}{" "}
+              <span>Giá tổng: {vnd(auto)}</span>{" "}<span>Giảm: {vnd(Math.max(0, auto - fullAmount))}</span>{" "}
               {priceManual && (
                 <button type="button" onClick={() => setPriceManual(false)}>
                   Dùng giá tự tính
@@ -618,7 +630,7 @@ export default function FormDonDatPhong({
               ))}
             </div>
           )}
-          {unavailable && <p className="cn-error" role="status">Giờ không khả dụng</p>}
+          {slot && <p className={unavailable ? 'cn-error' : 'fd-summary'} role="status">{unavailable ? 'Không trống trong khoảng đã chọn' : verifiedSlot === slot ? 'Còn trống trong khoảng đã chọn' : failedSlot === slot ? 'Chưa kiểm tra được lịch' : 'Đang kiểm tra lịch…'}</p>}
           {error && (
             <p className="cn-error" role="alert">
               {error}
@@ -633,9 +645,11 @@ export default function FormDonDatPhong({
             <button type="button" disabled={busy} onClick={onClose}>
               Thoát
             </button>
-            <button type="submit" disabled={busy || !ready || voucherBusy || !!voucherError || !validQuantity || !validExtra}>
-              {busy ? "Đang lưu…" : "Lưu đơn"}
-            </button>
+            {formTab === "combo" ? <button type="button" onClick={() => setFormTab("don")}>Về đơn đặt phòng</button> : (
+              <button type="submit" disabled={busy || !ready || voucherBusy || !!voucherError || !validQuantity || !validExtra}>
+                {busy ? "Đang lưu…" : "Lưu đơn"}
+              </button>
+            )}
           </footer>
         </form>
       </section>);

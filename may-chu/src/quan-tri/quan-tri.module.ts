@@ -26,6 +26,7 @@ import { ComboService } from './combo.service.js';
 import { DonLichController } from './don-lich.controller.js';
 import { DonLichService } from './don-lich.service.js';
 import { Module } from '@nestjs/common';
+import { CauHinhThanhToanController } from './cau-hinh-thanh-toan.controller.js';
 import { XacThucModule } from '../xac-thuc/xac-thuc.module.js';
 import { QuanTriController } from './quan-tri.controller.js';
 import { QuanTriService } from './quan-tri.service.js';
@@ -40,7 +41,7 @@ import { LichPhongService } from './lich-phong.service.js';
 
 @Module({
   imports: [XacThucModule],
-  controllers: [VanHanhController,ThietBiController,ThuChiController,BaoCaoController,VaiTroController,
+  controllers: [CauHinhThanhToanController,VanHanhController,ThietBiController,ThuChiController,BaoCaoController,VaiTroController,
     TienIchChatController,
     TrangChuController,
     TrangChuKhachController,
@@ -67,3 +68,4 @@ import { LichPhongService } from './lich-phong.service.js';
   ],
 })
 export class QuanTriModule {}
+

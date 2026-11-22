@@ -293,8 +293,8 @@ export default function GioiThieuLuuTru({
               : shownRooms.length === 0 ? "Chưa có phòng phù hợp khung giờ hiện tại." : ""}</p>
           )}
           <div key={activeTab} className={"kh-showcase-cards kh-tab-content tab-" + activeTab}>
-            {shownRooms.map((p) => (
-              <article key={p.id} className="kh-feature-card">
+            {shownRooms.map((p, index) => (
+              <article key={p.id} className="kh-feature-card" style={{animationDelay: index * 155 + 'ms', animationFillMode:'both'}}>
                 <button
                   onClick={() => onXem({ ...p, gia_tham_khao: true })}
                   aria-label={"Xem chi tiết " + p.ten_phong}
@@ -390,8 +390,8 @@ export default function GioiThieuLuuTru({
             )}
           </div>
           <div className={"kh-showcase-cards kh-tab-content tab-" + activeTab}>
-            {shownCombos.map((c) => (
-              <article key={c.id} className="kh-feature-card">
+            {shownCombos.map((c, index) => (
+              <article key={c.id} className="kh-feature-card" style={{animationDelay: index * 155 + 'ms', animationFillMode:'both'}}>
                 <button
                   onClick={() => onCombo(c.id)}
                   aria-label={"Xem combo " + c.ten_combo}

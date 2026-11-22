@@ -33,14 +33,12 @@ export default function ChiTietPhongKhach({
           />
         </div>
         <div className="kh-room-page-booking">
-          <span className="kh-detail-eyebrow">
-            {phong.ten_loai} · {phong.ma_phong}
-          </span>
-          {typeof phong.dang_su_dung === "boolean" && (
-            <span className="kh-room-live" data-busy={phong.dang_su_dung}>
+          <div className="kh-room-heading">
+            <span className="kh-detail-eyebrow">{phong.ten_loai} · {phong.ma_phong}</span>
+            {typeof phong.dang_su_dung === "boolean" && <span className={"kh-room-status" + (phong.dang_su_dung ? " is-busy" : "")}>
               {phong.dang_su_dung ? "Đang sử dụng" : "Đang trống"}
-            </span>
-          )}
+            </span>}
+          </div>
           <h1 id="kh-detail-title">{phong.ten_phong}</h1>
           <p className="kh-room-page-address">
             {phong.ten_homestay}

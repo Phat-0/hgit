@@ -1,4 +1,3 @@
-/** Private browser fixtures. All API requests are intercepted; this never writes production data. */
 export async function duLieuPhongGia(page, {reviewCount=1}={}) {
   const photos = [
     "https://images.unsplash.com/photo-1611892440504-42a792e24d32?w=1200",
@@ -243,7 +242,6 @@ export async function kiemTraPhongGia(page, base = "http://localhost:5173") {
   return results;
 }
 
-/** Supplemental checks for the homepage composition, explicit search and public content. */
 export async function kiemTraTrangChuMoi(page, base = "http://localhost:5173") {
   await duLieuPhongGia(page);
   await page.setViewportSize({ width: 1440, height: 1000 });

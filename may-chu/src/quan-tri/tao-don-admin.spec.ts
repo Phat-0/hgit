@@ -17,7 +17,7 @@ describe('Tạo đơn tại trang quản trị',()=>{
   const {service,calls}=setup();await service.createBooking(room,{...valid,trang_thai:'Chờ xác nhận'});
   const insert=calls.find(x=>x.sql.startsWith('INSERT INTO public.dat_phong'))!;
   expect(insert.params[9]).toBe('Đã xác nhận');
-  expect(calls.some(x=>x.sql.includes('xac_nhan_luc=now()')&&x.params[0]===room)).toBe(true);
+  expect(calls.some(x=>x.sql.includes('INSERT INTO public.xac_nhan_dat_phong')&&x.params[1]===room)).toBe(true);
  });
  it('nhận tên khách qua trường ten_khach, giữ tương thích dữ liệu tên cũ',async()=>{const {service,calls}=setup();await service.createBooking(room,{...valid,ten_khach:'Nguyễn Văn An'});const insert=calls.find(x=>x.sql.startsWith('INSERT INTO public.dat_phong'))!;expect(insert.params[1]).toBe('Nguyễn Văn An');});
  it.each([

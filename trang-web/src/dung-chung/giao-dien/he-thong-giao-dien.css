@@ -1,4 +1,3 @@
-/* Shared rhythm and quiet chrome. Unslop by Damir Sokolovsky (@heydamir), CC BY 4.0. */
 :root { --ui-ink:#302d36; --ui-secondary:#635e6b; --ui-muted:#756e7c; --ui-line:#e4e0e8; --ui-accent:#694994; --ui-ease:cubic-bezier(.22,1,.36,1); }
 body:has(.qt-layout) { background:#f4f2f6!important; }
 .qt-layout.qt-layout { background:#f4f2f6!important; background-image:none!important; color:var(--ui-ink); --qt-text:var(--ui-ink); --qt-muted:var(--ui-secondary); --qt-accent:var(--ui-accent); --qt-purple:var(--ui-accent); gap:0!important; }

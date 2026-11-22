@@ -1,4 +1,3 @@
-/* Photo-led public site, inspired by the supplied brown / gold references. */
 .kh-site.kh-cms-custom { --kh-ink: #f2e7d6; --kh-muted: #c1b09b; --kh-violet: #e9bd80; background: #1e1813!important; color: #f2e7d6; color-scheme: dark; }
 .kh-site .kh-nav { border-color: #6a5135; height: 88px; }
 .kh-site .kh-brand { font: 28px Georgia, serif; letter-spacing: 0; color: #f0d1a5; }
@@ -54,7 +53,6 @@
 .kh-dialog .kh-history p, .kh-dialog .kh-history article > small, .kh-dialog .kh-history article > span { color: #d3c2aa; }
 .kh-dialog button:focus-visible, .kh-dialog input:focus-visible, .kh-dialog textarea:focus-visible { outline: 2px solid #f7d7a5; outline-offset: 3px; }
 @media(max-width:650px) { .kh-site .kh-cms-hero { padding: 40px 0 80px; gap: 24px; } .kh-site .kh-cms-hero .kh-cms-photo img { height: 240px; } .kh-site .kh-brand { font-size: 24px; } .kh-stay-note { padding: 24px; } .kh-stay-note strong { font-size: 28px; } .kh-site .kh-search { padding: 16px; } }
-/* A single photo sequence carries the detail; navigation remains quiet. */
 body:has(.kh-site) { background:#1e1813!important; }
 .kh-site.kh-cms-custom { background-image:none!important; --kh-motion:cubic-bezier(.22,1,.36,1); max-width:1920px; margin-inline:auto; }
 .kh-site .kh-nav { position:relative; z-index:20; height:80px; gap:24px; }

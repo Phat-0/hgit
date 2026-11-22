@@ -8,8 +8,6 @@ if(!process.env.DATABASE_URL){
   console.error('Thiếu DATABASE_URL trong may-chu/.env; chưa thay đổi database.');
   process.exit(1);
 }
-// Nạp CA trực tiếp: NODE_EXTRA_CA_CERTS chỉ có tác dụng khi Node khởi động.
-// Dùng cùng file CA với start-dev.mjs, đường dẫn độc lập thư mục terminal.
 const caUrl=new URL('../certificates/supabase-ca.crt',import.meta.url);
 let ca;
 try{
@@ -20,8 +18,6 @@ try{
   console.warn('[TLS] Chưa có certificates/supabase-ca.crt; dùng CA mặc định của Node.');
 }
 const connectionUrl=new URL(process.env.DATABASE_URL);
-// pg phân tích các tùy chọn SSL trong URL sau cấu hình Client. Không để URL
-// ghi đè CA ở trên hoặc vô hiệu hóa kiểm tra chứng chỉ.
 for(const key of ['ssl','sslmode','sslrootcert','sslcert','sslkey','uselibpqcompat']){
   if(connectionUrl.searchParams.has(key)){
     console.error('Hãy bỏ tham số '+key+' khỏi DATABASE_URL để migration dùng CA và xác minh TLS được cấu hình trong script. Chưa thay đổi database.');
@@ -44,7 +40,6 @@ try{
     console.log('Migration đã được áp dụng; không chạy lại.');
   }else{
     const totals=()=>client.query('SELECT count(*)::text AS so_don,COALESCE(sum(tien_phong),0)::text AS tien_phong,COALESCE(sum(tong_tien),0)::text AS tong_tien FROM public.dat_phong');
-    // Giữ nguyên đơn và tổng tiền trong lúc đối chiếu trước/sau.
     await client.query('LOCK TABLE public.dat_phong IN SHARE ROW EXCLUSIVE MODE');
     const before=(await totals()).rows[0];
     const sql=await readFile(new URL(`../../co-so-du-lieu/migrations/${version}.sql`,import.meta.url),'utf8');

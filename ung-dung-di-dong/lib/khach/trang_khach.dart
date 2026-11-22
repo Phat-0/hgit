@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'charmy_logo.dart';
 import 'package:intl/intl.dart';
 import '../dung_chung/api.dart';
 import '../dung_chung/chuyen_dong.dart';
@@ -22,17 +23,26 @@ class TrangKhach extends StatefulWidget {
   State<TrangKhach> createState() => _TrangKhachState();
 }
 class _TrangKhachState extends State<TrangKhach> {
+  final imageEntrance = HangHienDan();
   late Future<List<dynamic>> data;
   String branch = '';
   int tab = 0;
   String sort = 'noi_bat';
   @override
   void initState() { super.initState(); tab = widget.section == 3 ? 1 : 0; reload(); }
-  void reload() { data = Future.wait([widget.api.request('/gioi-thieu'), widget.api.request('/trang-chu'), widget.section == 0 ? widget.api.request('/phong-trong-hien-tai').catchError((_) => null) : Future<dynamic>.value(null) ]); }
+  void reload() {
+    data = Future.wait<dynamic>([
+      widget.api.request('/gioi-thieu'),
+      widget.section == 0 ? widget.api.request('/trang-chu') : Future.value(<String, dynamic>{}),
+      widget.section == 0
+        ? widget.api.request('/phong-trong-hien-tai').catchError((_) => null)
+        : Future<dynamic>.value(null),
+    ]);
+  }
   void settings() => showModalBottomSheet<void>(context: context, showDragHandle: true, builder: (context) => SafeArea(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Cỡ chữ', style: Theme.of(context).textTheme.titleLarge), const SizedBox(height: 16), Wrap(spacing: 8, children: [1.0, 1.15, 1.3, 1.5].map((s) => ChoiceChip(label: Text('${(s * 100).round()}%'), selected: widget.scale == s, onSelected: (_) { widget.onScale(s); Navigator.pop(context); })).toList()), const SizedBox(height: 16), const Text('Cỡ chữ của hệ thống vẫn được giữ. App tự điều chỉnh bố cục khi chữ lớn hơn.')]))));
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('HomeStay'), actions: [NutThongBao(api: widget.api), if(widget.adminAction != null) IconButton(onPressed: widget.adminAction, icon: const Icon(Icons.dashboard_outlined), tooltip: 'Quản trị'), IconButton(onPressed: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => HoSo(api: widget.api))), icon: const Icon(Icons.person_outline), tooltip: 'Hồ sơ'), IconButton(onPressed: settings, icon: const Icon(Icons.text_fields), tooltip: 'Cỡ chữ')]),
+    appBar: AppBar(title: Image.memory(charmyLogo, width: 46, height: 46, fit: BoxFit.contain, semanticLabel: 'Charmy Homestay'), actions: [NutThongBao(api: widget.api), if(widget.adminAction != null) IconButton(onPressed: widget.adminAction, icon: const Icon(Icons.dashboard_outlined), tooltip: 'Quản trị'), IconButton(onPressed: () => showDialog<void>(context: context, builder: (_) => HoSo(api: widget.api)), icon: const Icon(Icons.person_outline), tooltip: 'Hồ sơ'), IconButton(onPressed: settings, icon: const Icon(Icons.text_fields), tooltip: 'Cỡ chữ')]),
     floatingActionButton: FloatingActionButton(onPressed: () => showModalBottomSheet<void>(context: context, isScrollControlled: true, showDragHandle: true, builder: (_) => SizedBox(height: MediaQuery.sizeOf(context).height * .82, child: TroChuyen(api: widget.api))), tooltip: 'Chat với CSKH', child: const Icon(Icons.chat_bubble_outline)),
     body: FutureBuilder<List<dynamic>>(future: data, builder: (context, snapshot) {
       if (snapshot.hasError) return Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [Text('${snapshot.error}', textAlign: TextAlign.center), const SizedBox(height: 16), FilledButton(onPressed: () => setState(reload), child: const Text('Thử lại'))])));
@@ -67,7 +77,8 @@ class _TrangKhachState extends State<TrangKhach> {
             itemCount: album.length,
             separatorBuilder: (_, _) => const SizedBox(width: 8),
             itemBuilder: (context, index) => HienDan(
-              delay: Duration(milliseconds: (index % 5) * 55),
+              key: ValueKey(album[index]),
+              nextDelay: imageEntrance.reserve,
               child: SizedBox(width: 172, child: ClipRRect(
                 borderRadius: BorderRadius.circular(12), child: photo(album[index]),
               )),
@@ -83,7 +94,24 @@ class _TrangKhachState extends State<TrangKhach> {
           const count = 2;
           return SliverList(delegate: SliverChildBuilderDelegate((context, index) {
             final slice = shown.skip(index * count).take(count).toList();
-            return Padding(padding: const EdgeInsets.only(bottom: 16), child: AnimatedSwitcher(duration: const Duration(milliseconds: 180), transitionBuilder: (child, animation) => FadeTransition(opacity: animation, child: SlideTransition(position: Tween(begin: const Offset(-.025, -.025), end: Offset.zero).animate(animation), child: child)), child: Row(key: ValueKey('$tab-$branch-$sort-$index'), crossAxisAlignment: CrossAxisAlignment.start, children: [for (var n = 0; n < count; n++) Expanded(child: n >= slice.length ? const SizedBox() : Padding(padding: EdgeInsets.only(right: n == count - 1 ? 0 : 16), child: HienDan(delay: Duration(milliseconds: n * 100), child: _Card(item: slice[n], combo: tab == 1, onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => ChiTiet(api: widget.api, item: slice[n], combo: tab == 1)))))))])));
+            return Padding(
+              key: ValueKey('$tab-$branch-$sort-$index'),
+              padding: const EdgeInsets.only(bottom: 16),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                for (var n = 0; n < count; n++)
+                  Expanded(child: n >= slice.length ? const SizedBox() : Padding(
+                    padding: EdgeInsets.only(left: n == 0 ? 0 : 6, right: n == count - 1 ? 0 : 6),
+                    child: HienDan(
+                      key: ValueKey(slice[n]['id']),
+                      nextDelay: imageEntrance.reserve,
+                      child: _Card(item: slice[n], combo: tab == 1,
+                        onTap: () => Navigator.push(context, MaterialPageRoute<void>(
+                          builder: (_) => ChiTiet(api: widget.api, item: slice[n], combo: tab == 1),
+                        ))),
+                    ),
+                  )),
+              ]),
+            );
           }, childCount: (shown.length / count).ceil()));
         })),
         if (widget.section == 0) SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.fromLTRB(20, 20, 20, 96), child: HienDan(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Khách hàng nói về homestay', style: Theme.of(context).textTheme.titleLarge), const SizedBox(height: 16), for (final review in rows(catalog['danh_gia']).take(3)) Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('${label(review, 'ten_khach')} · ${label(review, 'so_sao')} ★'), const SizedBox(height: 8), Text(label(review, 'noi_dung'))])))])))),
@@ -171,7 +199,7 @@ class _Card extends StatelessWidget {
   final bool combo;
   final VoidCallback onTap;
   @override
-  Widget build(BuildContext context) => Card(clipBehavior: Clip.antiAlias, margin: EdgeInsets.zero, child: InkWell(onTap: onTap, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [AspectRatio(aspectRatio: 1.5, child: photo(photos(item).firstOrNull)), Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(label(item, combo ? 'ten_combo' : 'ten_phong', label(item, 'ma_phong')), style: Theme.of(context).textTheme.titleMedium), const SizedBox(height: 8), Text(combo ? money(item['gia_combo']) : 'Giờ ${money(item['gia_moi_gio'])} · Đêm ${money(item['gia_moi_dem'])}', style: const TextStyle(color: Color(0xffe9bd80))), const SizedBox(height: 8), Text(combo ? 'Xem chi tiết combo' : label(item, 'ten_homestay')), const SizedBox(height: 8), const Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [Text('Xem chi tiết'), Icon(Icons.arrow_forward, size: 18)])]))])));
+  Widget build(BuildContext context) => Card(clipBehavior: Clip.antiAlias, margin: EdgeInsets.zero, child: InkWell(onTap: onTap, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [AspectRatio(aspectRatio: 1.5, child: SizedBox.expand(child: photo(photos(item).firstOrNull))), Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(label(item, combo ? 'ten_combo' : 'ten_phong', label(item, 'ma_phong')), style: Theme.of(context).textTheme.titleMedium), const SizedBox(height: 8), Text(combo ? money(item['gia_combo']) : 'Giờ ${money(item['gia_moi_gio'])} · Đêm ${money(item['gia_moi_dem'])}', style: const TextStyle(color: Color(0xffe9bd80))), const SizedBox(height: 8), Text(combo ? 'Xem chi tiết combo' : label(item, 'ten_homestay')), const SizedBox(height: 8), const Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [Text('Xem chi tiết'), Icon(Icons.arrow_forward, size: 18)])]))])));
 }
 
 class ChiTiet extends StatelessWidget {

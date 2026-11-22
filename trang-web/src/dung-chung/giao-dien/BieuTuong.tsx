@@ -27,3 +27,4 @@ const paths: Record<TenBieuTuong,string[]> = {
 export default function BieuTuong({ten,size=18}:{ten:TenBieuTuong;size?:number}) {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">{paths[ten].map((d,i)=><path key={i} d={d}/>)}</svg>;
 }
+

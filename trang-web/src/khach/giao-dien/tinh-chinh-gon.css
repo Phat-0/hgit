@@ -211,7 +211,6 @@ main.kh-site {
   overflow-anchor: none;
 }
 
-/* Static photo surface: scrolling never changes its crop or scale. */
 main.kh-site.kh-page-home .kh-cms-hero::before{inset:0!important;transform:none!important;background-position:center!important;background-size:cover!important}
 main.kh-site.kh-cms-custom{background-image:radial-gradient(ellipse 320px 140px at 5% 38%,#c28d4410,transparent),radial-gradient(ellipse 420px 180px at 96% 76%,#cfa3600b,transparent),linear-gradient(120deg,#f0c07d05,transparent 45%),linear-gradient(180deg,#34251d33,#160f0c33)!important}
 
@@ -219,3 +218,121 @@ main.kh-site.kh-cms-custom{background-image:radial-gradient(ellipse 320px 140px 
 .kh-reserve-combo-list > div > button { width: 100%; }
 .kh-reserve-combo-list > div > label { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .kh-reserve-combo-list input[type="number"] { width: 88px; max-width: 100%; border-radius: 12px; }
+.kh-auth label.kh-auth-remember { display: flex; align-items: center; gap: 9px; min-width: 0; cursor: pointer; }
+.kh-auth .kh-auth-remember input[type="checkbox"] { flex: 0 0 17px; width: 17px; min-width: 17px; height: 17px; min-height: 17px; margin: 0; padding: 0; appearance: auto; accent-color: #c89d63; }
+
+.kh-site img[data-kh-image-reveal="pending"] { opacity: 0 !important; }
+.kh-site [data-kh-room-frame="pending"]:not(:focus-within) { opacity: 0; }
+
+
+.kh-site .kh-account-dropdown {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 50;
+  display: grid;
+  gap: 4px;
+  min-width: 190px;
+  padding: 8px;
+  background: #251b15;
+  border: 1px solid #70503a;
+  border-radius: 12px;
+  box-shadow: 0 8px 26px #0005;
+}
+.kh-site .kh-account-menu .kh-account-dropdown > button {
+  color: #f7e9da !important;
+  background: transparent !important;
+  border: 0;
+  border-radius: 7px;
+  padding: 10px 12px;
+  text-align: left;
+  text-shadow: none !important;
+}
+.kh-site .kh-account-menu .kh-account-dropdown > button:hover,
+.kh-site .kh-account-menu .kh-account-dropdown > button:focus-visible {
+  background: #493328 !important;
+}
+
+.kh-dialog > header > button {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  line-height: 1;
+  margin-inline-start: auto;
+}
+.kh-account-dialog {
+  width: min(440px, 100%);
+}
+.kh-account-body {
+  padding: 18px 24px 24px;
+}
+.kh-account-body dl {
+  display: grid;
+  grid-template-columns: minmax(90px, 1fr) minmax(0, 2fr);
+  column-gap: 16px;
+  row-gap: 12px;
+  margin: 0;
+}
+.kh-account-body dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.kh-account-menu > summary::-webkit-details-marker { display: none; }
+.kh-site .kh-account-menu .kh-account-dropdown { inset-inline-end: 0; }
+.kh-site .kh-account-menu .kh-account-dropdown > button { width: 100%; }
+.kh-history .kh-cart-target { outline: 2px solid currentColor; outline-offset: 2px; }
+.kh-history .kh-cart-arrival { justify-self: start; }
+
+.kh-history .kh-cart-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+.kh-history .kh-cart-arrival.is-confirmed {
+  background: #224939;
+  color: #d6f6df;
+  opacity: 1;
+}
+.kh-room-heading, .kh-reserve-heading-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.kh-room-heading { justify-content: space-between; flex-wrap: wrap; }
+.kh-reserve-heading-actions { margin-inline-start: auto; justify-content: flex-end; flex-shrink: 0; }
+.kh-room-status {
+  margin-inline-start: auto;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: #224939;
+  color: #d6f6df;
+  font: 600 12px/1.4 system-ui, sans-serif;
+  white-space: nowrap;
+}
+.kh-room-status.is-busy { background: #692f31; color: #ffe3de; }
+.kh-reserve-heading-actions button, .kh-guest-confirm header button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  flex: 0 0 34px;
+  font-size: 20px;
+}
+.kh-guest-confirm {
+  width: min(420px, calc(100% - 32px));
+  padding: 20px;
+  border: 1px solid #997752;
+  border-radius: 16px;
+  background: #292018;
+  color: #f4e4cf;
+  box-shadow: 0 20px 54px #0007;
+}
+.kh-guest-confirm::backdrop { background: #0009; }
+.kh-guest-confirm header { display: flex; justify-content: space-between; gap: 10px; padding: 0; border: 0; }
+.kh-guest-confirm h3 { margin: 0; }
+.kh-guest-confirm > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.kh-guest-confirm button { background: #e9bd80; color: #302115; }
+@media (max-width: 420px) {
+  .kh-reserve > header { flex-wrap: wrap; }
+}

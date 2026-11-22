@@ -15,15 +15,22 @@ class Api extends ChangeNotifier {
   final String base;
   static const _storage = FlutterSecureStorage();
   static const _sessionKey = 'homestay_refresh_token';
+  static const _accessKey = 'homestay_access_token';
   String? _token, _refreshToken;
   Future<bool>? _refreshing;
   bool _remember = false;
   Future<void> _storageQueue = Future.value();
 
-  Future<void> _persist(String? refresh) {
-    return _storageQueue = _storageQueue.catchError((Object _) {}).then((_) =>
-      refresh == null ? _storage.delete(key: _sessionKey)
-        : _storage.write(key: _sessionKey, value: refresh));
+  Future<void> _persist(String? refresh, [String? access]) {
+    return _storageQueue = _storageQueue.catchError((Object _) {}).then((_) async {
+      if (refresh == null) {
+        await _storage.delete(key: _accessKey);
+        await _storage.delete(key: _sessionKey);
+      } else {
+        await _storage.write(key: _sessionKey, value: refresh);
+        if (access != null) await _storage.write(key: _accessKey, value: access);
+      }
+    });
   }
 
   Future<void> signIn(Json session, {required bool remember}) async {
@@ -33,7 +40,7 @@ class Api extends ChangeNotifier {
     _remember = remember;
     _refreshToken = refresh is String ? refresh : null;
     try {
-      await _persist(remember ? _refreshToken : null);
+      await _persist(remember ? _refreshToken : null, access);
     } catch (_) {
       _remember = false;
     }
@@ -45,7 +52,15 @@ class Api extends ChangeNotifier {
   Future<void> restoreSession() async {
     try {
       _refreshToken = await _storage.read(key: _sessionKey);
-      if (_refreshToken != null) { _remember = true; await _renew(); }
+      if (_refreshToken != null) {
+        _remember = true;
+        final cached = await _storage.read(key: _accessKey);
+        if (cached != null && cached.isNotEmpty) {
+          token = cached;
+        } else {
+          await _renew();
+        }
+      }
     } catch (_) {
       // Leave the saved session available after temporary network errors.
     }
@@ -92,7 +107,7 @@ class Api extends ChangeNotifier {
         if (retryAuth && token != null && (token != sentToken || await _renew())) {
           return request(path, body: body, auth: auth, admin: admin, method: method, retryAuth: false);
         }
-        if (token == sentToken) token = null;
+        if (token == sentToken && _refreshToken == null) token = null;
       }
       if (response.statusCode >= 400) {
         final message = data is Map ? data['message'] : null;
@@ -107,20 +122,55 @@ class Api extends ChangeNotifier {
     } on TimeoutException { throw Exception('Kết nối quá lâu. Vui lòng thử lại'); }
     on http.ClientException { throw Exception('Không kết nối được máy chủ. Kiểm tra mạng và API_URL'); }
   }
-  Future<void> uploadChat(String id, List<int> bytes, String filename, String mime, String key, String caption) async {
-    final req = http.MultipartRequest('POST', Uri.parse('$base/khach/chat/$id/tep'));
-    if (token != null) req.headers['Authorization'] = 'Bearer $token';
-    if (guest != null) req.headers['X-Guest-Chat'] = guest!;
-    req.fields.addAll({'ma_phia_khach': key, 'noi_dung': caption});
-    req.files.add(http.MultipartFile.fromBytes('file', bytes,
-      filename: filename, contentType: MediaType.parse(mime)));
-    final response = await client.send(req).then(http.Response.fromStream)
-      .timeout(const Duration(seconds: 60));
+  Future<void> saveCombo(String? id, Json data, List<(String, String, List<int>)> images) async {
+    final original = token;
+    Future<http.Response> send() async {
+      final request = http.MultipartRequest(id == null ? 'POST' : 'PUT',
+        Uri.parse('$base/quan-tri/combo${id == null ? '' : '/${Uri.encodeComponent(id)}'}'));
+      if (token != null) request.headers['Authorization'] = 'Bearer $token';
+      request.fields['du_lieu'] = jsonEncode(data);
+      for (final (name, mime, bytes) in images) {
+        request.files.add(http.MultipartFile.fromBytes('files', bytes,
+          filename: name, contentType: MediaType.parse(mime)));
+      }
+      return client.send(request).then(http.Response.fromStream).timeout(const Duration(seconds: 90));
+    }
+    var response = await send();
+    if (response.statusCode == 401 && original != null && token != null &&
+        (token != original || await _renew())) response = await send();
     if (response.statusCode >= 400) {
-      final payload = jsonDecode(utf8.decode(response.bodyBytes));
+      final value = jsonDecode(utf8.decode(response.bodyBytes));
+      throw ApiError(response.statusCode, value is Map ? '${value['message'] ?? 'Không lưu được combo'}' : 'Không lưu được combo');
+    }
+  }
+
+  Future<dynamic> uploadFile(String path, List<int> bytes, String filename, String mime, {
+    bool auth = false, bool admin = false, Map<String, String> fields = const {},
+  }) async {
+    final sentToken = token;
+    Future<http.Response> send() async {
+      final req = http.MultipartRequest('POST', Uri.parse('$base/${admin ? 'quan-tri' : auth ? 'xac-thuc' : 'khach'}$path'));
+      if (token != null) req.headers['Authorization'] = 'Bearer $token';
+      if (!auth && !admin && guest != null) req.headers['X-Guest-Chat'] = guest!;
+      req.fields.addAll(fields);
+      req.files.add(http.MultipartFile.fromBytes('file', bytes,
+        filename: filename, contentType: MediaType.parse(mime)));
+      return client.send(req).then(http.Response.fromStream).timeout(const Duration(seconds: 60));
+    }
+    var response = await send();
+    if (response.statusCode == 401 && sentToken != null && token != null &&
+        (token != sentToken || await _renew())) response = await send();
+    final payload = jsonDecode(utf8.decode(response.bodyBytes));
+    if (response.statusCode >= 400) {
       throw ApiError(response.statusCode, payload is Map
         ? '${payload['message'] ?? 'Không gửi được tệp'}' : 'Không gửi được tệp');
     }
+    return payload;
+  }
+
+  Future<void> uploadChat(String id, List<int> bytes, String filename, String mime, String key, String caption) async {
+    await uploadFile('/chat/$id/tep', bytes, filename, mime,
+      fields: {'ma_phia_khach': key, 'noi_dung': caption});
   }
 
   void close() => client.close();

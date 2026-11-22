@@ -1,4 +1,3 @@
-/* Photo-led upper sections, an inset booking fold, and the shared dark footer. */
 .kh-site.kh-cms-custom {
   background-image: none !important;
   background-color: var(--kh-bg, #1e1813) !important;
@@ -603,10 +602,8 @@
     opacity: 1;
   }
 }
-/* Override the former light search theme inside the booking fold only. */
 .kh-site.kh-cms-custom .kh-booking-panel .kh-search{background:transparent!important;border:0!important;border-radius:0!important}
 .kh-site.kh-cms-custom .kh-booking-panel .kh-search :is(select,.lp-range-button,.cg-trigger){height:48px!important;min-height:48px!important;background:#30281f!important;color:#ecd4b3!important;border:1px solid #8e704966!important;border-radius:8px!important}
-/* First screen fills the viewport; the photo leaves naturally with the page scroll. */
 .kh-site.kh-page-home{--kh-page-gutter:clamp(16px,6vw,100px);position:relative;background-color:color-mix(in srgb,var(--kh-bg,#1e1813) 90%,#fff 10%)!important}
 .kh-site.kh-page-home:has(.kh-cms-hero) .kh-nav{position:absolute;inset:0 0 auto;width:100%;z-index:20;border-radius:0;border:0;border-bottom:1px solid #efd2a020;background:#17130e8c;padding-inline:var(--kh-page-gutter)}
 .kh-site.kh-page-home .kh-cms-hero{width:calc(100% + var(--kh-page-gutter)*2);max-width:none;margin-inline:calc(-1*var(--kh-page-gutter));min-height:100svh;padding:104px max(32px,calc((100% - 1060px)/2)) 48px;border-radius:0;background-attachment:scroll!important;align-content:center}

@@ -1,4 +1,3 @@
-/* Cách ly hộp thư khỏi quy tắc input/aside của các biểu mẫu quản trị. */
 .chat-shell input[hidden] { display: none !important; }
 .chat-shell .chat-body > aside {
   display: flex;

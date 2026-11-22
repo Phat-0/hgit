@@ -40,7 +40,7 @@ class _HomestayAppState extends State<HomestayApp> {
   Widget build(BuildContext context) => MaterialApp(
     navigatorKey: navigator,
     debugShowCheckedModeBanner: false,
-    title: 'Homestay', locale: const Locale('vi'),
+    title: 'Charmy Homestay', locale: const Locale('vi'),
     supportedLocales: const [Locale('vi')], localizationsDelegates: GlobalMaterialLocalizations.delegates,
     theme: ThemeData(useMaterial3: true, brightness: Brightness.dark, scaffoldBackgroundColor: const Color(0xff322720), colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xffe9bd80), brightness: Brightness.dark), inputDecorationTheme: InputDecorationTheme(border: OutlineInputBorder(borderRadius: BorderRadius.circular(18)), isDense: true)),
     builder: (context, child) {

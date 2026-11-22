@@ -5,10 +5,10 @@ export async function kiemTraDemVaTaiKhoan({db,root,service,connection,admin,bra
  await db.exec(fs.readFileSync(root+'/co-so-du-lieu/migrations/20261119081407_dem_30_phut_dat_phong.sql','utf8'));
  await db.exec(fs.readFileSync(root+'/co-so-du-lieu/migrations/20261119082342_dem_sau_checkout.sql','utf8'));
  const room=randomUUID(),date=new Date(Date.now()+90*86400000).toISOString().slice(0,10);
- await db.query("INSERT INTO public.phong(id,homestay_id,loai_phong_id,ma_phong,ten_phong,gia_moi_gio,gia_moi_ngay,gia_moi_dem,gia_phu_thu_gio,so_gio_toi_thieu) VALUES($1,$2,$3,$4,'Phòng đệm',100000,400000,300000,50000,1)",[room,branch,type,'DEM-'+room.slice(0,6)]);
+ await db.query("INSERT INTO public.phong(id,homestay_id,loai_phong_id,ma_phong,ten_phong) VALUES($1,$2,$3,$4,'Phòng đệm')",[room,branch,type,'DEM-'+room.slice(0,6)]);
+ await db.query('UPDATE public.cau_hinh_dat_phong SET gia_moi_gio=100000,gia_moi_ngay=400000,gia_moi_dem=300000,gia_phu_thu_gio=50000 WHERE phong_id=$1',[room]);
  const base={phong_id:room,hinh_thuc_dat:'Theo giờ',ten_khach:'Khách kiểm thử đệm',so_dien_thoai:'0901234567',so_khach:1};
  const q=(a,b)=>({...base,bat_dau:date+'T'+a+':00+07:00',ket_thuc:date+'T'+b+':00+07:00',khoa_yeu_cau:randomUUID()});
- // A past uncleaned stay must not hide all future dates.
  await db.query("INSERT INTO public.dat_phong(ma_dat_phong,ten_don,homestay_id,phong_id,hinh_thuc_dat,nhan_phong_luc,tra_phong_luc,so_khach,trang_thai,tien_phong) VALUES($1,'Kiểm thử',$2,$3,'Theo giờ',now()-interval '4 hours',now()-interval '2 hours',1,'Đã trả phòng',100000)",['PAST-'+room,branch,room]);
  assert.ok((await service.quote(q('14:00','16:00'))).tong_tien>0);
  const first=await service.create(q('14:00','16:00'));
@@ -17,12 +17,10 @@ export async function kiemTraDemVaTaiKhoan({db,root,service,connection,admin,bra
  const after=await service.create(q('16:30','17:30'));
  const before=await service.create(q('12:30','13:30'));
  assert.ok(after.ma_dat_phong&&before.ma_dat_phong);
- // Enforced even when bypassing API, including 29 minute gap and edits.
  for(const [a,b] of [['17:59','19:00'],['11:00','12:01']])await assert.rejects(()=>db.query("INSERT INTO public.dat_phong(ma_dat_phong,ten_don,homestay_id,phong_id,hinh_thuc_dat,nhan_phong_luc,tra_phong_luc,so_khach,trang_thai,tien_phong) VALUES($1,'Kiểm thử',$2,$3,'Theo giờ',$4,$5,1,'Đã xác nhận',100000)",[randomUUID(),branch,room,date+'T'+a+':00+07:00',date+'T'+b+':00+07:00']),e=>e.code==='23P01');
  await assert.rejects(()=>db.query("UPDATE public.dat_phong SET tra_phong_luc=$2 WHERE ma_dat_phong=$1",[first.ma_dat_phong,date+'T16:30:00+07:00']),e=>e.code==='23P01');
  await db.query("UPDATE public.dat_phong SET trang_thai='Đã hủy' WHERE ma_dat_phong=$1",[first.ma_dat_phong]);
  assert.ok((await service.create(q('14:00','16:00'))).ma_dat_phong);
- // No standalone locks to leak or double the gap.
  assert.equal((await db.query('SELECT count(*)::int n FROM public.chan_lich_phong WHERE phong_id=$1',[room])).rows[0].n,0);
  const now=new Date(),out=now.toISOString(),soon=new Date(+now+29*60000).toISOString(),later=new Date(+now+30*60000).toISOString(),finish=new Date(+now+90*60000).toISOString();
  await db.query("INSERT INTO public.dat_phong(ma_dat_phong,ten_don,homestay_id,phong_id,hinh_thuc_dat,nhan_phong_luc,tra_phong_luc,da_tra_phong_luc,so_khach,trang_thai,tien_phong) VALUES($1,'Vừa trả',$2,$3,'Theo giờ',$4,$5,$5,1,'Đã trả phòng',100000)",['DONE-'+room,branch,room,new Date(+now-3600000).toISOString(),out]);

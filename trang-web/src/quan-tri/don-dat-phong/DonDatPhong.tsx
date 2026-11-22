@@ -10,7 +10,7 @@ type Booking = RecentOrder & {
   so_dien_thoai: string;
   trang_thai_hien_thi: string;
   trang_thai_thanh_toan: string;
-  tien_dich_vu: string;
+
   ten_loai_phong: string;
   combo: string | null;
   ghi_chu: string | null;
@@ -39,7 +39,7 @@ export default function DonDatPhong({
   const request = useRef(0);
   const [rows, setRows] = useState<Booking[]>([]),
     [counts, setCounts] = useState<Record<string, number>>({}),
-    [status, setStatus] = useState(""),
+    [status, setStatus] = useState("Đã xác nhận"),
     [search, setSearch] = useState(""),
     [filter, setFilter] = useState(""),
     [payment, setPayment] = useState("Chưa thanh toán"),
@@ -133,7 +133,7 @@ export default function DonDatPhong({
                 "Tình trạng",
                 "Khách hàng",
                 "Combo",
-                "Phí dịch vụ",
+
                 "Ghi chú",
                 "Thao tác",
               ].map((x) => (
@@ -191,14 +191,14 @@ export default function DonDatPhong({
                   </small>
                 </td>
                 <td>{d.combo || "—"}</td>
-                <td>{vnd(d.tien_dich_vu)}</td>
+
                 <td>{d.ghi_chu || "—"}</td>
                 <td className="dp-inline-actions" onClick={e=>e.stopPropagation()}><button type="button" title="Mở cuộc trò chuyện của đơn" aria-label="Chat theo đơn" onClick={()=>void chat(d.id)}><BieuTuongDon kind="chat"/></button><button type="button" title="Ảnh của đơn" aria-label="Ảnh của đơn" onClick={()=>setPhotos(d.id)}><BieuTuongDon kind="image"/></button></td>
               </tr>
             ))}
             {!rows.length && (
               <tr>
-                <td colSpan={13}>Không có đơn phù hợp</td>
+                <td colSpan={12}>Không có đơn phù hợp</td>
               </tr>
             )}
           </tbody>
@@ -225,3 +225,4 @@ export default function DonDatPhong({
     </section>
   );
 }
+

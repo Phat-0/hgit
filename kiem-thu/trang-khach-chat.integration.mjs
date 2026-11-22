@@ -183,12 +183,41 @@ assert.equal((await db.query("SELECT count(*)::int AS n FROM information_schema.
 const historicalId=randomUUID();
 await db.query("INSERT INTO public.dat_phong(id,ten_don,ma_dat_phong,homestay_id,phong_id,hinh_thuc_dat,nhan_phong_luc,tra_phong_luc,so_khach,trang_thai,tien_phong,tien_dich_vu,cau_hinh_gia_chot) VALUES($1,'Đơn trước migration','MIGRATION-TEST',$2,$3,'Theo giờ',now()-interval '20 days',now()-interval '20 days'+interval '2 hours',1,'Đã hủy',250000,40000,'{\"tien_phu_thu\":50000}')",[historicalId,branch,room]);
 const historicalBefore=(await db.query('SELECT tong_tien FROM public.dat_phong WHERE id=$1',[historicalId])).rows[0].tong_tien;
+await db.query("UPDATE public.dat_phong SET nguoi_xac_nhan_id=$2,xac_nhan_luc='2026-01-01Z',can_xac_nhan_lai=true WHERE id=$1",[historicalId,admin]);
 await db.exec(fs.readFileSync(root+'/co-so-du-lieu/migrations/20261119134739_don_chi_tiet_va_don_db.sql','utf8'));
 assert.equal((await db.query('SELECT tong_tien FROM public.dat_phong WHERE id=$1',[historicalId])).rows[0].tong_tien,historicalBefore);
 const historicalLines=(await db.query('SELECT loai_muc,thanh_tien FROM public.chi_tiet_dat_phong WHERE dat_phong_id=$1 ORDER BY thu_tu',[historicalId])).rows;
 assert.deepEqual(historicalLines.map(x=>[x.loai_muc,Number(x.thanh_tien)]),[['phong',200000],['phu_thu',50000],['dich_vu',40000]]);
+for (const file of [
+  '20261120073825_so_luong_combo.sql',
+  '20261122010000_bo_tien_dich_vu.sql',
+  '20261122011000_tai_khoan_nhan_tien.sql',
+  '20261118205919_khach_hang_voucher_ve_sinh.sql',
+  '20261122012000_tinh_gon_bang_dat_phong.sql',
+  '20261113170000_so_thu_chi_thang.sql',
+  '20261122013000_gop_nhat_ky_chat_combo.sql',
+]) await db.exec(fs.readFileSync(root+'/co-so-du-lieu/migrations/'+file,'utf8'));
+assert.equal((await db.query('SELECT tong_tien FROM public.dat_phong WHERE id=$1',[historicalId])).rows[0].tong_tien,historicalBefore);
+assert.equal((await db.query("SELECT count(*)::int n FROM information_schema.columns WHERE table_schema='public' AND table_name='dat_phong' AND column_name='tien_dich_vu'")).rows[0].n,0);
+assert.equal((await db.query("SELECT relrowsecurity FROM pg_class WHERE oid='public.tai_khoan_nhan_tien'::regclass")).rows[0].relrowsecurity,true);
 await db.query('DELETE FROM public.chi_tiet_dat_phong WHERE dat_phong_id=$1',[historicalId]);
-await db.query('DELETE FROM public.lich_su_dat_phong WHERE dat_phong_id=$1',[historicalId]);
+assert.deepEqual((await db.query("SELECT loai_su_kien,hanh_dong FROM public.nhat_ky_don_dat_phong WHERE dat_phong_id=$1",[historicalId])).rows,[{loai_su_kien:'doi_trang_thai',hanh_dong:'Đã hủy'}]);
+const migratedConfirmation=(await db.query('SELECT nguoi_xac_nhan_id,xac_nhan_luc,can_xac_nhan_lai FROM public.xac_nhan_dat_phong WHERE dat_phong_id=$1',[historicalId])).rows[0];
+assert.equal(migratedConfirmation.nguoi_xac_nhan_id,admin);
+assert.equal(new Date(migratedConfirmation.xac_nhan_luc).toISOString(),'2026-01-01T00:00:00.000Z');
+assert.equal(migratedConfirmation.can_xac_nhan_lai,true);
+const {PhongService:PhongCrudService}=await import(root+'/may-chu/dist/quan-tri/phong.service.js');
+const phongApi=new PhongCrudService({kiemTraTrang:async()=>{}});
+phongApi.db=connection;
+const newRoomInput={homestay_id:branch,loai_phong_id:type,ma_phong:'CFG-TEST',ten_phong:'Phòng cấu hình',gia_moi_gio:250000,gia_moi_dem:800000,so_gio_toi_thieu:2,cho_dat_theo_gio:true,cho_dat_theo_ngay:false,cho_dat_theo_dem:true};
+const newRoom=await phongApi.create(admin,newRoomInput);
+assert.equal(Number(newRoom.gia_moi_gio),250000);
+assert.equal(newRoom.cho_dat_theo_ngay,false);
+const adjustedRoom=await phongApi.update(admin,newRoom.id,{...newRoomInput,gia_moi_gio:270000,cho_dat_theo_dem:false});
+assert.equal(Number(adjustedRoom.gia_moi_gio),270000);
+assert.equal(adjustedRoom.cho_dat_theo_dem,false);
+await phongApi.remove(admin,newRoom.id);
+assert.equal((await db.query('SELECT 1 FROM public.cau_hinh_dat_phong WHERE phong_id=$1',[newRoom.id])).rows.length,0);
 await db.query('DELETE FROM public.dat_phong WHERE id=$1',[historicalId]);
 console.log('PASS migration chi tiết: giữ tổng đơn cũ, tách giá phòng/phụ thu/dịch vụ, bỏ bảng cũ.');
 
@@ -298,7 +327,6 @@ assert.equal((await chat.messages(direct.id, "b")).tin_nhan.length, 1);
 await assert.rejects(() => chat.messages(direct.id, "admin"), /Không có quyền/);
 const reverse = await chat.start({ nguoi_nhan_id: uid }, "b");
 assert.equal(reverse.id, direct.id);
-// Hộp thư: số chưa đọc theo người, không đánh dấu khi chỉ GET, không lùi mốc đọc.
 const guestInbox = await chat.list(undefined, guest.guest_token);
 assert.equal(guestInbox.tong_chua_doc, 1);
 assert.equal(guestInbox.hoi_thoai[0].ten_hien_thi, "Hỗ trợ HomeStay");
@@ -415,6 +443,12 @@ await assert.rejects(
   () => chat.messages(guest.id, undefined, guest.guest_token),
   /Không có quyền/,
 );
+const afterLogout = await chat.start({ chi_nhanh_id: branch }, undefined, guest.guest_token);
+assert.notEqual(afterLogout.id, guest.id);
+assert.notEqual(afterLogout.guest_token, guest.guest_token);
+assert.equal((await chat.messages(afterLogout.id, undefined, afterLogout.guest_token)).tin_nhan.length, 0);
+assert.equal((await chat.start({ chi_nhanh_id: branch }, undefined, afterLogout.guest_token)).id, afterLogout.id);
+console.log("PASS Sau đăng xuất cấp hội thoại khách riêng và giữ quyền hội thoại cũ.");
 const { GioiHanTruyCapService } = await import(
   root + "/may-chu/dist/xac-thuc/gioi-han.service.js"
 );
@@ -432,7 +466,6 @@ await assert.rejects(
 console.log(
   "PASS PostgreSQL: giữ khóa ngoại và chat cũ qua migration, giới hạn truy cập 429;  tìm phòng/giá server/không tin giá và trạng thái client/giữ phòng/gửi trùng/chống trùng/nhận đơn chỉ qua SĐT đã xác minh/hết hạn; chat guest/staff/IDOR/direct riêng tư/kết nối guest sau đăng nhập/chống gửi trùng.",
 );
-// Nhân viên: SQL thật trên PostgreSQL cục bộ; không chạm Supabase/Auth thật.
 await db.exec("ALTER TABLE auth.users ADD COLUMN email text");
 const { NhanVienService } = await import(
   root + "/may-chu/dist/quan-tri/nhan-vien.service.js"
@@ -636,7 +669,6 @@ await assert.rejects(
 console.log(
   "PASS Trang chủ: nháp tách xuất bản, bật/tắt/ẩn nội dung khỏi API public, chống ghi đè phiên khác, quyền quản trị, chặn URL/tệp giả ảnh, migration chạy lại giữ dữ liệu.",
 );
-// Tệp riêng tư và câu trả lời mẫu, Storage giả lập, SQL thật.
 const stored = new Map(),
   removedKeys = [];
 let uploads = 0;
@@ -905,7 +937,6 @@ await assert.rejects(
 console.log(
   "PASS Tiện ích: ảnh/tệp có ACL và link riêng tư, chống gửi lặp/rollback xóa tệp mới, tìm tin/ngữ cảnh, kho tệp, CRUD mẫu/quyền/biến thiếu, chế độ khách gọn, trigger đơn mới/hủy không lặp, chuông đọc đúng chủ.",
 );
-// Tên khách dùng sequence ổn định, thứ tự mẫu lưu trên server.
 const numbered1 = await chat.start({ chi_nhanh_id: branch }),
   numbered2 = await chat.start({ chi_nhanh_id: branch });
 const numberedRows = (
@@ -993,7 +1024,6 @@ assert.equal(
 console.log(
   "PASS Chat lần 2: tên khách có số tăng/giữ nguyên trong phiên, tên phía khách không lộ nhãn, thứ tự mẫu qua chỉnh sửa và migration lặp, quyền/ID trùng/ID không tồn tại.",
 );
-// Kiểm tra nghiệp vụ mới bằng PostgreSQL thật trong PGlite.
 const { QuanTriService }=await import(root+'/may-chu/dist/quan-tri/quan-tri.service.js');
 const authorization=new QuanTriService();authorization.ketNoi=connection;
 assert.equal((await authorization.truyCap(admin)).quan_tri_he_thong,true);
@@ -1054,18 +1084,17 @@ await assert.rejects(()=>db.query("UPDATE public.cau_hinh_hien_thi_lich SET mau=
 await db.exec('RESET ROLE');
 console.log('PASS Tổng quan/Báo cáo: múi giờ/ngày trống/loại đơn hủy; quyền trang tạo/gán/thu hồi, backend từ chối truy cập; thiết lập đồng bộ và chống ghi đè; lịch sử đổi phòng/ngày và RLS cấu hình.');
 
-// Trạng thái phòng thời gian thực, tách màu thanh toán và thao tác đơn.
 const {LichPhongService}=await import(root+'/may-chu/dist/quan-tri/lich-phong.service.js');
 const operations=new LichPhongService(authorization);operations.db=connection;
 const stateRoom=randomUUID();
-await db.query("INSERT INTO public.phong(id,homestay_id,loai_phong_id,ma_phong,ten_phong,gia_moi_gio,so_gio_toi_thieu) VALUES($1,$2,$3,'TT-01','Phòng trạng thái',200000,2)",[stateRoom,branch,type]);
+await db.query("INSERT INTO public.phong(id,homestay_id,loai_phong_id,ma_phong,ten_phong) VALUES($1,$2,$3,'TT-01','Phòng trạng thái')",[stateRoom,branch,type]);
+await db.query('UPDATE public.cau_hinh_dat_phong SET gia_moi_gio=200000,so_gio_toi_thieu=2 WHERE phong_id=$1',[stateRoom]);
 const stateBooking=(await db.query(`INSERT INTO public.dat_phong(ma_dat_phong,ten_don,homestay_id,phong_id,hinh_thuc_dat,nhan_phong_luc,tra_phong_luc,so_khach,trang_thai,tien_phong,so_dien_thoai_dat) VALUES('TT01','Khách trạng thái',$1,$2,'Theo giờ',now()-interval '1 hour',now()+interval '1 hour',1,'Đã xác nhận',200000,'0901234567') RETURNING id`,[branch,stateRoom])).rows[0].id;
 assert.equal((await roomService.list(admin,'TT-01')).du_lieu[0].trang_thai_hien_thi,'Đang sử dụng');
 await operations.updateBooking(admin,stateBooking,{hanh_dong:'nhan_phong'});
 await assert.rejects(()=>operations.updateBooking(admin,stateBooking,{hanh_dong:'nhan_phong'}),/Trạng thái đã thay đổi/);
 await operations.updateBooking(admin,stateBooking,{hanh_dong:'tra_phong'});
 assert.equal((await roomService.list(admin,'TT-01')).du_lieu[0].trang_thai_hien_thi,'Đang dọn');
-// A room being cleaned now can be booked for a non-overlapping future date.
 assert.equal((await service.rooms(q)).some(p=>p.id===stateRoom),true);
 await assert.rejects(()=>operations.createBooking(admin,{ten_khach:'Không đặt khi vệ sinh',phong_id:stateRoom,hinh_thuc_dat:'Theo giờ',nhan_phong_luc:q.bat_dau,tra_phong_luc:q.ket_thuc,so_khach:1,tien_phong:200000,so_dien_thoai:'0901234567'}),/Chỉ đặt được đơn khi phòng trống/);
 
@@ -1090,7 +1119,6 @@ const separate=await appearance.read(admin);assert.equal(separate.mau_phong['S�
 const lock=await operations.block(admin,{phong_id:stateRoom,loai_khoa:'gio',bat_dau:'2035-01-02T08:00:00+07:00',ket_thuc:'2035-01-02T10:00:00+07:00',ly_do:'Sửa nội thất phòng',trang_thai_phong:'Sửa nội thất',trang_thai_thanh_toan:'Chờ đối soát'});
 assert.equal(lock.trang_thai_phong,'Sửa nội thất');assert.equal(lock.trang_thai_thanh_toan,'Chờ đối soát');
 await assert.rejects(()=>operations.block(admin,{phong_id:stateRoom,loai_khoa:'gio',bat_dau:'2035-01-03T08:00:00+07:00',ket_thuc:'2035-01-03T10:00:00+07:00',ly_do:'x',trang_thai_phong:'Trạng thái không tồn tại'}),/Thiết lập/);
-// Ảnh theo đơn: kho riêng, giới hạn byte/MIME, IDOR và chống dùng ảnh đơn khác.
 const {TepVaChatDonService}=await import(root+'/may-chu/dist/quan-tri/tep-va-chat-don.service.js');
 const orderFiles=new TepVaChatDonService(authorization);orderFiles.db=connection;
 const uploadedOrderFiles=[],removedOrderFiles=[];
@@ -1102,7 +1130,6 @@ await assert.rejects(()=>orderFiles.images(uid,stateBooking),/quyền/);
 await assert.rejects(()=>orderFiles.remove(admin,editId,photo.id),/không thuộc đơn/);
 await assert.rejects(()=>orderFiles.upload(admin,stateBooking,{buffer:Buffer.from('fake'),size:4,mimetype:'image/png',originalname:'fake.png'}),/tối đa|định dạng/);
 await orderFiles.remove(admin,stateBooking,photo.id);assert.equal((await orderFiles.images(admin,stateBooking)).length,0);assert.equal(removedOrderFiles.length,1);
-// Tạo hội thoại chờ cho đơn; chỉ số điện thoại đã xác minh mới được nhận.
 await db.query("UPDATE auth.users SET phone='84901234567',phone_confirmed_at=now() WHERE id=$1",[uid]);
 const pending=await orderFiles.conversation(admin,stateBooking);
 assert.equal((await orderFiles.conversation(admin,stateBooking)).id,pending.id);
@@ -1117,7 +1144,7 @@ assert.ok((await db.query('SELECT id FROM public.cuoc_tro_chuyen WHERE id=$1',[p
 console.log('PASS Trạng thái/phòng: sử dụng theo giờ, sau trả vệ sinh, đánh dấu sạch/bảo trì, đơn tương lai, no-show và sửa có lý do; thanh toán đã tạo mới; hai danh mục màu; ảnh riêng theo đơn/IDOR; hội thoại idempotent/OTP và không chuyển lịch sử cũ khi đổi số.');
 
 
-await db.exec(fs.readFileSync(root+'/co-so-du-lieu/migrations/20261113170000_so_thu_chi_thang.sql','utf8'));
+
 const {ThuChiService}=await import(root+'/may-chu/dist/quan-tri/thu-chi.service.js');
 const ledger=new ThuChiService(authorization);ledger.db=connection;
 await assert.rejects(()=>ledger.list(uid,'2026-11-01','2026-11-30'),/quyền/);
@@ -1144,7 +1171,7 @@ await assert.rejects(()=>ledger.remove(admin,cashIn.id,cashIn.phien_ban),/xóa c
 await ledger.removeFile(admin,cashIn.id,voucher.id);
 await ledger.remove(admin,cashIn.id,cashIn.phien_ban);
 await assert.rejects(()=>ledger.remove(admin,cashOut.id,cashOut.phien_ban),/thay đổi/);
-assert.ok(Number((await db.query('SELECT count(*) AS n FROM public.nhat_ky_thu_chi')).rows[0].n)>=7);
+assert.ok(Number((await db.query('SELECT count(*) AS n FROM public.nhat_ky_he_thong WHERE ten_bang=$$so_thu_chi$$')).rows[0].n)>=7);
 await db.exec('SET ROLE authenticated');await assert.rejects(()=>db.query('SELECT * FROM public.so_thu_chi'),/permission denied/);await db.exec('RESET ROLE');
 console.log('PASS Sổ thu chi: chuẩn hóa dấu thu/chi, tiền tồn từng tháng, tổng trước kỳ, chống ghi đè, kiểm tra chi nhánh/phòng, quyền chứng từ/IDOR, nhật ký và RLS.');
 const sampleSql=fs.readFileSync(root+'/co-so-du-lieu/du-lieu-mau/so-thu-chi-20261113.sql','utf8');
@@ -1167,7 +1194,7 @@ console.log('PASS Đối tượng biểu đồ: tạo/sửa/xóa, tài khoản r
 await assert.rejects(()=>ledger.statistics(uid,'2026-11-01','2026-11-30'),/quyền/);
 await assert.rejects(()=>ledger.statistics(admin,'2026-02-30','2026-03-01'),/Ngày không hợp lệ/);
 await assert.rejects(()=>ledger.statistics(admin,'2026-01-01','2028-01-01'),/367 ngày/);
-const countBeforeStats=await db.query('SELECT (SELECT count(*) FROM public.so_thu_chi) AS ledger,(SELECT count(*) FROM public.nhat_ky_thu_chi) AS audit');
+const countBeforeStats=await db.query('SELECT (SELECT count(*) FROM public.so_thu_chi) AS ledger,(SELECT count(*) FROM public.nhat_ky_he_thong WHERE ten_bang=$$so_thu_chi$$) AS audit');
 const stats=await ledger.statistics(admin,'2026-11-01','2026-12-31');
 const expectedStats=await db.query(`SELECT coalesce(sum(greatest(so_tien,0)),0) AS thu,coalesce(sum(greatest(-so_tien,0)),0) AS chi FROM public.so_thu_chi WHERE ngay BETWEEN '2026-11-01' AND '2026-12-31'`);
 assert.equal(stats.dong.reduce((s,r)=>s+Number(r.thu),0),Number(expectedStats.rows[0].thu));
@@ -1177,15 +1204,14 @@ const expectedOrders=await db.query(`SELECT count(*) FILTER(WHERE trang_thai IN 
 assert.equal(stats.don.reduce((s,r)=>s+r.dat,0),expectedOrders.rows[0].dat);
 assert.equal(stats.don.reduce((s,r)=>s+r.huy,0),expectedOrders.rows[0].huy);
 assert.ok(stats.don.every(r=>!('ten_khach' in r)&&!('so_dien_thoai' in r)));
-assert.deepEqual((await db.query('SELECT (SELECT count(*) FROM public.so_thu_chi) AS ledger,(SELECT count(*) FROM public.nhat_ky_thu_chi) AS audit')).rows,countBeforeStats.rows);
+assert.deepEqual((await db.query('SELECT (SELECT count(*) FROM public.so_thu_chi) AS ledger,(SELECT count(*) FROM public.nhat_ky_he_thong WHERE ten_bang=$$so_thu_chi$$) AS audit')).rows,countBeforeStats.rows);
 const expectedMinutes=await db.query(`SELECT coalesce(sum(extract(hour FROM nhan_phong_luc AT TIME ZONE 'Asia/Ho_Chi_Minh')*60+extract(minute FROM nhan_phong_luc AT TIME ZONE 'Asia/Ho_Chi_Minh')) FILTER(WHERE trang_thai IN ('Đã xác nhận','Đã nhận phòng','Đã trả phòng')),0) AS minutes FROM public.dat_phong WHERE ngay_tao >= '2026-11-01'::date AT TIME ZONE 'Asia/Ho_Chi_Minh' AND ngay_tao < '2027-01-01'::date AT TIME ZONE 'Asia/Ho_Chi_Minh'`);
 assert.equal(stats.don.reduce((s,r)=>s+Number(r.phut_bat_dau),0),Number(expectedMinutes.rows[0].minutes));
 console.log('PASS Thống kê: quyền backend, ngày và giới hạn khoảng, tổng nguồn thu/chi và đơn đặt/hủy, tiền tồn, không trả thông tin khách, không ghi DB.');
-// Extra hours are charged by the server and included in the occupancy window.
-await db.query('UPDATE public.phong SET gia_moi_ngay=600000,gia_moi_dem=400000 WHERE id=$1',[room2]);
+await db.query('UPDATE public.cau_hinh_dat_phong SET gia_moi_ngay=600000,gia_moi_dem=400000 WHERE phong_id=$1',[room2]);
 const extraDay = new Date(Date.now()+70*86400000).toISOString().slice(0,10);
 const nextExtraDay = new Date(Date.parse(extraDay)+86400000).toISOString().slice(0,10);
-const extraQuery={phong_id:room2,hinh_thuc_dat:'Theo ngày',bat_dau:extraDay+'T13:30:00+07:00',ket_thuc:nextExtraDay+'T13:00:00+07:00',gio_nhan_som:.5,gio_tra_muon:1};
+const extraQuery={phong_id:room2,hinh_thuc_dat:'Theo ngày',bat_dau:extraDay+'T13:00:00+07:00',ket_thuc:nextExtraDay+'T13:00:00+07:00',gio_nhan_som:1,gio_tra_muon:1};
 const extraQuote=await service.quote(extraQuery);
 assert.equal(extraQuote.gia_co_ban,600000);assert.equal(extraQuote.tien_phu_thu,100000);assert.equal(extraQuote.tien_phong,700000);
 const serviceCombos=[];
@@ -1210,9 +1236,25 @@ const detailBundle=await editing.detail(admin,extraStored.id);assert.deepEqual(d
 const comboUsage=(await service.catalog()).combo;
 assert.ok(serviceCombos.every(id=>comboUsage.find(c=>c.id===id)?.luot_dat===1));
 console.log('PASS phụ thu và nhiều combo: tổng tiền server, snapshot, phạm vi, lượt dùng và chống trùng lịch.');
+await db.query("INSERT INTO public.tai_khoan_nhan_tien(homestay_id,ngan_hang,ten_chu_tai_khoan,so_tai_khoan) VALUES($1,'970403','Chủ tài khoản thử','0011012345678')",[branch]);
+await db.query("UPDATE public.nguoi_dung SET so_dien_thoai='+84901234567' WHERE id=$1",[uid]);
+const qrDay = new Date(Date.parse(extraDay) + 4 * 86400000).toISOString().slice(0,10);
+const qrBody = { ...body, phong_id:room, bat_dau:qrDay+'T08:00:00+07:00',
+  ket_thuc:qrDay+'T11:00:00+07:00', ten_khach:'Đỗ An', so_dien_thoai:'0912345678',
+  khoa_yeu_cau:randomUUID() };
+const paidOrder = await service.create(qrBody,'a');
+assert.equal(paidOrder.trang_thai,'Đã xác nhận');
+assert.equal(paidOrder.het_han_giu_cho,null);
+assert.match(paidOrder.thanh_toan_qr.anh_png,/^data:image\/png;base64,/);
+assert.equal(paidOrder.thanh_toan_qr.noi_dung,'Do An Phong thu');
+const contact = (await db.query('SELECT nguoi_dung_id,so_dien_thoai_dat,ghi_chu FROM public.dat_phong WHERE ma_dat_phong=$1',[paidOrder.ma_dat_phong])).rows[0];
+assert.equal(contact.nguoi_dung_id,uid);
+assert.equal(contact.so_dien_thoai_dat,'+84901234567');
+assert.match(contact.ghi_chu,/\+84912345678/);
+assert.deepEqual(await service.create(qrBody,'a'),paidOrder);
+console.log('PASS xác nhận, QR và số liên hệ cho đơn đăng nhập.');
 const {kiemTraChatbot}=await import('./chatbot.integration.mjs');
 await kiemTraChatbot({db,conn,chat,root,admin,direct});
-await db.exec(fs.readFileSync(root+'/co-so-du-lieu/migrations/20261118205919_khach_hang_voucher_ve_sinh.sql','utf8'));
 const {kiemTraVanHanh}=await import('./van-hanh.integration.mjs');
 await kiemTraVanHanh({db,conn,service,root,admin,uid,branch,type,room,room2});
 const {kiemTraDemVaTaiKhoan}=await import('./dem-30-tai-khoan.integration.mjs');await kiemTraDemVaTaiKhoan({db,root,service,connection,admin,branch,type});

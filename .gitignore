@@ -13,3 +13,6 @@ build/
 # Thư mục chuyển đổi nguồn và bản sao lưu cục bộ, không đưa lên Git
 trang-web/nguon-sap-xep/
 trang-web/sao-luu-src-20261117/
+
+*.tsbuildinfo
+**/GeneratedPluginRegistrant.java

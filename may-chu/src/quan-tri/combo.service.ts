@@ -64,7 +64,7 @@ export class ComboService {
     const c = await this.db(uid);
     try {
       const combos = await c.query(
-        `SELECT co.*,ARRAY(SELECT homestay_id FROM public.combo_chi_nhanh WHERE combo_id=co.id ORDER BY homestay_id) AS chi_nhanh_ids,ARRAY(SELECT phong_id FROM public.combo_phong WHERE combo_id=co.id ORDER BY phong_id) AS phong_ids FROM public.combo co ORDER BY co.ten_combo,co.id`,
+        `SELECT co.*,ARRAY(SELECT homestay_id FROM public.pham_vi_combo WHERE homestay_id IS NOT NULL AND combo_id=co.id ORDER BY homestay_id) AS chi_nhanh_ids,ARRAY(SELECT phong_id FROM public.pham_vi_combo WHERE phong_id IS NOT NULL AND combo_id=co.id ORDER BY phong_id) AS phong_ids FROM public.combo co ORDER BY co.ten_combo,co.id`,
       );
       const branches = await c.query(
         'SELECT id,ten_homestay FROM public.homestay ORDER BY ten_homestay',
@@ -183,33 +183,6 @@ export class ComboService {
         if (r.rowCount !== x.rooms.length)
           throw new BadRequestException('Phòng không tồn tại');
       }
-      // Combo gắn sẵn dịch vụ của một chi nhánh không tự mở rộng sang chi nhánh khác.
-      if (id) {
-        const linked = await c.query(
-          'SELECT dv.homestay_id FROM public.combo_dich_vu cd JOIN public.dich_vu dv ON dv.id=cd.dich_vu_id WHERE cd.combo_id=$1',
-          [id],
-        );
-        if (linked.rowCount) {
-          const eligible =
-            x.scope === 'chi_nhanh'
-              ? x.branches
-              : x.scope === 'phong'
-                ? (
-                    await c.query(
-                      'SELECT DISTINCT homestay_id FROM public.phong WHERE id=ANY($1::uuid[])',
-                      [x.rooms],
-                    )
-                  ).rows.map((r) => r.homestay_id)
-                : [];
-          if (
-            !eligible.length ||
-            linked.rows.some((r) => eligible.some((b) => b !== r.homestay_id))
-          )
-            throw new ConflictException(
-              'Combo đang gắn dịch vụ riêng của chi nhánh; không thể mở rộng phạm vi sang chi nhánh khác',
-            );
-        }
-      }
       const kept = [...new Set(x.keepImages ?? oldImages)];
       if (kept.some((key) => !oldImages.includes(key)))
         throw new BadRequestException('Ảnh giữ lại không thuộc combo này');
@@ -250,25 +223,21 @@ export class ComboService {
         `INSERT INTO public.combo(id,homestay_id,ten_combo,mo_ta,gia_combo,so_gio_bao_gom,trang_thai,bat_dau,ket_thuc,pham_vi,anh_dai_dien,anh_combo) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::text[]) ON CONFLICT(id) DO UPDATE SET homestay_id=$2,ten_combo=$3,mo_ta=$4,gia_combo=$5,so_gio_bao_gom=$6,trang_thai=$7,bat_dau=$8,ket_thuc=$9,pham_vi=$10,anh_dai_dien=$11,anh_combo=$12::text[]`,
         args,
       );
-      await c.query('DELETE FROM public.combo_chi_nhanh WHERE combo_id=$1', [
-        comboId,
-      ]);
-      await c.query('DELETE FROM public.combo_phong WHERE combo_id=$1', [
+      await c.query('DELETE FROM public.pham_vi_combo WHERE combo_id=$1', [
         comboId,
       ]);
       if (x.branches.length)
         await c.query(
-          'INSERT INTO public.combo_chi_nhanh SELECT $1,unnest($2::uuid[])',
+          'INSERT INTO public.pham_vi_combo(combo_id,homestay_id) SELECT $1,unnest($2::uuid[])',
           [comboId, x.branches],
         );
       if (x.rooms.length)
         await c.query(
-          'INSERT INTO public.combo_phong SELECT $1,unnest($2::uuid[])',
+          'INSERT INTO public.pham_vi_combo(combo_id,phong_id) SELECT $1,unnest($2::uuid[])',
           [comboId, x.rooms],
         );
       await c.query('COMMIT');
       committed = true;
-      // Dọn ảnh cũ sau commit; lỗi dọn không làm client hiểu nhầm rằng lưu thất bại.
       if (removed.length)
         await this.storage()
           .remove(removed)
@@ -303,7 +272,6 @@ export class ComboService {
               : [r.rows[0].anh_dai_dien],
           );
         } catch {
-          /* Dữ liệu đã xóa; không báo thất bại vì lỗi dọn Storage. */
         }
       }
       return { id };

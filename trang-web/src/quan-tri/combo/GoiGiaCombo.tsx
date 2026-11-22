@@ -290,7 +290,6 @@ export default function GoiGiaCombo({ token }: { token: string }) {
     c.trang_thai === "Đang bán" &&
     (!c.bat_dau || new Date(c.bat_dau).getTime() <= now) &&
     (!c.ket_thuc || new Date(c.ket_thuc).getTime() > now);
-  // FLIP giữ chuyển động của từng thẻ khi thay đổi bộ lọc.
   useLayoutEffect(() => {
     const cards = grid.current?.querySelectorAll<HTMLElement>("[data-combo]");
     const next = new Map<string, DOMRect>();

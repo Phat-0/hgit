@@ -1,3 +1,4 @@
+import "../dung-chung/giao-dien/dang-nhap.css";
 import useTuyChonChuyenDong from './useTuyChonChuyenDong';
 import {giamChuyenDong} from '../dung-chung/giao-dien/chuyen-dong';
 import useParallaxTrangChu from './useParallaxTrangChu';
@@ -37,6 +38,7 @@ import './giao-dien/font-tieng-viet.css';
 import './giao-dien/can-chinh-khach.css';
 import './giao-dien/trang-chu-hoan-thien.css';
 import './giao-dien/tham-khao-charmy.css';
+import charmyLogo from '../charmy.svg';
 import './giao-dien/cuon-va-chuyen-trang.css';
 import './giao-dien/chuyen-dong-trai-nghiem.css';
 import './giao-dien/lua-chon-chuyen-dong.css';
@@ -45,7 +47,8 @@ type Receipt = {
   ma_dat_phong: string;
   tong_tien: number | string;
   trang_thai: string;
-  het_han_giu_cho: string;
+  het_han_giu_cho: string | null;
+  thanh_toan_qr?: { anh_png: string; so_tien?: number; ten_chu_tai_khoan: string; so_tai_khoan: string; noi_dung: string };
 };
 type BookingHistory = {
   ma_dat_phong: string;
@@ -57,6 +60,9 @@ type BookingHistory = {
   tra_phong_luc: string;
   trang_thai_thanh_toan: string;
   het_han_giu_cho?:string|null;
+  da_tra_phong_luc?:string|null;
+  khach_xac_nhan_den_luc?:string|null;
+  can_xac_nhan_den?:boolean;
 };
 type Branch = { id: string; ten_homestay: string };
 const money = (n: number | string) => Number(n).toLocaleString("vi-VN") + " ₫";
@@ -78,9 +84,14 @@ export default function App() {
   const [catalog,setCatalog]=useState<DuLieuGioiThieu>({phong:[],combo:[],danh_gia:[],chi_nhanh:[]}),[catalogError,setCatalogError]=useState(''),[comboChon,setComboChon]=useState(new URLSearchParams(location.search).get('combo')||'');
   const [comboDetail,setComboDetail]=useState(''),[roomIntent,setRoomIntent]=useState(new URLSearchParams(location.search).get('phong')||'');
   useEffect(()=>{let active=true;void khachApi<DuLieuGioiThieu>('/gioi-thieu').then(d=>{if(active)setCatalog(d);}).catch(e=>{if(active)setCatalogError(e.message);}).finally(()=>{if(active)setCatalogLoaded(true);});return()=>{active=false;};},[]);
-  const [bookingOpen,setBookingOpen]=useState(true);
+  const [bookingOpen,setBookingOpen]=useState(false);
+  const [accountOpen,setAccountOpen]=useState(false);
+  const [account,setAccount]=useState<{name?:string;email?:string;phone?:string}>({});
+  const [accountError,setAccountError]=useState('');
+
   const [bookingTarget,setBookingTarget]=useState<MucDatPhong|null>(null),[receiptPhone,setReceiptPhone]=useState(''),[guestCount,setGuestCount]=useState(1);
-  const [cartCount,setCartCount]=useState<number|null>(null),[cartOnly,setCartOnly]=useState(false);
+  const [cartSnapshot,setCartSnapshot]=useState<{token:string;count:number}|null>(null),[cartOnly,setCartOnly]=useState(true);
+  const [cartTarget,setCartTarget]=useState(""),[arrivalBusy,setArrivalBusy]=useState(""),[cartError,setCartError]=useState("");
   const [config, setConfig] = useState<Record<string, string>>(defaults),
     [branches, setBranches] = useState<Branch[]>([]),
     [branch, setBranch] = useState(""),
@@ -97,13 +108,20 @@ export default function App() {
     [receipt, setReceipt] = useState<Receipt | null>(null);
   const [token, setToken] = useState(""),
     [login, setLogin] = useState(false),
-    [phone, setPhone] = useState(""),
-    [otp, setOtp] = useState(""),
-    [otpSent, setOtpSent] = useState(false),
     [authError, setAuthError] = useState(""),
     [authBusy, setAuthBusy] = useState(false),
     [history, setHistory] = useState<BookingHistory[] | null>(null),
     [lightbox, setLightbox] = useState<string | null>(null);
+  useEffect(()=>{
+    if(!accountOpen || !token) return;
+    let active=true;
+    setAccount({});setAccountError('');
+    void fetch('/api/xac-thuc/ho-so',{headers:{Authorization:'Bearer '+token}})
+      .then(async response=>{if(!response.ok)throw Error('Không tải được thông tin tài khoản');return response.json()})
+      .then(data=>{if(active)setAccount({name:data.ho_ten,email:data.email,phone:data.dien_thoai_tai_khoan||data.so_dien_thoai})})
+      .catch(()=>{if(active)setAccountError('Không tải được thông tin tài khoản')});
+    return ()=>{active=false};
+  },[accountOpen,token]);
   const [home, setHome] = useState<NoiDungTrangChu | null>(null);
   const [homeError, setHomeError] = useState("");
   useEffect(() => {
@@ -122,7 +140,14 @@ export default function App() {
       active = false;
     };
   }, []);
-  const [authMode, setAuthMode] = useState<"phone" | "email">("phone");
+  const [rememberGuest, setRememberGuest] = useState(true);
+  const [registerGuest, setRegisterGuest] = useState(false);
+  const [authNotice, setAuthNotice] = useState('');
+  const saveGuestRefresh = (value: string) => {
+    sessionStorage.removeItem('homestay_guest_refresh');
+    localStorage.removeItem('homestay_guest_refresh');
+    (rememberGuest ? localStorage : sessionStorage).setItem('homestay_guest_refresh', value);
+  };
   const [authEmail, setAuthEmail] = useState(""),
     [authPassword, setAuthPassword] = useState("");
   useEffect(()=>{if(!login)setAuthPassword('');},[login]);
@@ -191,7 +216,8 @@ export default function App() {
   useEffect(() => {
     let alive = true;
     const refresh = async () => {
-      const saved = sessionStorage.getItem("homestay_guest_refresh");
+      const storage = localStorage.getItem("homestay_guest_refresh") ? localStorage : sessionStorage;
+      const saved = storage.getItem("homestay_guest_refresh");
       if (!saved) return;
       try {
         const r = await fetch("/api/xac-thuc/lam-moi", {
@@ -203,14 +229,14 @@ export default function App() {
         if (!r.ok) throw Error();
         if (
           alive &&
-          sessionStorage.getItem("homestay_guest_refresh") === saved
+          storage.getItem("homestay_guest_refresh") === saved
         ) {
           setToken(j.access_token);
-          sessionStorage.setItem("homestay_guest_refresh", j.refresh_token);
+          storage.setItem("homestay_guest_refresh", j.refresh_token);
         }
       } catch {
-        if (alive) {
-          sessionStorage.removeItem("homestay_guest_refresh");
+        if (alive && storage.getItem("homestay_guest_refresh") === saved) {
+          storage.removeItem("homestay_guest_refresh");
           setToken("");
         }
       }
@@ -298,79 +324,97 @@ export default function App() {
     setAuthBusy(true);
     setAuthError("");
     try {
-      if (authMode === "email") {
-        const response = await fetch("/api/xac-thuc/dang-nhap", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email: authEmail, matKhau: authPassword }),
-        });
-        const r = await response.json();
-        if (!response.ok) throw Error(r.message || "Không đăng nhập được");
-        // Kiểm tra hồ sơ/trạng thái tài khoản trước khi giữ phiên ở trình duyệt.
-        const own = await khachApi<BookingHistory[]>(
-          "/don-cua-toi",
-          "GET",
-          undefined,
-          r.access_token,
-        );
-        setToken(r.access_token);
-        sessionStorage.setItem("homestay_guest_refresh", r.refresh_token);
-        setAuthPassword("");
-        setLogin(false);
-        if ((!selected || receipt) && !bookingTarget) setHistory(own);
-      } else if (!otpSent) {
-        await khachApi("/gui-otp", "POST", { so_dien_thoai: phone });
-        setOtpSent(true);
-      } else {
-        const r = await khachApi<{
-          access_token: string;
-          refresh_token: string;
-        }>("/xac-minh-otp", "POST", { so_dien_thoai: phone, otp });
-        setToken(r.access_token);
-        sessionStorage.setItem("homestay_guest_refresh", r.refresh_token);
-        setLogin(false);
-        if ((!selected || receipt) && !bookingTarget)
-          setHistory(
-            await khachApi<BookingHistory[]>(
-              "/don-cua-toi",
-              "GET",
-              undefined,
-              r.access_token,
-            ),
-          );
+      const response = await fetch('/api/xac-thuc/' + (registerGuest ? 'dang-ky' : 'dang-nhap'), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: authEmail, matKhau: authPassword }),
+      });
+      const r = await response.json();
+      if (!response.ok) throw Error(r.message || "Không đăng nhập được");
+      if (registerGuest) {
+        setAuthNotice(r.thong_bao || 'Kiểm tra email để xác nhận tài khoản.');
+        setRegisterGuest(false);
+        setAuthPassword('');
+        return;
       }
+      const own = await khachApi<BookingHistory[]>(
+        "/don-cua-toi",
+        "GET",
+        undefined,
+        r.access_token,
+      );
+      setToken(r.access_token);
+      saveGuestRefresh(r.refresh_token);
+      setAuthPassword("");
+      setLogin(false);
+      if ((!selected || receipt) && !bookingTarget) setHistory(own);
     } catch (e) {
       setAuthError((e as Error).message);
     } finally {
       setAuthBusy(false);
     }
   }
-  async function myBookings() {
+  async function myBookings(code = "") {
     if (!token) {
       setLogin(true);
       return;
     }
-    setError("");
+    setCartError("");
     try {
-      setHistory(
-        await khachApi<BookingHistory[]>(
-          "/don-cua-toi",
-          "GET",
-          undefined,
-          token,
-        ),
-      );
+      const orders = await khachApi<BookingHistory[]>("/don-cua-toi", "GET", undefined, token);
+      const target = orders.find(d => d.ma_dat_phong === code);
+      setCartOnly(!target || donChuaHoanThanh(target));
+      setCartTarget(target ? code : "");
+      setSelected(null);
+      setHistory(orders);
     } catch (e) {
       setError((e as Error).message);
     }
   }
+  useEffect(() => {
+    if (!cartTarget || !history) return;
+    const timer = requestAnimationFrame(() => {
+      const card = document.getElementById("cart-" + cartTarget);
+      card?.focus({preventScroll:true});
+      card?.scrollIntoView({block:"nearest"});
+    });
+    return () => cancelAnimationFrame(timer);
+  }, [cartTarget, cartOnly, history === null]);
+  const cartOpen = history !== null && !login;
+  useEffect(() => {
+    if (!cartOpen || !token) return;
+    let active = true;
+    const refresh = () => {
+      if (document.hidden) return;
+      void khachApi<BookingHistory[]>("/don-cua-toi", "GET", undefined, token)
+        .then(orders => { if (active) setHistory(current => current === null ? null : orders); })
+        .catch(() => undefined);
+    };
+    const timer = window.setInterval(refresh, 30000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [cartOpen, token]);
+  async function confirmArrival(code: string) {
+    setCartError("");
+    setArrivalBusy(code);
+    try {
+      const result = await khachApi<{khach_xac_nhan_den_luc:string}>(
+        "/don-cua-toi/" + encodeURIComponent(code) + "/xac-nhan-phong", "POST", undefined, token);
+      setHistory(orders => orders?.map(d => d.ma_dat_phong === code
+        ? {...d,...result,can_xac_nhan_den:false} : d) ?? null);
+    } catch (e) {
+      setCartError((e as Error).message);
+    } finally {
+      setArrivalBusy("");
+    }
+  }
   useEffect(()=>{
-    if(!token){const update=()=>setCartCount(docDonCucBo().filter(d=>donChuaHoanThanh(d)).length);update();const timer=setInterval(update,30000);return()=>clearInterval(timer);}
+    if(!token){const update=()=>setCartSnapshot({token:'',count:docDonCucBo().filter(d=>donChuaHoanThanh(d)).length});update();const timer=setInterval(update,30000);return()=>clearInterval(timer);}
     let active=true;
-    const refresh=()=>void khachApi<{so_don:number}>('/gio-hang/so-don','GET',undefined,token).then(r=>{if(active)setCartCount(r.so_don);}).catch(()=>{if(active)setCartCount(null);});
+    const refresh=()=>void khachApi<{so_don:number}>('/gio-hang/so-don','GET',undefined,token).then(r=>{if(active)setCartSnapshot({token,count:r.so_don});}).catch(()=>{if(active)setCartSnapshot(null);});
     refresh();const timer=setInterval(refresh,30000);window.addEventListener('focus',refresh);
     return()=>{active=false;clearInterval(timer);window.removeEventListener('focus',refresh);};
   },[token,receipt,history]);
+  const cartCount=cartSnapshot?.token===token&&cartSnapshot.count>0?cartSnapshot.count:null;
   const pending=donChuaHoanThanh;
   const [navOpen, setNavOpen] = useState(false);
   const navRef = useRef<HTMLElement>(null);
@@ -383,7 +427,7 @@ export default function App() {
   }, [navOpen]);
   useHieuUngCuon(!motion.reduced,page==='home',!!home);
   useParallaxTrangChu(page==='home'&&!!home&&!motion.reduced);
-  useEffect(()=>{setNavOpen(false);setLightbox(null);setSelected(null);setComboDetail('');setBookingTarget(null);setFullError('');setComboChon(new URLSearchParams(location.search).get('combo')||'');setRoomIntent(new URLSearchParams(location.search).get('phong')||'');if(location.hash==='#dat-phong')setBookingOpen(true);},[route]);
+  useEffect(()=>{setNavOpen(false);setLightbox(null);setSelected(null);setComboDetail('');setBookingTarget(null);setFullError('');setComboChon(new URLSearchParams(location.search).get('combo')||'');setRoomIntent(new URLSearchParams(location.search).get('phong')||'');setBookingOpen(false);},[route]);
   const modal = selected || login || history !== null;
   const ui=layGiaoDien(home?.giao_dien);
   const heroPhotos:{url:string;ten:string;phongId?:string}[]=home?.hero?.bo_anh!==undefined?home.hero.bo_anh.flatMap(item=>{if('url' in item)return [{url:item.url,ten:ui.ten_web}];const room=catalog.phong.find(p=>p.id===item.phong_id),photo=room?.anh_chon?.find(p=>p.id===item.anh_id);return room&&photo?.url?[{url:photo.url,ten:room.ten_phong,phongId:room.id}]:[];}):[
@@ -403,17 +447,27 @@ export default function App() {
 
       <header className="kh-nav" ref={navRef}>
         <a className="kh-brand" href="/">
-          <BieuTuong ten="home" size={28}/><span>{ui.ten_web}</span>
+          <img src={charmyLogo} alt="Charmy Homestay" width={44} height={44} style={{objectFit:"contain", flexShrink:0}} /><span>{ui.ten_web}</span>
         </a>
         <button className="kh-nav-toggle" aria-label="Menu điều hướng" aria-expanded={navOpen} aria-controls="kh-navigation" onClick={()=>setNavOpen(!navOpen)}><BieuTuong ten={navOpen ? "close" : "menu"}/></button>
-        <nav id="kh-navigation" aria-label="Điều hướng chính" className={navOpen ? "kh-nav-open" : ""} onClick={()=>setNavOpen(false)}>
+        <nav id="kh-navigation" aria-label="Điều hướng chính" className={navOpen ? "kh-nav-open" : ""} onClick={e=>{if((e.target as HTMLElement).closest("a"))setNavOpen(false)}}>
 
           <a href="/" aria-current={page==='home'?'page':undefined}>Trang chủ</a>
           {home?.hien_phong&&<a href="/phong-gia" aria-current={page==='phong'||page==='chi-tiet'?'page':undefined}>Phòng & Giá</a>}
           {home?.hien_phong&&home.hien_combo!==false&&<a href="/uu-dai-combo" aria-current={page==='combo'?'page':undefined}>Ưu đãi Combo</a>}
-          {token&&<ThongBaoKhach token={token}/>}
-          <button className="kh-cart-link" onClick={()=>{setCartOnly(true);void myBookings();}}><span className="kh-cart-icon"><BieuTuong ten="cart"/>{cartCount!==null&&<span className="kh-cart-count" aria-label={cartCount+' đơn chưa hoàn thành'}>{cartCount>99?'99+':cartCount}</span>}</span> Giỏ hàng</button>
-          {home?.hien_phong&&<a className="kh-nav-book" onClick={()=>setBookingOpen(true)} href={page==='home'?'#dat-phong':'/#dat-phong'}><BieuTuong ten="calendar"/>Đặt phòng ngay <span aria-hidden="true">→</span></a>}
+          {token&&<ThongBaoKhach token={token} onBooking={code=>void myBookings(code)}/>}
+          <button className="kh-cart-link" onClick={()=>void myBookings()}><span className="kh-cart-icon"><BieuTuong ten="cart"/>{cartCount!==null&&<span className="kh-cart-count" aria-label={cartCount+' đơn chưa hoàn thành'}>{cartCount>99?'99+':cartCount}</span>}</span> Giỏ hàng</button>
+          <details className="kh-account-menu" style={{position:'relative'}}>
+            <summary aria-label="Tài khoản" style={{cursor:'pointer',listStyle:'none',border:'1px solid currentColor',borderRadius:'50%',width:42,height:42,display:'grid',placeItems:'center'}}>
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></svg>
+            </summary>
+            <div className="kh-account-dropdown">
+              {token ? <>
+                <button type="button" onClick={e=>{e.currentTarget.closest('details')?.removeAttribute('open');setAccountOpen(true)}}>Thông tin tài khoản</button>
+                <button type="button" onClick={e=>{e.currentTarget.closest('details')?.removeAttribute('open');setToken('');sessionStorage.removeItem('homestay_guest_refresh');localStorage.removeItem('homestay_guest_refresh');setCartSnapshot(null);setHistory(null);setReceipt(null);setSelected(null);setAccountOpen(false)}}>Đăng xuất</button>
+              </> : <button type="button" onClick={e=>{e.currentTarget.closest('details')?.removeAttribute('open');setAuthError('');setRegisterGuest(false);setLogin(true)}}>Đăng nhập</button>}
+            </div>
+          </details>
         </nav>
       </header>
       {homeError && (
@@ -465,7 +519,7 @@ export default function App() {
       )}
       {home?.hien_phong && page==='home' && (
         <>
-          <section id="dat-phong" className={"kh-booking-split "+(bookingOpen?"is-open":"")}><button type="button" className="kh-booking-toggle" aria-expanded={bookingOpen} aria-controls="kh-booking-panel" onClick={()=>setBookingOpen(!bookingOpen)}><BieuTuong ten="calendar"/>{ui.nhan_dat_don||"Đặt đơn"} <span aria-hidden="true">{bookingOpen?'−':'+'}</span></button><KhungDatDonChim title={ui.nhan_dat_don||"Đặt đơn"} description={ui.khau_hieu} open={bookingOpen} animate={!motion.reduced} duration={ui.toc_do_mo_dat_don||1600}><section className="kh-search" aria-label="Tìm phòng trống">
+          <section id="dat-phong" className={"kh-booking-split "+(bookingOpen?"is-open":"")}><button type="button" className="kh-booking-toggle" aria-expanded={bookingOpen} aria-controls="kh-booking-panel" onClick={()=>setBookingOpen(!bookingOpen)}><BieuTuong ten="calendar"/>{ui.nhan_dat_don||"Đặt đơn"} <span aria-hidden="true">{bookingOpen?'−':'+'}</span></button><KhungDatDonChim title={ui.nhan_dat_don||"Đặt đơn"} description={ui.khau_hieu} open={bookingOpen} animate={!motion.reduced} duration={Math.round((ui.toc_do_mo_dat_don || 1600) * 0.8)}><section className="kh-search" aria-label="Tìm phòng trống">
             {roomIntent&&<p className="kh-combo-intent">Đang chọn {catalog.phong.find(p=>p.id===roomIntent)?.ten_phong||'phòng'} · Chọn lịch để kiểm tra phòng trống. <button type="button" onClick={()=>setRoomIntent('')}>Bỏ chọn</button></p>}
             {comboChon&&<p className="kh-combo-intent">Đang chọn {catalog.combo.find(c=>c.id===comboChon)?.ten_combo||'combo'} · Kiểm tra lịch để xem phòng áp dụng. <button type="button" onClick={()=>setComboChon('')}>Bỏ chọn</button></p>}
             <form onSubmit={search}>
@@ -552,21 +606,32 @@ export default function App() {
       <TroChuyen token={token || undefined} branch={branch} onNhapDatPhong={text => {
         const lich = lichTuTinNhan(text);
         if (!lich) return;
-        // Calendar ranges store the last occupied day, chat text names checkout day.
         const lastDay = config[lich.kind + '_den'] <= config[lich.kind + '_tu']
           ? new Date(new Date(lich.end + 'T12:00:00+07:00').getTime() - 86400000).toISOString().slice(0, 10) : lich.end;
         setStart(lich.start); setEnd(lastDay); setKind(lich.kind);
         if (lich.guests) setGuestCount(lich.guests);
       }} />
       {comboDetail&&catalog.combo.find(c=>c.id===comboDetail)&&<ChiTietComboKhach key={comboDetail} combo={catalog.combo.find(c=>c.id===comboDetail)!} phong={catalog.phong} onDong={()=>setComboDetail('')} onMo={setLightbox} onChon={(comboQuantity,roomId)=>{const item=catalog.combo.find(c=>c.id===comboDetail)!;const eligible=catalog.phong.filter(p=>item.pham_vi==='toan_he_thong'||item.pham_vi==='phong'&&item.phong_ids?.includes(p.id)||item.pham_vi==='chi_nhanh'&&!!p.homestay_id&&item.chi_nhanh_ids?.includes(p.homestay_id));setComboDetail('');setBookingTarget({comboId:item.id,comboQuantity,room:eligible.find(p=>p.id===roomId),roomIds:eligible.map(p=>p.id)});}}/>}
-      {bookingTarget&&<DatPhongKhach target={bookingTarget} rooms={catalog.phong.length?catalog.phong:bookingTarget.room?[bookingTarget.room]:[]} config={config} token={token} hidden={login} guests={guestCount} onClose={()=>setBookingTarget(null)} onLogin={phone=>{setPhone(phone);setLogin(true);}} onSaved={(result,room,phone)=>{nhoDonCucBo(result);setReceipt(result);setReceiptPhone(phone);setSelected(room);setBookingTarget(null);setRooms(items=>items.filter(p=>p.id!==room.id));}}/>}
+      {accountOpen && token && <div className="kh-modal" style={{position:'fixed',inset:0,zIndex:1200,display:'grid',placeItems:'center',padding:16,background:'#0007'}} onClick={e=>{if(e.target===e.currentTarget)setAccountOpen(false)}}>
+        <section className="kh-dialog kh-account-dialog" role="dialog" aria-modal="true" aria-label="Thông tin tài khoản">
+          <header><h2>Thông tin tài khoản</h2><button type="button" aria-label="Đóng" onClick={()=>setAccountOpen(false)}>×</button></header>
+          <div className="kh-account-body">{accountError ? <p role="alert">{accountError}</p> : <>
+            <dl>
+              <dt>Họ tên</dt><dd>{account.name || 'Chưa cập nhật'}</dd>
+              <dt>Số điện thoại</dt><dd>{account.phone || 'Chưa liên kết'}</dd>
+              <dt>Email</dt><dd>{account.email || 'Chưa liên kết'}</dd>
+            </dl>
+          </>}</div>
+        </section>
+      </div>}
+      {bookingTarget&&<DatPhongKhach target={bookingTarget} rooms={catalog.phong.length?catalog.phong:bookingTarget.room?[bookingTarget.room]:[]} config={config} token={token} hidden={login} guests={guestCount} onClose={()=>setBookingTarget(null)} onLogin={()=>setLogin(true)} onSaved={(result,room,phone)=>{if(!token)nhoDonCucBo(result);setHistory(null);setReceipt(result);setReceiptPhone(phone);setSelected(room);setBookingTarget(null);setRooms(items=>items.filter(p=>p.id!==room.id));}}/>}
 
       {modal &&
         createPortal(
           <div
             className="kh-shade"
             onMouseDown={(e) => {
-              if (e.target === e.currentTarget && !authBusy && !authBusy) {
+              if (e.target === e.currentTarget && !authBusy) {
                 setSelected(null);
                 setLogin(false);
                 setHistory(null);
@@ -575,17 +640,17 @@ export default function App() {
           >
             <section
               ref={modalRef}
-              className={"kh-dialog " + (selected ? "kh-booking-dialog" : "")}
+              className={"kh-dialog " + (login ? "kh-login-simple" : selected ? "kh-booking-dialog" : "")}
               role="dialog"
               aria-modal="true"
               aria-labelledby="kh-dialog-title"
             >
               <header>
-                <h2 id="kh-dialog-title">
+                <h2 id="kh-dialog-title" className={login ? "auth-visually-hidden" : undefined}>
                   {login
-                    ? "Đăng nhập bằng số điện thoại"
+                    ? (registerGuest ? 'Tạo tài khoản' : 'Đăng nhập')
                     : history !== null
-                      ? (cartOnly?"Giỏ hàng · Đơn chưa hoàn thành":"Những chuyến nghỉ của bạn")
+                      ? "Giỏ hàng"
                       : selected?.ten_phong}
                 </h2>
                 <button
@@ -602,34 +667,8 @@ export default function App() {
               </header>
               {login ? (
                 <form className="kh-auth" onSubmit={auth}>
-                  <div className="kh-book-tabs">
-                    <button
-                      type="button"
-                      className={authMode === "phone" ? "active" : ""}
-                      onClick={() => {
-                        setAuthMode("phone");
-                        setAuthError("");
-                      }}
-                    >
-                      Số điện thoại
-                    </button>
-                    <button
-                      type="button"
-                      className={authMode === "email" ? "active" : ""}
-                      onClick={() => {
-                        setAuthMode("email");
-                        setAuthError("");
-                      }}
-                    >
-                      Email / Mật khẩu
-                    </button>
-                  </div>
-                  {authMode === "email" ? (
-                    <>
-                      <p>
-                        Dùng tài khoản đã có hoặc được quản trị cấp. Không cần
-                        mã email khi đăng nhập bằng mật khẩu.
-                      </p>
+                  <img src={charmyLogo} alt="Charmy Homestay" width={96} height={96} style={{objectFit:"contain", display:"block", margin:"0 auto"}} />
+                  {authNotice && <p role="status">{authNotice}</p>}
                       <label>
                         Email
                         <input
@@ -644,7 +683,7 @@ export default function App() {
                         Mật khẩu
                         <input
                           type="password"
-                          autoComplete="current-password"
+                          autoComplete={registerGuest ? "new-password" : "current-password"}
                           minLength={8}
                           maxLength={128}
                           required
@@ -652,74 +691,34 @@ export default function App() {
                           onChange={(e) => setAuthPassword(e.target.value)}
                         />
                       </label>
-                    </>
-                  ) : (
-                    <>
-                      <p>
-                        Nhận mã OTP để tham gia và xem lại các đơn đã đặt bằng
-                        số này.
-                      </p>
-                      <label>
-                        Số điện thoại
-                        <input
-                          required
-                          disabled={otpSent}
-                          autoComplete="tel"
-                          type="tel"
-                          value={phone}
-                          onChange={(e) => setPhone(e.target.value)}
-                          placeholder="0901234567"
-                        />
-                      </label>
-                      {otpSent && (
-                        <label>
-                          Mã OTP
-                          <input
-                            required
-                            inputMode="numeric"
-                            autoComplete="one-time-code"
-                            value={otp}
-                            onChange={(e) => setOtp(e.target.value)}
-                            maxLength={8}
-                          />
-                        </label>
-                      )}
-                    </>
-                  )}
                   {authError && (
                     <p className="kh-error" role="alert">
                       {authError}
                     </p>
                   )}
+                  {!registerGuest && <label className="kh-auth-remember">
+                    <input type="checkbox" checked={rememberGuest} onChange={e=>setRememberGuest(e.target.checked)}/>
+                    <span>Ghi nhớ đăng nhập</span>
+                  </label>}
                   <button className="kh-primary" disabled={authBusy}>
                     {authBusy
                       ? "Đang xử lý…"
-                      : authMode === "email"
-                        ? "Đăng nhập"
-                        : otpSent
-                          ? "Xác minh và đăng nhập"
-                          : "Gửi mã OTP"}
+                      : registerGuest ? 'Đăng ký' : 'Đăng nhập'}
                   </button>
-                  {authMode === "phone" && otpSent && (
-                    <button
-                      type="button"
-                      className="kh-link"
-                      onClick={() => {
-                        setOtpSent(false);
-                        setOtp("");
-                      }}
-                    >
-                      Đổi số điện thoại
-                    </button>
-                  )}
+                  <button type="button" className="kh-link" disabled={authBusy} onClick={() => {
+                    setRegisterGuest(!registerGuest); setAuthError(''); setAuthNotice('');
+                  }}>{registerGuest ? 'Quay lại đăng nhập' : 'Tạo tài khoản'}</button>
                 </form>
               ) : history !== null ? (
                 <div className="kh-history">
-                  <button type="button" onClick={()=>{setToken('');sessionStorage.removeItem('homestay_guest_refresh');setHistory(null);}}>Đăng xuất</button>
-                  <button type="button" className="kh-history-toggle" onClick={()=>setCartOnly(!cartOnly)}>{cartOnly?'Xem tất cả đơn':'Chỉ xem đơn chưa hoàn thành'}</button>
-                  {!history.filter(d=>!cartOnly||pending(d)).length&&<p>{cartOnly?'Bạn chưa có đơn đang thực hiện.':'Chưa có đơn nào cho tài khoản này.'}</p>}
-                  {history.filter(d=>!cartOnly||pending(d)).map((d) => (
-                    <article key={d.ma_dat_phong}>
+                  <div className="kh-book-tabs" aria-label="Lọc đơn trong giỏ hàng">
+                    <button type="button" className={cartOnly?"active":""} aria-pressed={cartOnly} onClick={()=>setCartOnly(true)}>Đặt</button>
+                    <button type="button" className={!cartOnly?"active":""} aria-pressed={!cartOnly} onClick={()=>setCartOnly(false)}>Đã hoàn thành</button>
+                  </div>
+                  {cartError && <p role="alert">{cartError}</p>}
+                  {!history.some(d=>pending(d)===cartOnly)&&<p>{cartOnly?"Bạn chưa có đơn đang thực hiện.":"Chưa có đơn đã kết thúc."}</p>}
+                  {history.filter(d=>pending(d)===cartOnly).map((d) => (
+                    <article key={d.ma_dat_phong} id={"cart-"+d.ma_dat_phong} tabIndex={-1} className={cartTarget===d.ma_dat_phong?"kh-cart-target":undefined}>
                       <strong>
                         {d.ten_phong} · {d.ten_homestay}
                       </strong>
@@ -737,6 +736,13 @@ export default function App() {
                       <small>
                         {d.trang_thai} · {d.trang_thai_thanh_toan}
                       </small>
+                      {(d.khach_xac_nhan_den_luc || (cartOnly && d.can_xac_nhan_den)) && (
+                        <div className="kh-cart-actions">
+                          {d.khach_xac_nhan_den_luc
+                            ? <button type="button" className="kh-cart-arrival is-confirmed" disabled>Đã xác nhận nhận phòng</button>
+                            : <button type="button" className="kh-primary kh-cart-arrival" disabled={!!arrivalBusy} onClick={()=>void confirmArrival(d.ma_dat_phong)}>{arrivalBusy===d.ma_dat_phong?"Đang xác nhận…":"Xác nhận đã nhận phòng"}</button>}
+                        </div>
+                      )}
                     </article>
                   ))}
                 </div>
@@ -750,21 +756,25 @@ export default function App() {
                   <p>
                     {money(receipt.tong_tien)} · {receipt.trang_thai}
                   </p>
-                  <p>
+                  {receipt.het_han_giu_cho && <p>
                     Phòng được giữ đến{" "}
-                    {new Date(receipt.het_han_giu_cho).toLocaleTimeString(
-                      "vi-VN",
-                      { timeZone: "Asia/Ho_Chi_Minh" },
-                    )}
-                    . Vui lòng nhắn nhân viên để được xác nhận trước thời điểm
-                    này.
-                  </p>
+                    {new Date(receipt.het_han_giu_cho).toLocaleTimeString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}.
+                    Vui lòng nhắn nhân viên để được xác nhận trước thời điểm này.
+                  </p>}
+                  {receipt.thanh_toan_qr && <section aria-label="Chuyển khoản">
+                    <img src={receipt.thanh_toan_qr.anh_png} alt="Mã QR chuyển khoản" width={220} height={220}/>
+                    <p>Số tiền chuyển khoản <strong>{money(receipt.thanh_toan_qr.so_tien ?? receipt.tong_tien)}</strong></p>
+                    <p>{receipt.thanh_toan_qr.ten_chu_tai_khoan} · {receipt.thanh_toan_qr.so_tai_khoan}</p>
+                    <p>Nội dung chuyển khoản <strong>{receipt.thanh_toan_qr.noi_dung}</strong></p>
+                    <p>Gửi lại ủy nhiệm chi cho bộ phận CSKH để tránh nhầm lẫn bạn nhé.</p>
+                  </section>}
+                  {token && Number(receipt.tong_tien) > 0 && !receipt.thanh_toan_qr &&
+                    <p>Chưa có QR cho đơn này. Vui lòng liên hệ bộ phận CSKH để thanh toán.</p>}
                   <small>Chưa có giao dịch thanh toán nào được xác nhận.</small>
                   {!token && (
                     <button
                       className="kh-primary"
                       onClick={() => {
-                        setPhone(receiptPhone);
                         setLogin(true);
                       }}
                     >

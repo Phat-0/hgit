@@ -22,8 +22,7 @@ export class HomestayService {
     return this.truyVan(`
       SELECT h.id, h.ten_homestay, h.mo_ta, h.dia_chi, h.tinh_thanh, h.phuong_xa,
              h.vi_do, h.kinh_do,
-             (SELECT a.duong_dan FROM public.hinh_anh_homestay a
-              WHERE a.homestay_id = h.id ORDER BY a.la_anh_dai_dien DESC, a.thu_tu ASC, a.id LIMIT 1) AS anh_dai_dien,
+             NULL::text AS anh_dai_dien,
              (SELECT count(*)::int FROM public.phong p WHERE p.homestay_id = h.id) AS so_phong
       FROM public.homestay h
       WHERE h.trang_thai = 'Đang hoạt động'
@@ -42,7 +41,7 @@ export class HomestayService {
              p.so_gio_toi_thieu,
              (SELECT a.duong_dan FROM public.hinh_anh_phong a
               WHERE a.phong_id = p.id ORDER BY a.la_anh_dai_dien DESC, a.thu_tu ASC, a.id LIMIT 1) AS anh_dai_dien
-      FROM public.phong p
+      FROM public.phong_co_cau_hinh p
       JOIN public.loai_phong l ON l.id = p.loai_phong_id AND l.homestay_id = p.homestay_id
       JOIN public.homestay h ON h.id = p.homestay_id
       WHERE p.homestay_id = $1::uuid AND h.trang_thai = 'Đang hoạt động'

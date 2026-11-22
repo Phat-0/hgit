@@ -18,7 +18,7 @@ export const TRANG_NHAN_VIEN = [
   'tin-nhan',
   've-sinh',
 ];
-export const TRANG_QUAN_TRI = [...TRANG_NHAN_VIEN, 'nhan-vien', 'chatbot', 'khach-hang', 'lich-su'];
+export const TRANG_QUAN_TRI = [...TRANG_NHAN_VIEN, 'nhan-vien', 'chatbot', 'khach-hang', 'lich-su', 'thanh-toan'];
 
 @Injectable()
 export class QuanTriService {
@@ -115,3 +115,4 @@ export class QuanTriService {
     }
   }
 }
+

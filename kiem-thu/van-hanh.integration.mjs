@@ -205,7 +205,7 @@ export async function kiemTraVanHanh({
   );
   const fresh = (
     await db.query(
-      "INSERT INTO public.phong(homestay_id,loai_phong_id,ma_phong,ten_phong,gia_moi_gio) VALUES($1,$2,'VS_TEST','Phòng vệ sinh',100000) RETURNING id",
+      "INSERT INTO public.phong(homestay_id,loai_phong_id,ma_phong,ten_phong) VALUES($1,$2,'VS_TEST','Phòng vệ sinh') RETURNING id",
       [branch, type],
     )
   ).rows[0].id;
@@ -262,34 +262,29 @@ export async function kiemTraVanHanh({
 
   await assert.rejects(()=>clean.update(outsider,job.id,{hanh_dong:'hoan-thanh'}),/nhân viên/);
   await db.query("INSERT INTO public.nguoi_dung_vai_tro(nguoi_dung_id,vai_tro_id) VALUES($1,$2)",[outsider,role]);
-  await assert.rejects(()=>clean.update(outsider,job.id,{hanh_dong:'hoan-thanh'}),/trả phòng/);
-  assert.equal(job.nhan_vien,undefined);
-  await assert.rejects(
-    () => clean.update(cleaner, job.id, { hanh_dong: "hoan-thanh" }),
-    /trả phòng/,
-  );
   await db.query(
     "UPDATE public.dat_phong SET trang_thai='Đã trả phòng' WHERE id=$1",
     [d.id],
   );
-  await clean.update(outsider, job.id, {
+  await assert.rejects(()=>clean.update(outsider,job.id,{hanh_dong:"hoan-thanh"}),/nhân viên/);
+  await clean.update(cleaner, job.id, {
     hanh_dong: "hoan-thanh",
     noi_dung: "Đã vệ sinh sạch",
   });
   assert.equal(
     (
       await db.query(
-        "SELECT count(*)::int n FROM public.bao_cao_ve_sinh WHERE cong_viec_id=$1",
-        [job.id],
+        "SELECT count(*)::int n FROM public.nhat_ky_he_thong WHERE ban_ghi_id=$1 AND hanh_dong=$2",
+        [job.id,"Hoàn thành vệ sinh"],
       )
     ).rows[0].n,
     1,
   );
 
   await clean.update(cleaner,job.id,{hanh_dong:'hoan-thanh'});
-  assert.equal((await db.query('SELECT count(*)::int n FROM public.bao_cao_ve_sinh WHERE cong_viec_id=$1',[job.id])).rows[0].n,1);
-  const {ThietBiController}=await import(root+'/may-chu/dist/quan-tri/van-hanh.controller.js');const devices=new ThietBiController();devices.db=async()=>adapter;const push='test-push-token-'+randomUUID();await devices.register({nguoiDung:{id:uid}},{ma_thiet_bi:push,nen_tang:'Android'});await devices.remove({nguoiDung:{id:cleaner}},{ma_thiet_bi:push});assert.equal((await db.query('SELECT count(*)::int n FROM public.thiet_bi_thong_bao WHERE ma_thiet_bi=$1',[push])).rows[0].n,1);await devices.remove({nguoiDung:{id:uid}},{ma_thiet_bi:push});assert.equal((await db.query('SELECT count(*)::int n FROM public.thiet_bi_thong_bao WHERE ma_thiet_bi=$1',[push])).rows[0].n,0);const ownNotices=await devices.notices({nguoiDung:{id:uid}});assert.ok(ownNotices.some(x=>x.loai==='Voucher'));const notice=ownNotices.find(x=>x.loai==='Voucher');await devices.read({nguoiDung:{id:cleaner}},notice.id);assert.equal((await db.query('SELECT da_doc_luc FROM public.thong_bao WHERE id=$1',[notice.id])).rows[0].da_doc_luc,null);
+  assert.equal((await db.query('SELECT count(*)::int n FROM public.nhat_ky_he_thong WHERE ban_ghi_id=$1 AND hanh_dong=$2',[job.id,'Hoàn thành vệ sinh'])).rows[0].n,1);
+  const {ThietBiController}=await import(root+'/may-chu/dist/quan-tri/van-hanh.controller.js');const devices=new ThietBiController();devices.db=async()=>adapter;const ownNotices=await devices.notices({nguoiDung:{id:uid}});assert.ok(ownNotices.some(x=>x.loai==='Voucher'));const notice=ownNotices.find(x=>x.loai==='Voucher');await devices.read({nguoiDung:{id:cleaner}},notice.id);assert.equal((await db.query('SELECT da_doc_luc FROM public.thong_bao WHERE id=$1',[notice.id])).rows[0].da_doc_luc,null);
   console.log(
-    "PASS vận hành: voucher server/tổng tiền/idempotency/hết lượt/hủy/gửi không lặp, hồ sơ khách/điểm chung/quyền, lịch sử, nhắc vệ sinh 15 phút/đúng chi nhánh/không lặp/không làm sớm/hoàn tất.",
+    "PASS vận hành: voucher server/tổng tiền/idempotency/hết lượt/hủy/gửi không lặp, hồ sơ khách/điểm chung/quyền, lịch sử, nhắc vệ sinh 15 phút/đúng chi nhánh/không lặp/hoàn tất.",
   );
 }

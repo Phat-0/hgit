@@ -20,6 +20,8 @@ export default function KhachHang({ token }: { token: string }) {
     [selected, setSelected] = useState<any>(null),
     [detail, setDetail] = useState<any>(null),
     [profile, setProfile] = useState<any>(null),
+    [account, setAccount] = useState<{ ho_ten?: string; so_dien_thoai?: string; email?: string } | null>(null),
+    [accountStatus, setAccountStatus] = useState(""),
     [create, setCreate] = useState(false);
   useEffect(() => {
     let active = true;
@@ -59,6 +61,20 @@ export default function KhachHang({ token }: { token: string }) {
       active = false;
     };
   }, [token, selected]);
+  useEffect(() => {
+    if (!profile) return;
+    let active = true;
+    setAccount(null);
+    setAccountStatus("Đang tải thông tin tài khoản…");
+    void qlApi(token, "khach-hang/chi-tiet?" + new URLSearchParams({ khoa: profile.khach_khoa }))
+      .then((result) => {
+        if (!active) return;
+        setAccount(result.tai_khoan);
+        setAccountStatus(result.tai_khoan ? "" : "Khách chưa có tài khoản liên kết.");
+      })
+      .catch(() => { if (active) setAccountStatus("Không tải được thông tin tài khoản."); });
+    return () => { active = false; };
+  }, [token, profile, revision]);
   const rows = [...data.khach]
     .filter((r: any) => !r.thong_tin_bo_sung?.luu_tru)
     .sort((a: any, b: any) =>
@@ -292,6 +308,15 @@ export default function KhachHang({ token }: { token: string }) {
           title={"Hồ sơ · " + profile.ten_khach}
           onClose={() => setProfile(null)}
         >
+          <section aria-label="Thông tin tài khoản" className="kh-customer-account">
+            <h4>Thông tin tài khoản</h4>
+            {accountStatus && <p role="status">{accountStatus}</p>}
+            {account && <dl>
+              <dt>Họ tên</dt><dd>{account.ho_ten || profile.ten_khach || "Chưa cập nhật"}</dd>
+              <dt>Số điện thoại</dt><dd>{account.so_dien_thoai || "Chưa liên kết"}</dd>
+              <dt>Email</dt><dd>{account.email || "Chưa liên kết"}</dd>
+            </dl>}
+          </section>
           <TomTatKhach
             key={profile.khach_khoa}
             token={token}

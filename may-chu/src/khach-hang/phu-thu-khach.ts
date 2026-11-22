@@ -1,6 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
 import type { HinhThucDat } from '../quan-tri/khung-gio.js';
-/** The public interval includes the extra hours so availability checks lock the whole stay. */
 export function docGioPhuThu(
   x: Record<string, unknown>,
   kind: HinhThucDat,

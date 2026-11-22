@@ -1,6 +1,3 @@
-/** Run with an isolated Playwright Page already showing the Thống kê tab.
- * Only fixture GET responses and in-memory UI selection; never writes business data.
- */
 export async function kiemTraLuaChonNoi(page) {
   const viewport = page.viewportSize();
   const branches = Array.from({ length: 4 }, (_, i) => ({
@@ -203,13 +200,11 @@ export async function kiemTraLuaChonNoi(page) {
   }
 }
 
-/** The caller should install duLieuGiaoDien(page) in the isolated context first. */
 export async function kiemTraMenuQuanTri(page) {
   const assert = (ok, message) => {
     if (!ok) throw Error(message);
   };
   await page.setViewportSize({ width: 1280, height: 900 });
-  // Export the current in-memory sheet so navigation has no unsaved-change prompt.
   const stats = page.locator(".tk-page");
   await stats.getByLabel("Lưu hoặc xuất thống kê", { exact: true }).click();
   const event = page.waitForEvent("download");

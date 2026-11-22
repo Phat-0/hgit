@@ -12,6 +12,7 @@ import {
 } from '@nestjs/common';
 import { createClient } from '@supabase/supabase-js';
 import { randomUUID } from 'node:crypto';
+import { maQrThanhToan } from './ma-qr-thanh-toan.js';
 import { KetNoiKhachService, type KhachDb } from './ket-noi.service.js';
 import { chuanHoaSoDienThoai, tinhGiaKhach } from './tien-phong.js';
 import {
@@ -21,7 +22,12 @@ import {
 } from '../quan-tri/khung-gio.js';
 import { docGioPhuThu, tinhTienPhuThu } from './phu-thu-khach.js';
 import { COMBO_THEO_PHONG } from '../quan-tri/combo.input.js';
-const ROOM = `SELECT p.*,h.ten_homestay,h.dia_chi,h.tinh_thanh,l.ten_loai,coalesce(to_jsonb(p)->>'mo_ta',to_jsonb(l)->>'mo_ta') AS mo_ta,l.suc_chua,l.dien_tich_m2 FROM public.phong p JOIN public.homestay h ON h.id=p.homestay_id JOIN public.loai_phong l ON l.id=p.loai_phong_id WHERE h.trang_thai='Đang hoạt động' AND p.trang_thai_van_hanh NOT IN ('Bảo trì','Bị khóa') AND ($2::timestamptz>now()+interval '30 minutes' OR ${TRANG_THAI_PHONG}='Trống')`;
+const DANG_SU_DUNG = `(EXISTS(SELECT 1 FROM public.dat_phong d WHERE d.phong_id=p.id
+  AND d.trang_thai IN ('Chờ thanh toán','Chờ xác nhận','Đã xác nhận','Đã nhận phòng')
+  AND (d.trang_thai NOT IN ('Chờ thanh toán','Chờ xác nhận') OR d.het_han_giu_cho IS NULL OR d.het_han_giu_cho>now())
+  AND d.nhan_phong_luc<=now() AND d.tra_phong_luc>now())
+  OR EXISTS(SELECT 1 FROM public.chan_lich_phong k WHERE k.phong_id=p.id AND k.bat_dau<=now() AND k.ket_thuc>now()))`;
+const ROOM = `SELECT p.*,${DANG_SU_DUNG} AS dang_su_dung,h.ten_homestay,h.dia_chi,h.tinh_thanh,l.ten_loai,coalesce(to_jsonb(p)->>'mo_ta',to_jsonb(l)->>'mo_ta') AS mo_ta,l.suc_chua,l.dien_tich_m2 FROM public.phong_co_cau_hinh p JOIN public.homestay h ON h.id=p.homestay_id JOIN public.loai_phong l ON l.id=p.loai_phong_id WHERE h.trang_thai='Đang hoạt động' AND p.trang_thai_van_hanh NOT IN ('Bảo trì','Bị khóa') AND ($2::timestamptz>now()+interval '30 minutes' OR ${TRANG_THAI_PHONG}='Trống')`;
 @Injectable()
 export class TrangKhachService {
   constructor(private readonly conn: KetNoiKhachService) {}
@@ -29,26 +35,51 @@ export class TrangKhachService {
   private expiring = false;
   private readonly logger = new Logger('GiuPhongKhach');
   onModuleInit() {
-    this.timer = setInterval(() => void this.expireBackground(), 30000);
+    this.timer = setInterval(() => void this.maintainBookings(), 30000);
     this.timer.unref();
   }
   onModuleDestroy() {
     if (this.timer) clearInterval(this.timer);
   }
-  private async expireBackground() {
+  private async maintainBookings() {
     if (this.expiring) return;
     this.expiring = true;
     let c: KhachDb | undefined;
     try {
       c = await this.conn.db();
       await this.expire(c);
+      await this.remindArrivals(c);
     } catch {
       this.logger.warn(
-        'Chưa dọn được đơn hết hạn; kiểm tra kết nối và migration trang khách',
+        'Không cập nhật được đơn hết hạn hoặc thông báo xác nhận phòng',
       );
     } finally {
       await c?.end();
       this.expiring = false;
+    }
+  }
+  private async remindArrivals(c: KhachDb) {
+    await c.query('BEGIN');
+    try {
+      const { rows } = await c.query("SELECT pg_try_advisory_xact_lock(hashtextextended('xac-nhan-phong',0)) AS acquired");
+      if (rows[0].acquired) {
+        await c.query(`INSERT INTO public.thong_bao(nguoi_dung_id,tieu_de,noi_dung,loai,du_lieu)
+          SELECT d.nguoi_dung_id,'Xác nhận phòng',
+            concat(p.ten_phong,' · ',to_char(d.nhan_phong_luc AT TIME ZONE 'Asia/Ho_Chi_Minh','DD/MM/YYYY HH24:MI'),
+              ' – ',to_char(d.tra_phong_luc AT TIME ZONE 'Asia/Ho_Chi_Minh','DD/MM/YYYY HH24:MI')),
+            'Xác nhận phòng',jsonb_build_object('ma_dat_phong',d.ma_dat_phong)
+          FROM public.dat_phong d JOIN public.phong p ON p.id=d.phong_id
+          WHERE d.nguoi_dung_id IS NOT NULL AND d.trang_thai IN ('Đã xác nhận','Đã nhận phòng')
+            AND d.nhan_phong_luc+interval '15 minutes'<=now()
+            AND d.tra_phong_luc+interval '2 hours'>now() AND d.da_tra_phong_luc IS NULL
+            AND d.khach_xac_nhan_den_luc IS NULL
+            AND NOT EXISTS (SELECT 1 FROM public.thong_bao n WHERE n.nguoi_dung_id=d.nguoi_dung_id
+              AND n.loai='Xác nhận phòng' AND n.du_lieu->>'ma_dat_phong'=d.ma_dat_phong)`);
+      }
+      await c.query('COMMIT');
+    } catch (error) {
+      await c.query('ROLLBACK');
+      throw error;
     }
   }
   private async expire(c: KhachDb) {
@@ -100,22 +131,17 @@ export class TrangKhachService {
     const c=await this.conn.db();
     try {
       const roomRows=await c.query(`SELECT p.id,p.homestay_id,p.ten_phong,p.ma_phong,p.gia_moi_gio,p.gia_moi_ngay,p.gia_moi_dem,p.gia_phu_thu_gio,p.so_gio_toi_thieu,p.cho_dat_theo_gio,p.cho_dat_theo_ngay,p.cho_dat_theo_dem,h.ten_homestay,h.dia_chi,h.tinh_thanh,l.ten_loai,coalesce(to_jsonb(p)->>'mo_ta',to_jsonb(l)->>'mo_ta') AS mo_ta,l.suc_chua,l.dien_tich_m2,
-        (EXISTS(SELECT 1 FROM public.dat_phong d WHERE d.phong_id=p.id
-          AND d.trang_thai IN ('Chờ thanh toán','Chờ xác nhận','Đã xác nhận','Đã nhận phòng')
-          AND (d.trang_thai NOT IN ('Chờ thanh toán','Chờ xác nhận') OR d.het_han_giu_cho IS NULL OR d.het_han_giu_cho>now())
-          AND d.nhan_phong_luc<=now() AND d.tra_phong_luc>now())
-          OR EXISTS(SELECT 1 FROM public.chan_lich_phong k WHERE k.phong_id=p.id AND k.bat_dau<=now() AND k.ket_thuc>now())) AS dang_su_dung,
+        ${DANG_SU_DUNG} AS dang_su_dung,
         (SELECT count(*)::int FROM public.dat_phong d WHERE d.phong_id=p.id AND d.trang_thai IN ('Đã xác nhận','Đã nhận phòng','Đã trả phòng')) AS luot_dat
-        FROM public.phong p JOIN public.homestay h ON h.id=p.homestay_id JOIN public.loai_phong l ON l.id=p.loai_phong_id WHERE h.trang_thai='Đang hoạt động' ORDER BY h.ten_homestay,p.ma_phong LIMIT 200`);
+        FROM public.phong_co_cau_hinh p JOIN public.homestay h ON h.id=p.homestay_id JOIN public.loai_phong l ON l.id=p.loai_phong_id WHERE h.trang_thai='Đang hoạt động' ORDER BY h.ten_homestay,p.ma_phong LIMIT 200`);
       const photos=await c.query('SELECT id,phong_id,duong_dan FROM public.hinh_anh_phong WHERE phong_id=ANY($1::uuid[]) ORDER BY la_anh_dai_dien DESC,thu_tu,id',[roomRows.rows.map(p=>p.id)]);
-      const amenities=await c.query('SELECT pt.phong_id,t.ten_tien_nghi FROM public.phong_tien_nghi pt JOIN public.tien_nghi t ON t.id=pt.tien_nghi_id WHERE pt.phong_id=ANY($1::uuid[]) ORDER BY t.ten_tien_nghi',[roomRows.rows.map(p=>p.id)]);
-      const comboRows=await c.query(`SELECT id,ten_combo,mo_ta,gia_combo,so_gio_bao_gom,bat_dau,ket_thuc,pham_vi,(SELECT count(*)::int FROM public.dat_phong d WHERE (EXISTS(SELECT 1 FROM public.chi_tiet_dat_phong ct WHERE ct.dat_phong_id=d.id AND ct.combo_id=combo.id)) AND d.trang_thai IN ('Đã xác nhận','Đã nhận phòng','Đã trả phòng')) AS luot_dat,ARRAY(SELECT homestay_id FROM public.combo_chi_nhanh WHERE combo_id=combo.id) AS chi_nhanh_ids,ARRAY(SELECT phong_id FROM public.combo_phong WHERE combo_id=combo.id) AS phong_ids,anh_combo,anh_dai_dien FROM public.combo WHERE trang_thai='Đang bán' AND (ket_thuc IS NULL OR ket_thuc>now()) ORDER BY ten_combo LIMIT 100`);
+      const comboRows=await c.query(`SELECT id,ten_combo,mo_ta,gia_combo,so_gio_bao_gom,bat_dau,ket_thuc,pham_vi,(SELECT count(*)::int FROM public.dat_phong d WHERE (EXISTS(SELECT 1 FROM public.chi_tiet_dat_phong ct WHERE ct.dat_phong_id=d.id AND ct.combo_id=combo.id)) AND d.trang_thai IN ('Đã xác nhận','Đã nhận phòng','Đã trả phòng')) AS luot_dat,ARRAY(SELECT homestay_id FROM public.pham_vi_combo WHERE homestay_id IS NOT NULL AND combo_id=combo.id) AS chi_nhanh_ids,ARRAY(SELECT phong_id FROM public.pham_vi_combo WHERE phong_id IS NOT NULL AND combo_id=combo.id) AS phong_ids,anh_combo,anh_dai_dien FROM public.combo WHERE trang_thai='Đang bán' AND (ket_thuc IS NULL OR ket_thuc>now()) ORDER BY ten_combo LIMIT 100`);
       const reviews=await c.query(`SELECT dg.id,dg.so_sao,dg.noi_dung,dg.ngay_tao,split_part(trim(n.ho_ten),' ',1)||' · Khách lưu trú' AS ten_khach,p.ten_phong,h.ten_homestay FROM public.danh_gia dg JOIN public.nguoi_dung n ON n.id=dg.nguoi_dung_id JOIN public.dat_phong d ON d.id=dg.dat_phong_id JOIN public.phong p ON p.id=d.phong_id JOIN public.homestay h ON h.id=d.homestay_id WHERE dg.trang_thai='Hiển thị' AND h.trang_thai='Đang hoạt động' ORDER BY dg.ngay_tao DESC LIMIT 20`);
       const summary=(await c.query("SELECT (SELECT count(*)::int FROM public.homestay WHERE trang_thai='Đang hoạt động') AS so_homestay,(SELECT count(*)::int FROM public.phong p JOIN public.homestay h ON h.id=p.homestay_id WHERE h.trang_thai='Đang hoạt động') AS so_phong,(SELECT coalesce(sum(so_khach),0)::bigint FROM public.dat_phong WHERE trang_thai IN ('Đã nhận phòng','Đã trả phòng')) AS luot_khach")).rows[0];
       const branches=await c.query("SELECT id,ten_homestay,dia_chi,tinh_thanh,vi_do,kinh_do FROM public.homestay WHERE trang_thai='Đang hoạt động' ORDER BY ten_homestay");
       return {thong_ke:{so_homestay:Number(summary?.so_homestay)||0,so_phong:Number(summary?.so_phong)||0,luot_khach:Number(summary?.luot_khach)||0},phong:await Promise.all(roomRows.rows.map(async p=>{
         const selectedPhotos=await Promise.all(photos.rows.filter(a=>a.phong_id===p.id).slice(0,16).map(async a=>({id:a.id,url:await this.image(a.duong_dan)})));
-        return {...p,anh_chon:selectedPhotos,tien_nghi:amenities.rows.filter(a=>a.phong_id===p.id).map(a=>a.ten_tien_nghi),tien_phong:Number(p.gia_moi_ngay),anh:selectedPhotos.map(a=>a.url)};
+        return {...p,anh_chon:selectedPhotos,tien_nghi:[],tien_phong:Number(p.gia_moi_ngay),anh:selectedPhotos.map(a=>a.url)};
       })),
         combo:await Promise.all(comboRows.rows.map(async p=>({id:p.id,luot_dat:p.luot_dat,ten_combo:p.ten_combo,mo_ta:p.mo_ta,gia_combo:p.gia_combo,so_gio_bao_gom:p.so_gio_bao_gom,bat_dau:p.bat_dau,ket_thuc:p.ket_thuc,pham_vi:p.pham_vi,chi_nhanh_ids:p.chi_nhanh_ids,phong_ids:p.phong_ids,anh:await Promise.all((p.anh_combo?.length?p.anh_combo:p.anh_dai_dien?[p.anh_dai_dien]:[]).slice(0,8).map((a:string)=>this.image(a,'anh-combo')))}))),danh_gia:reviews.rows,chi_nhanh:branches.rows};
     }finally{await c.end();}
@@ -201,7 +227,6 @@ export class TrangKhachService {
         'SELECT id,phong_id,duong_dan FROM public.hinh_anh_phong WHERE phong_id=ANY($1::uuid[]) ORDER BY la_anh_dai_dien DESC,thu_tu,id',
         [ids],
       );
-      const amenities=await c.query('SELECT pt.phong_id,t.ten_tien_nghi FROM public.phong_tien_nghi pt JOIN public.tien_nghi t ON t.id=pt.tien_nghi_id WHERE pt.phong_id=ANY($1::uuid[]) ORDER BY t.ten_tien_nghi',[ids]);
       return await Promise.all(
         valid.map(async (p) => ({
           id: p.id,
@@ -215,7 +240,7 @@ export class TrangKhachService {
           mo_ta: p.mo_ta,
           suc_chua: p.suc_chua,
           dien_tich_m2: p.dien_tich_m2,
-          tien_nghi:amenities.rows.filter(r=>r.phong_id===p.id).map(r=>r.ten_tien_nghi),
+          tien_nghi:[],
           tien_phong: tinhGiaKhach(
             p,
             start,
@@ -324,14 +349,14 @@ export class TrangKhachService {
     const c=await this.conn.db();
     try {
       const rows=await c.query(`SELECT co.id,co.ten_combo,co.mo_ta,co.gia_combo,co.so_gio_bao_gom,co.pham_vi,co.anh_combo,co.anh_dai_dien,
-        ARRAY(SELECT homestay_id FROM public.combo_chi_nhanh WHERE combo_id=co.id) AS chi_nhanh_ids,
-        ARRAY(SELECT phong_id FROM public.combo_phong WHERE combo_id=co.id) AS phong_ids
+        ARRAY(SELECT homestay_id FROM public.pham_vi_combo WHERE homestay_id IS NOT NULL AND combo_id=co.id) AS chi_nhanh_ids,
+        ARRAY(SELECT phong_id FROM public.pham_vi_combo WHERE phong_id IS NOT NULL AND combo_id=co.id) AS phong_ids
         FROM public.combo co WHERE co.trang_thai='Đang bán'
         AND (co.bat_dau IS NULL OR co.bat_dau<=$1) AND (co.ket_thuc IS NULL OR co.ket_thuc>=$2)
         AND (co.so_gio_bao_gom IS NULL OR $3='Theo giờ')
         AND ($4::uuid IS NULL OR co.pham_vi='toan_he_thong'
-          OR co.pham_vi='chi_nhanh' AND EXISTS(SELECT 1 FROM public.combo_chi_nhanh cc WHERE cc.combo_id=co.id AND cc.homestay_id=$4)
-          OR co.pham_vi='phong' AND EXISTS(SELECT 1 FROM public.combo_phong cp JOIN public.phong p ON p.id=cp.phong_id WHERE cp.combo_id=co.id AND p.homestay_id=$4))
+          OR co.pham_vi='chi_nhanh' AND EXISTS(SELECT 1 FROM public.pham_vi_combo cc WHERE cc.combo_id=co.id AND cc.homestay_id=$4)
+          OR co.pham_vi='phong' AND EXISTS(SELECT 1 FROM public.pham_vi_combo cp JOIN public.phong p ON p.id=cp.phong_id WHERE cp.combo_id=co.id AND p.homestay_id=$4))
         ORDER BY co.ten_combo LIMIT 60`,[start.toISOString(),end.toISOString(),kind,branch]);
       return await Promise.all(rows.rows.map(async co=>({
         id:co.id,ten_combo:co.ten_combo,mo_ta:co.mo_ta,gia_combo:co.gia_combo,so_gio_bao_gom:co.so_gio_bao_gom,pham_vi:co.pham_vi,
@@ -345,7 +370,7 @@ export class TrangKhachService {
     try {
       const { p, start, end, kind, extra, surcharge } = await this.prepare(c, {...x, ma_voucher:'',combo_id: null,combo_ids:[],combo_so_luong:{}});
       const r = await c.query(
-        `SELECT co.*,ARRAY(SELECT homestay_id FROM public.combo_chi_nhanh WHERE combo_id=co.id) AS chi_nhanh_ids FROM public.combo co WHERE co.trang_thai='Đang bán' AND (co.bat_dau IS NULL OR co.bat_dau<=$2) AND (co.ket_thuc IS NULL OR co.ket_thuc>=$3) AND (co.so_gio_bao_gom IS NULL OR $4='Theo giờ') AND (co.pham_vi='toan_he_thong' OR co.pham_vi='chi_nhanh' AND EXISTS(SELECT 1 FROM public.combo_chi_nhanh cc WHERE cc.combo_id=co.id AND cc.homestay_id=$5) OR co.pham_vi='phong' AND EXISTS(SELECT 1 FROM public.combo_phong cp WHERE cp.combo_id=co.id AND cp.phong_id=$1)) ORDER BY co.ten_combo`,
+        `SELECT co.*,ARRAY(SELECT homestay_id FROM public.pham_vi_combo WHERE homestay_id IS NOT NULL AND combo_id=co.id) AS chi_nhanh_ids FROM public.combo co WHERE co.trang_thai='Đang bán' AND (co.bat_dau IS NULL OR co.bat_dau<=$2) AND (co.ket_thuc IS NULL OR co.ket_thuc>=$3) AND (co.so_gio_bao_gom IS NULL OR $4='Theo giờ') AND (co.pham_vi='toan_he_thong' OR co.pham_vi='chi_nhanh' AND EXISTS(SELECT 1 FROM public.pham_vi_combo cc WHERE cc.combo_id=co.id AND cc.homestay_id=$5) OR co.pham_vi='phong' AND EXISTS(SELECT 1 FROM public.pham_vi_combo cp WHERE cp.combo_id=co.id AND cp.phong_id=$1)) ORDER BY co.ten_combo`,
         [p.id, start.toISOString(), end.toISOString(), kind, p.homestay_id],
       );
       return await Promise.all(
@@ -405,6 +430,18 @@ export class TrangKhachService {
         await c.query('COMMIT');
         return old.rows[0];
       }
+      const profilePhone = user
+        ? (await c.query<{ so_dien_thoai: string | null }>(
+            'SELECT so_dien_thoai FROM public.nguoi_dung WHERE id = $1',
+            [user.id],
+          )).rows[0]?.so_dien_thoai || (user.phone_verified ? user.phone : null)
+        : null;
+      const accountPhone = profilePhone ? chuanHoaSoDienThoai(profilePhone) : null;
+      const savedPhone = accountPhone || phone;
+      const savedNote = accountPhone && accountPhone !== phone
+        ? [`SĐT tài khoản: ${accountPhone}. SĐT liên hệ của đơn: ${phone}.`, note].filter(Boolean).join('\n')
+        : note;
+      if (savedNote.length > 2000) throw new BadRequestException('Ghi chú vượt quá 2000 ký tự');
       const q = await this.prepare(c, x, true);
       if (guests > q.p.suc_chua)
         throw new BadRequestException('Số khách vượt sức chứa phòng');
@@ -421,8 +458,8 @@ export class TrangKhachService {
           q.end.toISOString(),
           guests,
           q.amount,
-          note,
-          phone,
+          savedNote,
+          savedPhone,
           q.comboIds[0] || null,
           JSON.stringify({
             combo_ids:q.comboIds,combo_da_chon:q.selectedCombos,
@@ -437,11 +474,21 @@ export class TrangKhachService {
             so_gio_toi_thieu: q.p.so_gio_toi_thieu,
           }),
           requestId,
-          authenticatedApp,
+          Boolean(user),
         ],
       );
       if(q.voucher)await luuVoucher(c,result.rows[0].id,q.voucher);
       const saved=(await c.query('SELECT ma_dat_phong,tong_tien,trang_thai,het_han_giu_cho FROM public.dat_phong WHERE id=$1',[result.rows[0].id])).rows[0];
+      if (user && Number(saved.tong_tien) > 0) {
+        const recipient = (await c.query(
+          `SELECT t.ngan_hang,t.so_tai_khoan,t.ten_chu_tai_khoan,p.ten_phong
+           FROM public.tai_khoan_nhan_tien t
+           JOIN public.phong p ON p.homestay_id=t.homestay_id
+           WHERE p.id=$1`,
+          [q.p.id],
+        )).rows[0];
+        if (recipient) saved.thanh_toan_qr = await maQrThanhToan(recipient, name, Number(saved.tong_tien));
+      }
       await xongKhoa(c,idem.id,saved);
       await c.query('COMMIT');
       return saved;
@@ -461,9 +508,26 @@ export class TrangKhachService {
     if(!user)throw new UnauthorizedException();
     const c=await this.conn.db();
     try {
-      const result=await c.query(`SELECT count(*)::int AS so_don FROM public.dat_phong WHERE nguoi_dung_id=$1 AND trang_thai IN ('Chờ thanh toán','Chờ xác nhận','Đã xác nhận','Đã nhận phòng') AND (trang_thai NOT IN ('Chờ thanh toán','Chờ xác nhận') OR het_han_giu_cho IS NULL OR het_han_giu_cho>now())`,[user.id]);
+      const result=await c.query(`SELECT count(*)::int AS so_don FROM public.dat_phong WHERE nguoi_dung_id=$1 AND trang_thai IN ('Chờ thanh toán','Chờ xác nhận','Đã xác nhận','Đã nhận phòng') AND tra_phong_luc+interval '2 hours'>now() AND da_tra_phong_luc IS NULL AND (trang_thai NOT IN ('Chờ thanh toán','Chờ xác nhận') OR het_han_giu_cho IS NULL OR het_han_giu_cho>now())`,[user.id]);
       return {so_don:result.rows[0].so_don};
     } finally {await c.end();}
+  }
+  async confirmArrival(code: string, authorization?: string) {
+    const user = await this.conn.identity(authorization);
+    if (!user) throw new UnauthorizedException();
+    const c = await this.conn.db();
+    try {
+      const result = await c.query(`UPDATE public.dat_phong
+        SET khach_xac_nhan_den_luc=coalesce(khach_xac_nhan_den_luc,now())
+        WHERE ma_dat_phong=$1 AND nguoi_dung_id=$2 AND trang_thai IN ('Đã xác nhận','Đã nhận phòng')
+          AND nhan_phong_luc+interval '15 minutes'<=now()
+          AND tra_phong_luc+interval '2 hours'>now() AND da_tra_phong_luc IS NULL
+        RETURNING khach_xac_nhan_den_luc`, [code, user.id]);
+      if (!result.rowCount) throw new NotFoundException('Đơn không còn xác nhận nhận phòng được');
+      return result.rows[0];
+    } finally {
+      await c.end();
+    }
   }
   async history(authorization?: string) {
     const user = await this.conn.identity(authorization);
@@ -480,7 +544,11 @@ export class TrangKhachService {
         );
       }
       const r = await c.query(
-        `SELECT d.ma_dat_phong,d.ten_don,d.nhan_phong_luc,d.tra_phong_luc,d.trang_thai,d.tong_tien,d.trang_thai_thanh_toan,d.het_han_giu_cho,p.ten_phong,h.ten_homestay FROM public.dat_phong d JOIN public.phong p ON p.id=d.phong_id JOIN public.homestay h ON h.id=d.homestay_id WHERE d.nguoi_dung_id=$1 ORDER BY d.ngay_tao DESC LIMIT 200`,
+        `SELECT d.ma_dat_phong,d.ten_don,d.nhan_phong_luc,d.tra_phong_luc,d.trang_thai,d.tong_tien,d.trang_thai_thanh_toan,d.het_han_giu_cho,d.khach_xac_nhan_den_luc,d.da_tra_phong_luc,
+          (d.trang_thai IN ('Đã xác nhận','Đã nhận phòng') AND d.khach_xac_nhan_den_luc IS NULL
+           AND d.nhan_phong_luc+interval '15 minutes'<=now()
+           AND d.tra_phong_luc+interval '2 hours'>now() AND d.da_tra_phong_luc IS NULL) AS can_xac_nhan_den,
+          p.ten_phong,h.ten_homestay FROM public.dat_phong d JOIN public.phong p ON p.id=d.phong_id JOIN public.homestay h ON h.id=d.homestay_id WHERE d.nguoi_dung_id=$1 ORDER BY d.ngay_tao DESC LIMIT 200`,
         [user.id],
       );
       await c.query('COMMIT');

@@ -2,7 +2,6 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import type { ChatFile } from './chat-tep.js';
 import { KhachExceptionFilter } from './khach-exception.filter.js';
 import {
-  BadRequestException,
   Body,
   Controller,
   Get,
@@ -18,8 +17,6 @@ import type { Request } from 'express';
 import { TrangKhachService } from './trang-khach.service.js';
 import { KetNoiKhachService } from './ket-noi.service.js';
 import { ChatService } from './chat.service.js';
-import { XacThucService } from '../xac-thuc/xac-thuc.service.js';
-import { chuanHoaSoDienThoai } from './tien-phong.js';
 @Controller('khach')
 @UseFilters(KhachExceptionFilter)
 export class KhachHangController {
@@ -27,7 +24,6 @@ export class KhachHangController {
     private readonly rooms: TrangKhachService,
     private readonly chat: ChatService,
     private readonly conn: KetNoiKhachService,
-    private readonly auth: XacThucService,
   ) {}
   @Get('cau-hinh') async options(@Req() r: Request) {
     await this.conn.limit(r.ip || 'unknown', 'options', 120);
@@ -78,29 +74,14 @@ export class KhachHangController {
     await this.conn.limit(r.ip||'unknown','cart-count',60);
     return this.rooms.cartCount(r.headers.authorization);
   }
+  @Post('don-cua-toi/:ma/xac-nhan-phong')
+  async confirmArrival(@Req() r: Request, @Param('ma') code: string) {
+    await this.conn.limit(r.ip || 'unknown', 'booking-arrival', 30);
+    return this.rooms.confirmArrival(code, r.headers.authorization);
+  }
   @Get('don-cua-toi') async history(@Req() r: Request) {
     await this.conn.limit(r.ip || 'unknown', 'history', 60);
     return this.rooms.history(r.headers.authorization);
-  }
-  @Post('gui-otp') async otp(
-    @Req() r: Request,
-    @Body() x: { so_dien_thoai?: unknown },
-  ) {
-    await this.conn.limit(r.ip || 'unknown', 'otp', 5, 600);
-    return this.auth.guiOtpDienThoai(chuanHoaSoDienThoai(x?.so_dien_thoai));
-  }
-  @Post('xac-minh-otp') async verify(
-    @Req() r: Request,
-    @Body() x: { so_dien_thoai?: unknown; otp?: unknown },
-  ) {
-    await this.conn.limit(r.ip || 'unknown', 'verify', 10, 600);
-    const otp = typeof x?.otp === 'string' ? x.otp : '';
-    if (!/^\d{4,8}$/.test(otp))
-      throw new BadRequestException('Mã OTP không hợp lệ');
-    return this.auth.xacMinhOtpDienThoai(
-      chuanHoaSoDienThoai(x.so_dien_thoai),
-      otp,
-    );
   }
   @Post('chat') async start(
     @Req() r: Request,
@@ -112,6 +93,10 @@ export class KhachHangController {
       r.headers.authorization,
       r.headers['x-guest-chat'] as string,
     );
+  }
+  @Get('chat/noi-bo') async internalPeople(@Req() r: Request) {
+    await this.conn.limit(r.ip || 'unknown', 'chat-internal-people', 30);
+    return this.chat.internalPeople(r.headers.authorization);
   }
   @Get('chat/nguoi-dung') async people(
     @Req() r: Request,
@@ -138,6 +123,7 @@ export class KhachHangController {
     @Query('tim') q = '',
     @Query('bo_qua') offset = '0',
     @Query('don_gian') simple = '0',
+    @Query('noi_bo') internal = '0',
   ) {
     await this.conn.limit(r.ip || 'unknown', 'chatlist', 60);
     return this.chat.list(
@@ -146,6 +132,7 @@ export class KhachHangController {
       q,
       Number(offset),
       simple === '1',
+      internal === '1',
     );
   }
   @Get('chat/:id/tin-nhan') async messages(

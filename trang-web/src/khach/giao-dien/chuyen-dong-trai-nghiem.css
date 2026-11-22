@@ -1,4 +1,3 @@
-/* One final motion layer, scoped to the guest website. */
 main.kh-site.kh-cms-custom {
   background-color: var(--kh-bg, #2b1e17) !important;
   background-image:

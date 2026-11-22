@@ -1,4 +1,7 @@
+import charmyLogo from '../charmy.svg';
+import "../dung-chung/giao-dien/dang-nhap.css";
 import KhachHang from './khach-hang/KhachHang';
+import ThanhToan from './ThanhToan';
 import LichSu from './lich-su/LichSu';
 import VeSinh from './ve-sinh/VeSinh';
 import Chatbot from "./chatbot/Chatbot";
@@ -8,6 +11,7 @@ import TongQuan from "./tong-quan/TongQuan";
 import BaoCao from "./bao-cao/BaoCao";
 import DanhGia from "./danh-gia/DanhGia";
 import ThongBaoDon from "./thong-bao/ThongBaoDon";
+import HoTroNoiBo from "./thong-bao/HoTroNoiBo";
 import "./thong-bao/thong-bao-don.css";
 import TrangChuQuanTri from "./trang-chu/TrangChuQuanTri";
 import NhanVien from "./nhan-vien/NhanVien";
@@ -61,6 +65,7 @@ type Muc =
   | "trang-chu"
   | "khach-hang"
   | "lich-su"
+  | "thanh-toan"
   | "ve-sinh"
   | "chatbot"
   | "nhan-vien"
@@ -79,6 +84,7 @@ const danhMuc: { id: Muc; nhan: string; icon: string }[] = [
   { id: "trang-chu", nhan: "Trang chủ", icon: "home" },
   { id:"khach-hang",nhan:"Khách hàng",icon:"users" },
   { id:"lich-su",nhan:"Lịch sử",icon:"calendar" },
+  { id:"thanh-toan",nhan:"Thanh toán",icon:"cart" },
   { id:"ve-sinh",nhan:"Vệ sinh",icon:"bed" },
   { id: "chatbot", nhan: "Chatbot AI", icon: "message" },
   { id: "nhan-vien", nhan: "Nhân viên", icon: "users" },
@@ -223,7 +229,6 @@ export default function QuanTri() {
           });
           setToken(next.access_token);
         } catch {
-          /* Loi mang tam thoi: giu phien, kiem tra lai khi nguoi dung thao tac. */
         }
       },
       40 * 60 * 1000,
@@ -294,31 +299,14 @@ export default function QuanTri() {
       </div>
     </main>
   ) : !token ? (
-    <main className="admin-shell">
-      <header className="admin-header">
-        <a href="/" className="brand">
-          HOMESTAY <b>•</b> ADMIN
-        </a>
-        <span className="tag">Quản trị hệ thống</span>
-      </header>
+    <main className="admin-shell admin-login-simple">
+      <a href="/" className="admin-login-home" aria-label="Về trang chủ"><BieuTuong ten="home" size={22} /></a>
       <section className="admin-auth">
-        <div className="admin-intro">
-          <p className="eyebrow">HỆ THỐNG QUẢN TRỊ</p>
-          <h1>
-            Quản lý Homestay
-            <br />
-            <em>trong một nơi.</em>
-          </h1>
-          <p>
-            Đăng nhập bằng tài khoản quản trị hoặc nhân viên đã được cấp quyền
-            trang. Tài khoản mới đăng ký không tự động có quyền quản trị.
-          </p>
-        </div>
         <form className="panel admin-form" onSubmit={xuLy}>
-          <h2>
+          <img src={charmyLogo} alt="Charmy Homestay" width={96} height={96} style={{objectFit:"contain", display:"block", margin:"0 auto"}} />
+          <h2 className="auth-visually-hidden">
             {cheDo === "dang-nhap" ? "Đăng nhập quản lý" : "Đăng ký tài khoản"}
           </h2>
-          <p className="sub">Xác thực bằng Supabase Auth</p>
           <label>
             Email
             <input
@@ -349,8 +337,9 @@ export default function QuanTri() {
               checked={remember}
               onChange={(e) => setRemember(e.target.checked)}
             />{" "}
-            Ghi nhớ đăng nhập trên thiết bị này
+            Ghi nhớ đăng nhập
           </label>
+          <div className="admin-form-actions">
           <button className="full" disabled={dangXuLy}>
             {dangXuLy
               ? "Đang xử lý..."
@@ -367,9 +356,10 @@ export default function QuanTri() {
             }}
           >
             {cheDo === "dang-nhap"
-              ? "Chưa có tài khoản? Đăng ký"
-              : "Đã có tài khoản? Đăng nhập"}
+              ? "Tạo tài khoản"
+              : "Quay lại đăng nhập"}
           </button>
+          </div>
           {thongBao && (
             <p role="status" className="admin-message">
               {thongBao}
@@ -382,10 +372,8 @@ export default function QuanTri() {
     <div className={"qt-layout " + (sidebarHidden ? "qt-sidebar-hidden" : "")}>
       <aside className={"qt-sidebar " + (menuMo ? "qt-sidebar-open" : "")}>
         <div className="qt-logo">
-          <span className="qt-logo-mark">H</span>
-          <span>
-            Home<span>Stay</span>
-          </span>
+          <img src={charmyLogo} alt="Charmy Homestay" width={47} height={47} style={{objectFit:"contain", flexShrink:0}} />
+          <span>Charmy</span>
         </div>
         <button
           type="button"
@@ -438,7 +426,9 @@ export default function QuanTri() {
               <span className="qt-profile-name" title={roleName}>
                 {roleName}
               </span>
-              <span className="qt-profile-chevron">{hoSoMo ? "⌃" : "⌄"}</span>
+              <span className="qt-profile-chevron" style={{ display: "grid", placeItems: "center", marginInlineStart: "auto", marginInlineEnd: 6, flex: "0 0 16px" }}>
+                <span style={{ display: "flex", transform: `rotate(${hoSoMo ? -90 : 90}deg)` }}><BieuTuong ten="chevron" size={16} /></span>
+              </span>
             </button>
             {hoSoMo && (
               <>
@@ -564,17 +554,8 @@ export default function QuanTri() {
             )}
           </div>
           <div className="qt-top-actions">
-            {(permissions.includes("dat-phong")||permissions.includes("ve-sinh")) && <ThongBaoDon token={token} onVeSinh={()=>go("ve-sinh")} />}
-            {permissions.includes("nhan-vien") && (
-              <button
-                title="Người dùng"
-                aria-label="Người dùng"
-                onClick={() => go("nhan-vien")}
-                className="qt-icon-button"
-              >
-                ✉
-              </button>
-            )}
+            {(permissions.includes("dat-phong")||permissions.includes("ve-sinh")) && <ThongBaoDon token={token} onVeSinh={()=>go("ve-sinh")} onBooking={id=>go("dat-phong",{don_id:id})} />}
+            {permissions.includes("tin-nhan") && <HoTroNoiBo token={token} />}
           </div>
         </div>
         <main
@@ -587,7 +568,7 @@ export default function QuanTri() {
               {thongBao}
             </div>
           )}
-          {muc === "khach-hang" ? <KhachHang token={token}/> : muc === "lich-su" ? <LichSu token={token}/> : muc === "ve-sinh" ? <VeSinh token={token}/> : muc === "chatbot" ? (
+          {muc === "thanh-toan" ? <ThanhToan token={token}/> : muc === "khach-hang" ? <KhachHang token={token}/> : muc === "lich-su" ? <LichSu token={token}/> : muc === "ve-sinh" ? <VeSinh token={token}/> : muc === "chatbot" ? (
             <Chatbot token={token} />
           ) : muc === "trang-chu" ? (
             <TrangChuQuanTri token={token} />

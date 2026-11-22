@@ -15,6 +15,34 @@ const blank = {
   homestay_id: "",
   hien: true,
 };
+export async function apiCauTraLoiMau(token: string | undefined, path = "", method = "GET", body?: unknown) {
+  if (!token) throw Error("Vui lòng đăng nhập lại để quản lý mẫu.");
+  const response = await fetch("/api/quan-tri/cau-tra-loi-mau" + path, {
+    method,
+    headers: {
+      Authorization: "Bearer " + token,
+      ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const raw = (await response.text()).trim();
+  let data;
+  if (raw) {
+    try {
+      data = JSON.parse(raw);
+    } catch {
+      throw Error(`Máy chủ trả về dữ liệu mẫu không hợp lệ (HTTP ${response.status}).`);
+    }
+  }
+  if (!response.ok) {
+    const message = data?.message;
+    throw Error((Array.isArray(message) ? message.join("; ") : message)
+      || `Không xử lý được câu trả lời mẫu (HTTP ${response.status}).`);
+  }
+  if (method === "GET" && (!Array.isArray(data?.mau) || !Array.isArray(data?.chi_nhanh)))
+    throw Error("Máy chủ không trả về danh sách câu trả lời mẫu hợp lệ.");
+  return data;
+}
 export default function QuanLyCauTraLoi({
   token,
   onClose,
@@ -32,7 +60,8 @@ export default function QuanLyCauTraLoi({
     [edit, setEdit] = useState(""),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
-    [search, setSearch] = useState("");
+    [search, setSearch] = useState(""),
+    [branchFilter, setBranchFilter] = useState("*");
   const initialApplied = useRef(false);
   const draftOf = (m: Mau) => ({
     tieu_de: m.tieu_de,
@@ -51,21 +80,8 @@ export default function QuanLyCauTraLoi({
       initialApplied.current = true;
     }
   }, [initialId, rows]);
-  async function api(path = "", method = "GET", body?: unknown) {
-    const r = await fetch("/api/quan-tri/cau-tra-loi-mau" + path, {
-      method,
-      headers: {
-        Authorization: "Bearer " + token,
-        ...(body ? { "Content-Type": "application/json" } : {}),
-      },
-      body: body ? JSON.stringify(body) : undefined,
-    });
-    const d = await r.json();
-    if (!r.ok) throw Error(d.message || "Không xử lý được câu trả lời");
-    return d;
-  }
   async function load() {
-    const d = await api();
+    const d = await apiCauTraLoiMau(token);
     setRows(d.mau);
     setBranches(d.chi_nhanh);
   }
@@ -77,7 +93,7 @@ export default function QuanLyCauTraLoi({
     setBusy(true);
     setError("");
     try {
-      await api(edit ? "/" + edit : "", edit ? "PUT" : "POST", {
+      await apiCauTraLoiMau(token, edit ? "/" + edit : "", edit ? "PUT" : "POST", {
         tieu_de: form.tieu_de,
         nhom: form.nhom,
         noi_dung: form.noi_dung,
@@ -102,7 +118,7 @@ export default function QuanLyCauTraLoi({
       return;
     setBusy(true);
     try {
-      await api("/" + m.id, "DELETE");
+      await apiCauTraLoiMau(token, "/" + m.id, "DELETE");
       if (edit === m.id) {
         setEdit("");
         setForm({ ...blank });
@@ -141,14 +157,22 @@ export default function QuanLyCauTraLoi({
           <div>
             <input
               aria-label="Tìm mẫu quản lý"
-              placeholder="Tìm tiêu đề, nhóm…"
+              placeholder="Tìm tên hoặc nội dung…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
+            <label>Lọc theo chi nhánh
+              <select value={branchFilter} onChange={e => setBranchFilter(e.target.value)}>
+                <option value="*">Mọi chi nhánh</option>
+                <option value="">Dùng chung</option>
+                {branches.map(b => <option key={b.id} value={b.id}>{b.ten_homestay}</option>)}
+              </select>
+            </label>
             <div className="chat-template-list">
               {rows
                 .filter((m) =>
-                  (m.tieu_de + " " + m.nhom)
+                  (branchFilter === "*" || (m.homestay_id || "") === branchFilter) &&
+                  (m.tieu_de + " " + m.noi_dung)
                     .toLowerCase()
                     .includes(search.toLowerCase()),
                 )
@@ -156,7 +180,7 @@ export default function QuanLyCauTraLoi({
                   <article key={m.id}>
                     <strong>{m.tieu_de}</strong>
                     <small>
-                      {m.nhom} · {m.hien ? "Đang dùng" : "Đã ẩn"}
+                      {m.homestay_id ? branches.find(b => b.id === m.homestay_id)?.ten_homestay : "Dùng chung"} · {m.hien ? "Đang dùng" : "Đã ẩn"}
                     </small>
                     <p>{m.noi_dung}</p>
                     <button
@@ -178,7 +202,7 @@ export default function QuanLyCauTraLoi({
           <form onSubmit={save}>
             <h3>{edit ? "Sửa mẫu" : "Tạo mẫu"}</h3>
             <label>
-              Tiêu đề
+              Tên mẫu
               <input
                 required
                 maxLength={120}
@@ -186,15 +210,7 @@ export default function QuanLyCauTraLoi({
                 onChange={(e) => setForm({ ...form, tieu_de: e.target.value })}
               />
             </label>
-            <label>
-              Nhóm
-              <input
-                required
-                maxLength={80}
-                value={form.nhom}
-                onChange={(e) => setForm({ ...form, nhom: e.target.value })}
-              />
-            </label>
+
             <label>
               Chi nhánh
               <select

@@ -1,4 +1,3 @@
-/** duLieuGiaoDien(page), mở Thống kê trong context riêng trước khi chạy. */
 export async function kiemTraCotVaDoiTuong(page){
  const check=(v,m)=>{if(!v)throw Error(m)};
  const branches=[1,2].map(i=>({id:'b'+i,ten_homestay:'Chi nhánh '+i}));

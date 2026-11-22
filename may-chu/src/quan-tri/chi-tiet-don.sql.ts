@@ -5,7 +5,7 @@ export async function docChiTietDon(
 ): Promise<Record<string, any>> {
   const rows = (
     await c.query(
-      'SELECT id,loai_muc,phong_id,combo_id,dich_vu_id,ten_muc_chot,so_luong,don_gia_chot,thanh_tien,du_lieu_chot FROM public.chi_tiet_dat_phong WHERE dat_phong_id=$1 ORDER BY thu_tu,id',
+      'SELECT id,loai_muc,phong_id,combo_id,ten_muc_chot,so_luong,don_gia_chot,thanh_tien,du_lieu_chot FROM public.chi_tiet_dat_phong WHERE dat_phong_id=$1 ORDER BY thu_tu,id',
       [d.id],
     )
   ).rows;
