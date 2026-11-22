@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
-import { khachApi } from "../../dung-chung/api/khach-api";
+import { KhachApiError, khachApi } from "../../dung-chung/api/khach-api";
 import { RangePicker } from "../../dung-chung/lich/RangePicker";
 import {
   goiYThoiGian,
   ngayVietNam,
 } from "../../dung-chung/lich/mac-dinh-thoi-gian";
 import { khoangThoiGianLich } from "../../dung-chung/lich/khung-gio-dat-phong";
-import ChonKhoangGio,{DaiGio} from "./ChonKhoangGio";
+import ChonKhoangGio from "./ChonKhoangGio";
 import { mocTraPhong } from "./moc-gio-khach";
 import type { PhongKhach } from "./GioiThieuLuuTru";
 export type KetQuaDatPhong = {
@@ -20,6 +20,7 @@ export type MucDatPhong = {
   room?: PhongKhach;
   seed?: Record<string, string>;
   comboId?: string;
+  comboQuantity?: number;
   roomIds?: string[];
 };
 type Kind = "" | "gio" | "ngay" | "dem";
@@ -86,6 +87,9 @@ export default function DatPhongKhach({
     [comboIds, setComboIds] = useState<string[]>(
       target.comboId ? [target.comboId] : [],
     ),
+    [comboQuantities, setComboQuantities] = useState<Record<string, number>>(
+      target.comboId ? { [target.comboId]: target.comboQuantity ?? 1 } : {},
+    ),
     [showCombos, setShowCombos] = useState(false),
     [guestConfirm, setGuestConfirm] = useState(false),
     [early, setEarly] = useState(0),
@@ -97,6 +101,7 @@ export default function DatPhongKhach({
     [discount,setDiscount]=useState(0),
     [quoteKey, setQuoteKey] = useState(""),
     [error, setError] = useState(""),
+    [conflictKey, setConflictKey] = useState(""),
     [quoting, setQuoting] = useState(false),
     [busy, setBusy] = useState(false),
     [form, setForm] = useState({
@@ -161,13 +166,14 @@ export default function DatPhongKhach({
               : "Theo đêm",
         combo_id: comboIds[0] || null,
         combo_ids: comboIds,
+        combo_so_luong:Object.fromEntries(comboIds.map(id=>[id,comboQuantities[id]||1])),
         ma_voucher:voucher,
         gio_nhan_som: kind === "gio" ? 0 : early,
         gio_tra_muon: kind === "gio" ? 0 : late,
       },
       message: "",
     };
-  }, [roomId, kind, start, end, st, et, config, comboIds, room, early, late,voucher]);
+  }, [roomId, kind, start, end, st, et, config, comboIds, room, early, late,voucher,comboQuantities]);
   const serialized = JSON.stringify(request.q),
     key = useRef(crypto.randomUUID()),
     inFlight = useRef(false),
@@ -177,6 +183,8 @@ export default function DatPhongKhach({
     closeRef = useRef(onClose),
     busyRef = useRef(false),
     hiddenRef = useRef(hidden);
+  const unavailable = !!request.q && conflictKey === serialized;
+  const conflictMessage = "Lịch của bạn đã được đặt, xin vui lòng chọn lại.";
   closeRef.current = onClose;
   busyRef.current = busy;
   hiddenRef.current = hidden;
@@ -184,6 +192,7 @@ export default function DatPhongKhach({
   useEffect(() => {
     if(!request.q)setPrice(null);
     setQuoteKey("");
+    setConflictKey("");
     setError("");
     if (!request.q) {
       setCombos([]);
@@ -229,7 +238,11 @@ export default function DatPhongKhach({
           setQuoteKey(serialized);
         })
         .catch((e) => {
-          if (active) setError(e.message);
+          if (!active) return;
+          if (e instanceof KhachApiError && e.phongKhongKhaDung) {
+            setConflictKey(serialized);
+          }
+          setError(e.message);
         })
         .finally(() => {
           if (active) setQuoting(false);
@@ -323,6 +336,10 @@ export default function DatPhongKhach({
   }
   async function submit(e?: FormEvent, allowGuest = false) {
     e?.preventDefault();
+    if (unavailable) {
+      window.alert(conflictMessage);
+      return;
+    }
     if (showCombos) {
       setShowCombos(false);
       return;
@@ -357,6 +374,11 @@ export default function DatPhongKhach({
       );
       onSaved(result, room, form.so_dien_thoai);
     } catch (e) {
+      if (e instanceof KhachApiError && e.phongKhongKhaDung) {
+        setConflictKey(serialized);
+        setQuoteKey("");
+        window.alert(conflictMessage);
+      }
       setError((e as Error).message);
     } finally {
       inFlight.current = false;
@@ -387,6 +409,11 @@ export default function DatPhongKhach({
             <small>Đặt phòng HomeStay</small>
             <h2 id="kh-reserve-title">Chọn lịch nghỉ của bạn</h2>
           </div>
+          {unavailable && (
+            <span className="kh-reserve-conflict" role="img" aria-label="Phòng không thể đặt" title="Phòng không thể đặt">
+              ⚠
+            </span>
+          )}
           <button
             type="button"
             disabled={busy}
@@ -396,7 +423,7 @@ export default function DatPhongKhach({
             ×
           </button>
         </header>
-        <form onSubmit={submit}>
+        <form onSubmit={(e) => void submit(e)} noValidate>
           <fieldset disabled={busy} className="kh-reserve-fields">
             <div className="kh-reserve-combo-toolbar">
               <button
@@ -420,9 +447,8 @@ export default function DatPhongKhach({
                   </p>
                 )}
                 {combos.map((c) => (
-                  <button
+                  <div key={c.id}><button
                     type="button"
-                    key={c.id}
                     aria-pressed={comboIds.includes(c.id)}
                     onClick={() => toggleCombo(c)}
                   >
@@ -438,6 +464,8 @@ export default function DatPhongKhach({
                     <b>{money(Number(c.gia_combo))}</b>
                     <span>{comboIds.includes(c.id) ? "✓" : "+"}</span>
                   </button>
+                  {comboIds.includes(c.id) && <label>Số lượng <input aria-label={'Số lượng '+c.ten_combo} type="number" inputMode="numeric" min={1} max={c.so_gio_bao_gom != null?1:20} step={1} value={comboQuantities[c.id]||1} onChange={e=>{const n=Number(e.target.value);if(Number.isInteger(n)&&n>=1&&n<=(c.so_gio_bao_gom != null?1:20))setComboQuantities(q=>({...q,[c.id]:n}));}}/></label>}
+                  </div>
                 ))}
               </div>
             )}
@@ -567,13 +595,13 @@ export default function DatPhongKhach({
                     ).map(([title, value, setter]) => (
                       <label key={title}>
                         {title}
-                        <DaiGio label={title} items={Array.from({length:25},(_,i)=>({ngay:'extra',gio:(i/2).toLocaleString('vi-VN')+' giờ',time:i/2}))} value={'extraT'+value.toLocaleString('vi-VN')+' giờ'} onChange={slot=>{const next=slot.time,oldTotal=Math.ceil(early+late),newTotal=Math.ceil((title==='Check-in sớm'?next:early)+(title==='Check-out muộn'?next:late)),delta=(newTotal-oldTotal)*Number(room?.gia_phu_thu_gio||0);setter(next);setPrice(p=>p===null?p:Math.max(0,p+delta));setSurcharge(p=>Math.max(0,p+delta));}}/>
+                        <input type="number" inputMode="numeric" min={0} max={12} step={1} value={value} onChange={e=>{const n=Number(e.target.value);if(Number.isInteger(n)&&n>=0&&n<=12)setter(n);}}/>
                       </label>
                     ))}
                   </div>
                   <small>
                     Phụ thu {money(Number(room?.gia_phu_thu_gio || 0))}/giờ ·
-                    Tổng giờ lẻ làm tròn lên.
+                    Nhập số giờ nguyên từ 0 đến 12.
                   </small>
                 </div>
               )}
@@ -666,7 +694,7 @@ export default function DatPhongKhach({
                   <div key={id}>
                     <span>
                       {comboCache.current.get(id)?.ten_combo ||
-                        "Combo cần kiểm tra lại"}
+                        "Combo cần kiểm tra lại"} × {comboQuantities[id]||1}
                     </span>
                     <button
                       type="button"
@@ -717,6 +745,7 @@ export default function DatPhongKhach({
                 </button>
               </div>
             )}
+            {unavailable && <p role="status" className="kh-error">Giờ không khả dụng</p>}
             {(error || request.message) && (
               <p role="alert" className="kh-error">
                 {error || request.message}
@@ -733,7 +762,7 @@ export default function DatPhongKhach({
               disabled={
                 busy ||
                 (!showCombos &&
-                  (quoting || price === null || quoteKey !== serialized))
+                  (!unavailable && (quoting || price === null || quoteKey !== serialized)))
               }
             >
               {busy
