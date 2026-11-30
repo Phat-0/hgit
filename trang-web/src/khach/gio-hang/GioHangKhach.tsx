@@ -44,6 +44,14 @@ const shortTime = (value?: string) =>
 const money = (value?: string | number) =>
   value == null ? "—" : Number(value).toLocaleString("vi-VN") + " ₫";
 
+type ThanhToanQr = {
+  anh_png: string;
+  so_tien: number;
+  ten_chu_tai_khoan: string;
+  so_tai_khoan: string;
+  noi_dung: string;
+};
+
 export default function GioHangKhach({
   orders,
   target,
@@ -53,7 +61,6 @@ export default function GioHangKhach({
   onArrival,
   onChanged,
   onNotice,
-  receipt,
 }: {
   orders: DonKhach[];
   target: string;
@@ -62,16 +69,6 @@ export default function GioHangKhach({
   busy: string;
   onArrival: (code: string) => void;
   onNotice: (text: string) => void;
-  receipt?: {
-    ma_dat_phong: string;
-    thanh_toan_qr?: {
-      anh_png: string;
-      so_tien?: number;
-      ten_chu_tai_khoan: string;
-      so_tai_khoan: string;
-      noi_dung: string;
-    };
-  } | null;
   onChanged: (code: string, data: Partial<DonKhach>) => void;
 }) {
   const [review, setReview] = useState<{ code: string; stars: number; message: string } | null>(
@@ -112,6 +109,33 @@ export default function GioHangKhach({
     return () => window.clearTimeout(timer);
   }, [error]);
   const order = orders.find((d) => d.ma_dat_phong === detail);
+  const [payment, setPayment] = useState<{
+    token: string;
+    code: string;
+    qr?: ThanhToanQr | null;
+    error?: string;
+  } | null>(null);
+  const paymentCode = token && order && group(order) === 0 && order.chua_thanh_toan
+    && Number(order.tong_tien) > 0 ? order.ma_dat_phong : "";
+  useEffect(() => {
+    setPayment(null);
+    if (!paymentCode) return;
+    let active = true;
+    void khachApi<{ thanh_toan_qr: ThanhToanQr | null }>(
+      "/don-cua-toi/" + encodeURIComponent(paymentCode) + "/qr-thanh-toan",
+      "GET",
+      undefined,
+      token,
+    ).then(({ thanh_toan_qr }) => {
+      if (active) setPayment({ token, code: paymentCode, qr: thanh_toan_qr });
+    }).catch(() => {
+      if (active) setPayment({ token, code: paymentCode, error: "Chưa tải được mã QR chuyển khoản." });
+    });
+    return () => { active = false; };
+  }, [paymentCode, token, order?.tong_tien]);
+  const currentPayment = paymentCode && payment?.token === token && payment.code === paymentCode
+    ? payment : null;
+  const qr = currentPayment?.qr;
   const checkIn = Date.parse(order?.nhan_phong_luc || "");
   const cutoff = checkIn - 15 * 60_000;
   const canCancel = !!(order?.co_the_sua && order.chua_thanh_toan && now < cutoff);
@@ -328,24 +352,23 @@ export default function GioHangKhach({
                 <dd>{money(order.tong_tien)}</dd>
               </div>
             </dl>
-            {group(order) === 0 &&
-              receipt?.ma_dat_phong === order.ma_dat_phong &&
-              receipt.thanh_toan_qr && (
-                <details>
-                  <summary>QR chuyển khoản</summary>
-                  <img
-                    src={receipt.thanh_toan_qr.anh_png}
-                    alt="Mã QR chuyển khoản"
-                    width={180}
-                    height={180}
-                  />
-                  <p>
-                    {money(receipt.thanh_toan_qr.so_tien ?? order.tong_tien)} ·{" "}
-                    {receipt.thanh_toan_qr.ten_chu_tai_khoan} · {receipt.thanh_toan_qr.so_tai_khoan}
+            {paymentCode && (
+              <details open>
+                <summary>QR chuyển khoản</summary>
+                {qr ? (
+                  <>
+                    <img src={qr.anh_png} alt="Mã QR chuyển khoản" width={180} height={180} />
+                    <p>{money(qr.so_tien)} · {qr.ten_chu_tai_khoan} · {qr.so_tai_khoan}</p>
+                    <p>{qr.noi_dung}</p>
+                  </>
+                ) : (
+                  <p role="status">
+                    {currentPayment?.error ||
+                      (currentPayment ? "Đơn chưa có mã QR chuyển khoản." : "Đang tải mã QR…")}
                   </p>
-                  <p>{receipt.thanh_toan_qr.noi_dung}</p>
-                </details>
-              )}
+                )}
+              </details>
+            )}
             <p className="kh-cart-note">{order.ghi_chu || "Chưa có ghi chú"}</p>
             <div className="kh-cart-actions">
               {order.khach_xac_nhan_den_luc ? (

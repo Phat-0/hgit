@@ -90,6 +90,11 @@ export class KhachHangController {
     await this.conn.limit(r.ip || 'unknown','booking-review',20);
     return this.rooms.review(code,body,r.headers.authorization);
   }
+  @Get('don-cua-toi/:ma/qr-thanh-toan')
+  async paymentQr(@Req() r: Request, @Param('ma') code: string) {
+    await this.conn.limit(r.ip || 'unknown', 'booking-payment-qr', 60);
+    return this.rooms.paymentQr(code, r.headers.authorization);
+  }
   @Get('don-cua-toi') async history(@Req() r: Request) {
     await this.conn.limit(r.ip || 'unknown', 'history', 60);
     return this.rooms.history(r.headers.authorization);

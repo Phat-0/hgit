@@ -26,7 +26,7 @@ import "./giao-dien/trang-khach.css";
 import "./giao-dien/khach-am.css";
 import BieuTuong from "../dung-chung/giao-dien/BieuTuong";
 import ThuVienAnhKhach from "./trang-chu/ThuVienAnhKhach";
-import { docDonCucBo, donChuaHoanThanh, nhoDonCucBo } from "./gio-hang/gio-hang";
+import { docDonCucBo, nhoDonCucBo } from "./gio-hang/gio-hang";
 import ChiTietPhongKhach from "./phong-va-combo/ChiTietPhongKhach";
 import "./trang-chu/trang-chu-bo-cuc.css";
 import "./phong-va-combo/phong-va-combo.css";
@@ -182,7 +182,6 @@ export default function App() {
     [searched, setSearched] = useState(false),
     [selected, setSelected] = useState<Room | null>(null),
     [receipt, setReceipt] = useState<Receipt | null>(null);
-  const [paymentReceipt, setPaymentReceipt] = useState<Receipt | null>(null);
   const [orderNotice, setOrderNotice] = useState<{ text: string } | null>(null);
   useEffect(() => {
     if (!orderNotice) return;
@@ -602,14 +601,8 @@ export default function App() {
   }
   useEffect(() => {
     if (!token) {
-      const update = () =>
-        setCartSnapshot({
-          token: "",
-          count: docDonCucBo().filter((d) => donChuaHoanThanh(d)).length,
-        });
-      update();
-      const timer = setInterval(update, 30000);
-      return () => clearInterval(timer);
+      setCartSnapshot(null);
+      return;
     }
     let active = true;
     const refresh = () =>
@@ -630,7 +623,7 @@ export default function App() {
     };
   }, [token, receipt, history]);
   const cartCount =
-    cartSnapshot?.token === token && cartSnapshot.count > 0 ? cartSnapshot.count : null;
+    token && cartSnapshot?.token === token && cartSnapshot.count > 0 ? cartSnapshot.count : null;
   const [navOpen, setNavOpen] = useState(false);
   const navRef = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -846,7 +839,6 @@ export default function App() {
                     onClick={(e) => {
                       e.currentTarget.closest("details")?.removeAttribute("open");
                       setToken("");
-                      setPaymentReceipt(null);
                       sessionStorage.removeItem("homestay_guest_refresh");
                       localStorage.removeItem("homestay_guest_refresh");
                       setCartSnapshot(null);
@@ -1362,11 +1354,14 @@ export default function App() {
               nhoDonCucBo(local);
             }
             setHistory(null);
-            setPaymentReceipt(result);
             setReceiptPhone(phone);
             setSelected(null);
             setBookingTarget(null);
-            setOrderNotice({ text: "Đặt phòng thành công" });
+            setOrderNotice({
+              text: token
+                ? "Đặt phòng thành công"
+                : "Đã gửi yêu cầu đặt phòng. Vui lòng đăng nhập sớm để xác nhận đơn.",
+            });
             setRooms((items) => items.filter((p) => p.id !== room.id));
           }}
         />
@@ -1481,7 +1476,6 @@ export default function App() {
                   error={cartError}
                   busy={arrivalBusy}
                   onNotice={(text) => setOrderNotice({ text })}
-                  receipt={paymentReceipt}
                   onArrival={(code) => void confirmArrival(code)}
                   onChanged={(code, data) =>
                     setHistory(

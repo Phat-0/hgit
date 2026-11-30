@@ -995,6 +995,37 @@ export class TrangKhachService {
       await c.end();
     }
   }
+  async paymentQr(code: string, authorization?: string) {
+    const user = await this.conn.identity(authorization);
+    if (!user) throw new UnauthorizedException();
+    const c = await this.conn.db();
+    try {
+      const { rows } = await c.query(
+        `SELECT t.ngan_hang,t.so_tai_khoan,t.ten_chu_tai_khoan,
+                p.ten_phong,d.ten_don,d.tong_tien
+         FROM public.dat_phong d
+         JOIN public.phong p ON p.id=d.phong_id
+         LEFT JOIN public.tai_khoan_nhan_tien t ON t.homestay_id=d.homestay_id
+         WHERE d.ma_dat_phong=$1 AND d.nguoi_dung_id=$2
+           AND d.trang_thai IN ('Chờ thanh toán','Chờ xác nhận','Đã xác nhận','Đã nhận phòng')
+           AND d.da_tra_phong_luc IS NULL
+           AND (d.trang_thai NOT IN ('Chờ thanh toán','Chờ xác nhận')
+             OR d.het_han_giu_cho IS NULL OR d.het_han_giu_cho>now())
+           AND d.trang_thai_thanh_toan='Chưa thanh toán'
+           AND COALESCE(d.tien_da_thanh_toan,0)=0`,
+        [code, user.id],
+      );
+      const order = rows[0];
+      if (!order) throw new NotFoundException('Đơn không còn có thể thanh toán');
+      const qr = order.so_tai_khoan && order.ngan_hang
+        ? await maQrThanhToan(order, order.ten_don ?? '', Number(order.tong_tien))
+        : undefined;
+      return { thanh_toan_qr: qr ?? null };
+    } finally {
+      await c.end();
+    }
+  }
+
   async history(authorization?: string) {
     const user = await this.conn.identity(authorization);
     if (!user) throw new UnauthorizedException();
