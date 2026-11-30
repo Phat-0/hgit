@@ -14,6 +14,8 @@ cd hgit
 ```
 
 ## 2. Cơ sở dữ liệu và dữ liệu mẫu
+tài khoản quản trị kiểm thử onthinhphat@gmail.com  mk 123451234
+tài khoản khách vs@gmail.com  mk 123456789123
 
 1. Tạo dự án Supabase trống. Trong SQL Editor, chạy [schema.sql](co-so-du-lieu/schema.sql) một lần. Tệp chứa cấu trúc bảng, khóa ngoại, ràng buộc, trigger và quyền. Supabase cung cấp sẵn schema `auth` và các vai trò hệ thống.
 2. Chạy [khoi-tao-demo.sql](co-so-du-lieu/du-lieu-mau/khoi-tao-demo.sql) để tạo chi nhánh Charmy Demo, hai phòng P01/P02, giá và cấu hình cơ bản.
