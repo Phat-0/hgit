@@ -42,7 +42,6 @@ export function taiTep(name: string, body: BlobPart, type: string) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
-// ZIP không nén, OOXML chuẩn: không phụ thuộc CDN hoặc thư viện bảng tính ngoài.
 const encoder = new TextEncoder();
 function crc32(a: Uint8Array) {
   let c = 0xffffffff;

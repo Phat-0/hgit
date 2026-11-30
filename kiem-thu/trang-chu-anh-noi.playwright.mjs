@@ -1,4 +1,3 @@
-/** Run with a Page using isolated guest API fixtures. Does not submit a booking. */
 export async function kiemTraTrangChuAnhNoi(page) {
   const original=page.viewportSize(),results=[];
   for(const width of [1440,1024,768,390]) {

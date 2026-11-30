@@ -1,4 +1,3 @@
-// Cùng điều kiện cho dữ liệu và số đơn trên tab; không đếm từ 300 dòng đã tải.
 export const BO_LOC_DON:Record<string,string>={
  '':'TRUE',
  'Đã xác nhận':"trang_thai='Đã xác nhận' AND NOT khong_nhan_phong AND NOT can_xac_nhan_lai",
@@ -16,9 +15,9 @@ export const BO_LOC_DON:Record<string,string>={
 };
 export const DON_CO_SO=`WITH danh_sach AS (
  SELECT d.id,d.ten_don,d.ma_dat_phong,d.hinh_thuc_dat,d.nhan_phong_luc,d.tra_phong_luc,
- d.trang_thai,d.tong_tien,d.tien_dich_vu,d.ghi_chu,d.ngay_tao,d.so_dien_thoai_dat,
+ d.trang_thai,d.tong_tien,d.ghi_chu,d.ngay_tao,d.so_dien_thoai_dat,
  d.trang_thai_thanh_toan,d.tien_da_thanh_toan,d.khach_xac_nhan_den_luc,
- d.da_nhan_phong_luc,d.da_tra_phong_luc,d.can_xac_nhan_lai,
+ d.da_nhan_phong_luc,d.da_tra_phong_luc,COALESCE(xn.can_xac_nhan_lai,false) AS can_xac_nhan_lai,
  COALESCE(NULLIF(NULLIF(btrim(d.ten_don),d.ma_dat_phong),''),NULLIF(btrim(n.ho_ten),''),'Chưa có tên khách') AS ho_ten,
  COALESCE(d.so_dien_thoai_dat,n.so_dien_thoai) AS so_dien_thoai,
  p.ten_phong,p.ma_phong,p.trang_thai_van_hanh AS tinh_trang_phong_hien_tai,
@@ -27,6 +26,7 @@ export const DON_CO_SO=`WITH danh_sach AS (
   AND d.tra_phong_luc+interval '30 minutes'<=now()
   AND d.khach_xac_nhan_den_luc IS NULL AND d.da_nhan_phong_luc IS NULL) AS khong_nhan_phong
  FROM public.dat_phong d
+ LEFT JOIN public.xac_nhan_dat_phong xn ON xn.dat_phong_id=d.id
  LEFT JOIN public.nguoi_dung n ON n.id=d.nguoi_dung_id
  LEFT JOIN public.phong p ON p.id=d.phong_id
  LEFT JOIN public.loai_phong l ON l.id=p.loai_phong_id
@@ -43,3 +43,4 @@ export function nhanTrangThaiDon(row:{trang_thai:string;khong_nhan_phong?:boolea
  if(row.trang_thai==='Đã xác nhận'&&row.can_xac_nhan_lai)return 'Chờ xác nhận';
  return ({'Đã xác nhận':'Chờ nhận phòng','Đã trả phòng':'Hoàn thành'} as Record<string,string>)[row.trang_thai]||row.trang_thai;
 }
+

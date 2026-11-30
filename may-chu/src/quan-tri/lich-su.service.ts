@@ -2,11 +2,9 @@ import { Injectable, BadRequestException } from '@nestjs/common';
 import { QuanTriService } from './quan-tri.service.js';
 import { moDb, ngay } from './van-hanh.db.js';
 export const LICH_SU_SQL = `WITH lich AS(
- SELECT id::text,'Hệ thống' AS nhom,nguoi_thuc_hien_id AS nguoi,hanh_dong,ten_bang,ban_ghi_id AS doi_tuong_id,ngay_tao,du_lieu_thay_doi AS du_lieu FROM public.nhat_ky_he_thong
+ SELECT id::text,CASE WHEN ten_bang='so_thu_chi' THEN 'Thu chi' ELSE 'Hệ thống' END AS nhom,nguoi_thuc_hien_id AS nguoi,hanh_dong,ten_bang,ban_ghi_id AS doi_tuong_id,ngay_tao,du_lieu_thay_doi AS du_lieu FROM public.nhat_ky_he_thong
  UNION ALL SELECT id::text,'Đăng nhập',nguoi_dung_id,ket_qua,'nguoi_dung',nguoi_dung_id,ngay_tao,jsonb_build_object('dia_chi_ip',dia_chi_ip,'thiet_bi',thiet_bi) FROM public.lich_su_dang_nhap
- UNION ALL SELECT id::text,'Đơn đặt phòng',nguoi_thuc_hien_id,hanh_dong,'dat_phong',dat_phong_id,ngay_tao,jsonb_build_object('truoc',du_lieu_cu,'sau',du_lieu_moi) FROM public.nhat_ky_don_dat_phong
- UNION ALL SELECT id::text,'Trạng thái đơn',nguoi_thay_doi_id,trang_thai_moi,'dat_phong',dat_phong_id,ngay_thay_doi,jsonb_build_object('truoc',trang_thai_cu,'sau',trang_thai_moi) FROM public.lich_su_dat_phong
- UNION ALL SELECT id::text,'Thu chi',nguoi_thuc_hien_id,hanh_dong,'so_thu_chi',thu_chi_id,ngay_tao,jsonb_build_object('truoc',du_lieu_cu,'sau',du_lieu_moi) FROM public.nhat_ky_thu_chi
+ UNION ALL SELECT id::text,CASE WHEN loai_su_kien='doi_trang_thai' THEN 'Trạng thái đơn' ELSE 'Đơn đặt phòng' END,nguoi_thuc_hien_id,hanh_dong,'dat_phong',dat_phong_id,ngay_tao,jsonb_build_object('truoc',du_lieu_cu,'sau',du_lieu_moi)||CASE WHEN ghi_chu IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('ghi_chu',ghi_chu) END FROM public.nhat_ky_don_dat_phong
  UNION ALL SELECT id::text,'AI',NULL,trang_thai,'cuoc_tro_chuyen',cuoc_tro_chuyen_id,ngay_tao,jsonb_build_object('ma_loi',ma_loi,'cong_cu',cong_cu,'thoi_gian_ms',thoi_gian_ms) FROM public.chatbot_tac_vu)
 `;
 const ACTIONS: Record<string, string> = {

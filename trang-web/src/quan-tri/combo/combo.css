@@ -663,7 +663,6 @@
     transition: none !important;
   }
 }
-/* Bố cục gọn: thanh công cụ sát header, form hai cột, chi tiết giữa màn hình. */
 .gc-page.combo-page {
   padding: 16px;
   min-height: 0;
@@ -1074,7 +1073,6 @@
   margin: 0;
   text-align: initial;
 }
-/* Đầu trang hai hàng: tên trang ở trên, bộ lọc và thao tác cùng một trục bên dưới. */
 .combo-page .cm-header {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
@@ -1143,7 +1141,6 @@
 .combo-page .cm-list-actions select {
   max-width: 155px;
 }
-/* Cùng kích thước và đường căn cho form tạo mới/chỉnh sửa. */
 .cm-create-dialog .cm-fields {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px 24px;
@@ -1437,7 +1434,6 @@
     margin-left: auto;
   }
 }
-/* Thanh lọc tự xuống hàng, không co mất ô tìm kiếm. */
 .combo-page .cm-header{display:flex;flex-wrap:wrap;gap:12px 10px;align-items:center}
 .combo-page .cm-header>h1{flex:0 0 100%;margin-bottom:2px}
 .combo-page .cm-header .cm-tools{display:flex;flex:1 1 460px;flex-wrap:wrap;gap:8px;min-width:0}

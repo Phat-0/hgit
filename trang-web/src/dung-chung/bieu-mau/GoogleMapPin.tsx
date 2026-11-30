@@ -53,7 +53,6 @@ export default function GoogleMapPin({address,latitude,longitude,onChange}:Props
    setReady(true);
   }).catch(e=>{if(!cancelled){setMapError(e instanceof Error?e.message:'Không tải được bản đồ');setReady(false);}});
   return ()=>{cancelled=true;(window as Window & {gm_authFailure?:()=>void}).gm_authFailure=previousAuthFailure;map.current=null;marker.current=null;geocoder.current=null;};
- // Only initialize map once per key
  },[key]);
  useEffect(()=>{if(!ready||!selected||!map.current||!marker.current)return;const p={lat:Number(latitude),lng:Number(longitude)};marker.current.setPosition(p);map.current.setCenter(p);},[latitude,longitude,ready]);
  function locate(){

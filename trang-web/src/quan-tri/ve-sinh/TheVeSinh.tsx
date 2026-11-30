@@ -5,6 +5,8 @@ import "./ve-sinh.css";
 export type ViecVeSinh = {
   id: string;
   ma_phong: string;
+  homestay_id: string;
+  ten_homestay: string;
   tra_phong_luc: string;
   trang_thai: string;
   trang_thai_don?: string;
@@ -68,6 +70,7 @@ export default function TheVeSinh({
           </span>
         )}
       </div>
+      <small>{viec.ten_homestay}</small>
       <time>Out · {luc(viec.tra_phong_luc)}</time>
       {!done && (
         <button
@@ -75,7 +78,7 @@ export default function TheVeSinh({
           disabled={busy || !viec.co_the_hoan_thanh}
           title={
             !viec.co_the_hoan_thanh
-              ? "Chờ xác nhận khách đã trả phòng"
+              ? "Chưa đến giờ checkout"
               : undefined
           }
           onClick={() => setConfirm(true)}

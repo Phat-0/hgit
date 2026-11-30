@@ -26,7 +26,7 @@ export function kiemTraThoiGianDat(kind: HinhThucDat, start: Date, end: Date, co
   if (kind === 'Theo giờ') {
     if (end.getTime() - start.getTime() < minimum * 3600000) throw new BadRequestException('Thời gian chưa đạt số giờ tối thiểu của phòng');
     const open = config.gio_tu, close = config.gio_den;
-    if (open === close) return; // Khung 24 giờ.
+    if (open === close) return;  
     const openingDate = open > close && st < close
       ? new Date(start.getTime() - 86400000 + 7 * 3600000).toISOString().slice(0, 10)
       : a.slice(0, 10);
@@ -37,7 +37,6 @@ export function kiemTraThoiGianDat(kind: HinhThucDat, start: Date, end: Date, co
   } else {
     const prefix = kind === 'Theo ngày' ? 'ngay' : 'dem';
     if (st !== config[`${prefix}_tu`] || et !== config[`${prefix}_den`]) throw new BadRequestException('Giờ nhận/trả không khớp thiết lập Lịch. Hãy tải lại biểu mẫu');
-    // Chỉ nhận nguyên các khung liên tiếp do cùng RangePicker tạo ra.
     const hours = (end.getTime() - start.getTime()) / 3600000;
     const clock = (s: string) => Number(s.slice(0,2)) + Number(s.slice(3))/60;
     const base = (clock(config[`${prefix}_den`]) - clock(config[`${prefix}_tu`]) + 24) % 24 || 24;

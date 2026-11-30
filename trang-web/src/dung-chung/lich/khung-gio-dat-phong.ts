@@ -1,6 +1,3 @@
-// Dùng chung quy tắc khoảng ngày của trang Lịch và biểu mẫu tạo đơn.
-// Ngày cuối được chọn là ngày bắt đầu khung cuối; nếu khung qua nửa đêm,
-// giờ kết thúc nằm ở ngày kế tiếp. Lưu timestamp có múi giờ Việt Nam.
 export function khoangThoiGianLich(
   kind: 'ngay' | 'gio' | 'qua-dem',
   startDate: string,

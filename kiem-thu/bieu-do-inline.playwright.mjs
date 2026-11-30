@@ -1,4 +1,3 @@
-/** Chạy sau duLieuGiaoDien(page), mở Thống kê trong context riêng. */
 export async function kiemTraBieuDoInline(page){
  const check=(v,m)=>{if(!v)throw Error(m)};await page.setViewportSize({width:1440,height:1000});
  check(await page.locator('.tk-inline-objects details,.tk-inline-values details').count()===0,'Bộ chọn biểu đồ không dropdown');

@@ -1,6 +1,5 @@
 export type LichTuTinNhan = { start: string; end: string; kind: 'ngay' | 'dem'; guests?: number };
 
-/** Only complete, explicit date ranges trigger a preview; never creates a booking. */
 export function lichTuTinNhan(text: string, now = new Date()): LichTuTinNhan | null {
   const dates = [...text.matchAll(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?\b/g)];
   if (dates.length !== 2 || /theo giờ|theo gio|\d{1,2}:\d{2}/i.test(text)) return null;

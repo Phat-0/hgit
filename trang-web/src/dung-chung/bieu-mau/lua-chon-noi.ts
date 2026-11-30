@@ -33,7 +33,6 @@ function install(doc: Document) {
       try {
         item.panel.hidePopover();
       } catch {
-        /* A removed panel may already be out of the top layer. */
       }
     }
     if (item.oldPopover === null) item.panel.removeAttribute("popover");
@@ -227,7 +226,6 @@ function install(doc: Document) {
     win.visualViewport?.removeEventListener("resize", position);
   };
 }
-/** Native popover top layer preserves React/DOM ancestry and escapes scrolling containers. */
 export function useLuaChonNoi() {
   useEffect(() => {
     if (users++ === 0) dispose = install(document);

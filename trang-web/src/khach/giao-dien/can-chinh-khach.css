@@ -1,4 +1,3 @@
-/* Typography and compact composition shared by the guest pages and their portals. */
 :is(.kh-site, .kh-reserve, .kh-map-dialog, .kh-detail, .kh-dialog) {
   font-family: "Home Sans", sans-serif;
   font-synthesis: none;
@@ -512,7 +511,6 @@
     height: 38px;
   }
 }
-/* Compact navigation, section controls and one-line fixed check-in/out. */
 .kh-site .kh-nav {
   height: 62px;
   min-height: 62px;

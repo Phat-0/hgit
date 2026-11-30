@@ -102,7 +102,7 @@ describe('Combo: dữ liệu và quyền', () => {
     expect(upload).toHaveBeenCalledOnce();
     expect(calls.at(-1)).toBe('COMMIT');
     expect(
-      calls.some((sql) => sql.startsWith('INSERT INTO public.combo_chi_nhanh')),
+      calls.some((sql) => sql.startsWith('INSERT INTO public.pham_vi_combo')),
     ).toBe(true);
   });
   it('rollback và dọn tệp vừa upload khi ghi DB thất bại', async () => {

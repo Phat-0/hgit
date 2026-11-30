@@ -32,7 +32,6 @@ export const cleanText = (s: string) =>
   s
     .replace(/\b[\w.+-]+@[\w.-]+\.[a-z]{2,}\b/gi, '[email]')
     .replace(/(?:\+84|0)(?:[ .-]?\d){9,10}\b/g, '[số điện thoại]');
-/** Official REST endpoint only; secret never enters URLs, traces or browser responses. */
 export async function answerGemini(input: {
   key: string;
   system: string;
@@ -116,7 +115,6 @@ export async function answerGemini(input: {
       };
     }
     if (calls.length > 5 || round === 4) throw new Error('QUA_NHIEU_CONG_CU');
-    // Keep all model parts (including thought signatures) for the next tool turn.
     history.push(content);
     const parts: Part[] = [];
     for (const call of calls) {

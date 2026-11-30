@@ -1,5 +1,3 @@
-// Doanh thu đặt phòng = giá trị đơn đã xác nhận/nhận/trả, theo ngày tạo đơn (giờ Việt Nam).
-// Tách tiền đã thu khỏi doanh thu, không coi nhãn thanh toán là giao dịch thực thu.
 export const DON_BAO_CAO = `WITH don AS (
  SELECT d.*, (d.ngay_tao AT TIME ZONE 'Asia/Ho_Chi_Minh')::date AS ngay,
  p.ten_phong,p.ma_phong,h.ten_homestay,l.ten_loai,
@@ -18,7 +16,7 @@ export const THEO_NGAY =
  count(d.id)::int AS so_don,count(d.id) FILTER(WHERE trang_thai='Đã hủy')::int AS so_huy,
  ${DOANH_THU} AS doanh_thu,
  coalesce(sum(tien_phong) FILTER(WHERE trang_thai IN ('Đã xác nhận','Đã nhận phòng','Đã trả phòng')),0) AS tien_phong,
- coalesce(sum(tien_dich_vu) FILTER(WHERE trang_thai IN ('Đã xác nhận','Đã nhận phòng','Đã trả phòng')),0) AS tien_dich_vu,
+
  coalesce(sum(tien_giam) FILTER(WHERE trang_thai IN ('Đã xác nhận','Đã nhận phòng','Đã trả phòng')),0) AS tien_giam
  FROM generate_series($1::date,$2::date,'1 day') s LEFT JOIN don d ON d.ngay=s::date
  GROUP BY s ORDER BY s`;

@@ -50,7 +50,8 @@ export class ThuChiService {
     next: unknown,
   ) {
     await c.query(
-      'INSERT INTO public.nhat_ky_thu_chi(thu_chi_id,nguoi_thuc_hien_id,hanh_dong,du_lieu_cu,du_lieu_moi) VALUES($1,$2,$3,$4::jsonb,$5::jsonb)',
+      `INSERT INTO public.nhat_ky_he_thong(ban_ghi_id,nguoi_thuc_hien_id,hanh_dong,ten_bang,du_lieu_thay_doi)
+       VALUES($1,$2,$3,'so_thu_chi',jsonb_build_object('truoc',$4::jsonb,'sau',$5::jsonb))`,
       [id, uid, action, JSON.stringify(old), JSON.stringify(next)],
     );
   }
@@ -390,7 +391,6 @@ export class ThuChiService {
       await c.end();
     }
   }
-  // Chỉ đọc và tổng hợp dữ liệu nguồn; không lưu bảng/cột hay kết quả thống kê.
   async statistics(uid: string, start: string, end: string) {
     await this.allow(uid);
     ngayThuChi(start);

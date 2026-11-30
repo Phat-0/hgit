@@ -1,4 +1,3 @@
-/** Chạy sau duLieuGiaoDien(page), mở tab Thống kê trong context kiểm thử riêng. */
 export async function kiemTraThongKeGon(page) {
   const check = (v, m) => {
     if (!v) throw Error(m);
@@ -123,7 +122,6 @@ export async function kiemTraThongKeGon(page) {
   );
   await page.locator(".lp-range-close").click();
   await editor.getByLabel("Chia cột thống kê").selectOption("ngay");
-  // Theo ngày kế thừa lịch chung; xóa thứ để xác nhận hàng ngày được ẩn.
   check(
     (await page.locator(".tk-sheet thead tr").count()) === 2,
     "Có hàng ngày khi chia ngày",

@@ -18,12 +18,12 @@ export class DonLichService{
  private failure(e:unknown):never{const code=(e as {code?:string}).code;if(code==='23514')throw new BadRequestException('Giá hoặc thông tin đơn không thỏa điều kiện dữ liệu');if(['23P01','P0001','40P01'].includes(code||''))throw new ConflictException('Phòng có lịch trùng, chưa cách đơn khác đủ 30 phút hoặc đang được cập nhật. Hãy chọn thời gian khác');throw e;}
  async detail(uid:string,id:string){
   await this.admin.kiemTraTrang(uid,'lich|dat-phong|danh-gia|bao-cao');this.id(id);const c=await this.db();try{
-   const result=await c.query(`SELECT d.*,p.ten_phong,p.ma_phong,h.ten_homestay,
+   const result=await c.query(`SELECT d.*,xn.nguoi_xac_nhan_id,xn.xac_nhan_luc,COALESCE(xn.can_xac_nhan_lai,false) AS can_xac_nhan_lai,p.ten_phong,p.ma_phong,h.ten_homestay,
     COALESCE(NULLIF(NULLIF(btrim(d.ten_don),d.ma_dat_phong),''),NULLIF(btrim(n.ho_ten),''),'Chưa có tên khách') AS ten_khach,
     COALESCE(d.so_dien_thoai_dat,n.so_dien_thoai) AS so_dien_thoai,
     co.ten_combo,(SELECT k.ma_khuyen_mai FROM public.su_dung_khuyen_mai v JOIN public.khuyen_mai k ON k.id=v.khuyen_mai_id WHERE v.dat_phong_id=d.id LIMIT 1) AS ma_voucher FROM public.dat_phong d JOIN public.phong p ON p.id=d.phong_id
     JOIN public.homestay h ON h.id=d.homestay_id LEFT JOIN public.nguoi_dung n ON n.id=d.nguoi_dung_id
-    LEFT JOIN public.combo co ON co.id=d.combo_id WHERE d.id=$1`,[id]);
+    LEFT JOIN public.combo co ON co.id=d.combo_id LEFT JOIN public.xac_nhan_dat_phong xn ON xn.dat_phong_id=d.id WHERE d.id=$1`,[id]);
    if(!result.rowCount)throw new NotFoundException('Không tìm thấy đơn');
    const history=await c.query(`SELECT j.id,j.ngay_tao,j.du_lieu_cu||jsonb_build_object('ten_phong',COALESCE(j.du_lieu_cu->>'ten_phong',p.ten_phong)) AS du_lieu_cu,j.du_lieu_moi||jsonb_build_object('ten_phong',COALESCE(j.du_lieu_moi->>'ten_phong',q.ten_phong)) AS du_lieu_moi FROM public.nhat_ky_don_dat_phong j LEFT JOIN public.phong p ON p.id::text=j.du_lieu_cu->>'phong_id' LEFT JOIN public.phong q ON q.id::text=j.du_lieu_moi->>'phong_id' WHERE j.dat_phong_id=$1 AND j.hanh_dong='sua_tu_lich' AND (j.du_lieu_cu->>'phong_id' IS DISTINCT FROM j.du_lieu_moi->>'phong_id' OR (j.du_lieu_cu->>'nhan_phong_luc')::timestamptz IS DISTINCT FROM (j.du_lieu_moi->>'nhan_phong_luc')::timestamptz OR (j.du_lieu_cu->>'tra_phong_luc')::timestamptz IS DISTINCT FROM (j.du_lieu_moi->>'tra_phong_luc')::timestamptz) ORDER BY j.ngay_tao DESC,j.id DESC LIMIT 20`,[id]);
    const d=await docChiTietDon(c,result.rows[0]);
@@ -64,7 +64,7 @@ export class DonLichService{
    },kind,start,end);
    const changedSchedule=room!==d.phong_id||kind!==d.hinh_thuc_dat||start.getTime()!==new Date(d.nhan_phong_luc).getTime()||end.getTime()!==new Date(d.tra_phong_luc).getTime()||extra.early!==oldEarly||extra.late!==oldLate;
    if(changedSchedule&&start.getTime()<Date.now()-60000)throw new BadRequestException('Không chuyển đơn sang giờ nhận phòng đã qua');
-   const rooms=await c.query('SELECT p.*,'+TRANG_THAI_PHONG+' AS trang_thai_hien_thi,l.suc_chua,h.trang_thai AS trang_thai_chi_nhanh FROM public.phong p JOIN public.loai_phong l ON l.id=p.loai_phong_id JOIN public.homestay h ON h.id=p.homestay_id WHERE p.id=$1 FOR UPDATE OF p',[room]);
+   const rooms=await c.query('SELECT p.*,'+TRANG_THAI_PHONG+' AS trang_thai_hien_thi,l.suc_chua,h.trang_thai AS trang_thai_chi_nhanh FROM public.phong_co_cau_hinh p JOIN public.loai_phong l ON l.id=p.loai_phong_id JOIN public.homestay h ON h.id=p.homestay_id WHERE p.id=$1 FOR UPDATE OF p',[room]);
    if(!rooms.rowCount)throw new BadRequestException('Không tìm thấy phòng');const p=rooms.rows[0];
    if(guests>p.suc_chua)throw new BadRequestException('Số khách vượt sức chứa phòng');
    let savedHours=d.cau_hinh_gia_chot?.khung_gio;
@@ -93,13 +93,13 @@ export class DonLichService{
    }
    const oldVoucher=(await c.query('SELECT k.ma_khuyen_mai FROM public.su_dung_khuyen_mai s JOIN public.khuyen_mai k ON k.id=s.khuyen_mai_id WHERE s.dat_phong_id=$1',[id])).rows[0];
    const voucherChanged=x.ma_voucher!==undefined || !!oldVoucher&&(room!==d.phong_id||amount!==Number(d.tien_phong));
-   const voucher=voucherChanged?await traVoucher(c,x.ma_voucher===undefined?oldVoucher?.ma_khuyen_mai:x.ma_voucher,p.homestay_id,amount+Number(d.tien_dich_vu),id,true):undefined;
+   const voucher=voucherChanged?await traVoucher(c,x.ma_voucher===undefined?oldVoucher?.ma_khuyen_mai:x.ma_voucher,p.homestay_id,amount,id,true):undefined;
    if(voucherChanged)d.tien_giam=voucher?.tien_giam||0;
    const payment=x.trang_thai_thanh_toan===undefined?d.trang_thai_thanh_toan:String(x.trang_thai_thanh_toan);
-   const received=x.tien_da_thanh_toan===undefined&&x.trang_thai_thanh_toan===undefined?Number(d.tien_da_thanh_toan):soTienDaGhiNhan(payment,x.tien_da_thanh_toan,amount+Number(d.tien_dich_vu)-Number(d.tien_giam));
-   if(x.trang_thai_thanh_toan===undefined&&x.tien_da_thanh_toan===undefined&&payment==='Đủ'&&received!==amount+Number(d.tien_dich_vu)-Number(d.tien_giam))throw new ConflictException('Tổng tiền thay đổi; hãy kiểm tra và cập nhật lại trạng thái thanh toán trong form sửa');
+   const received=x.tien_da_thanh_toan===undefined&&x.trang_thai_thanh_toan===undefined?Number(d.tien_da_thanh_toan):soTienDaGhiNhan(payment,x.tien_da_thanh_toan,amount-Number(d.tien_giam));
+   if(x.trang_thai_thanh_toan===undefined&&x.tien_da_thanh_toan===undefined&&payment==='Đủ'&&received!==amount-Number(d.tien_giam))throw new ConflictException('Tổng tiền thay đổi; hãy kiểm tra và cập nhật lại trạng thái thanh toán trong form sửa');
    const paid=await c.query("SELECT COALESCE(sum(so_tien),0) AS tong FROM public.thanh_toan WHERE dat_phong_id=$1 AND trang_thai='Đã xác nhận'",[id]);
-   if(amount+Number(d.tien_dich_vu)-Number(d.tien_giam)<Math.max(received,Number(paid.rows[0]?.tong||0)))throw new ConflictException('Tổng tiền mới thấp hơn tiền đã thu; cần xử lý thanh toán trước');
+   if(amount-Number(d.tien_giam)<Math.max(received,Number(paid.rows[0]?.tong||0)))throw new ConflictException('Tổng tiền mới thấp hơn tiền đã thu; cần xử lý thanh toán trước');
    if(received<Number(paid.rows[0]?.tong||0))throw new ConflictException('Không thể giảm tiền đã ghi nhận dưới giao dịch thực thu; xử lý hoàn tiền trước');
    const oldRoom=await c.query('SELECT ten_phong FROM public.phong WHERE id=$1',[d.phong_id]);
    const snapshot={...d.cau_hinh_gia_chot,tien_phong_chot:amount,nguoi_sua_id:uid,gia_moi_gio:p.gia_moi_gio,gia_moi_ngay:p.gia_moi_ngay,gia_moi_dem:p.gia_moi_dem,so_gio_toi_thieu:p.so_gio_toi_thieu,gia_phu_thu_gio:p.gia_phu_thu_gio,khung_gio:savedHours,...(changedSchedule?{gio_nhan_som:extra.early,gio_tra_muon:extra.late,tien_phu_thu:tinhTienPhuThu(extra.early,extra.late,p.gia_phu_thu_gio)}:{})};
@@ -125,10 +125,11 @@ export class DonLichService{
    await c.query('BEGIN');const r=await c.query('SELECT trang_thai FROM public.dat_phong WHERE id=$1 FOR UPDATE',[id]);
    if(!r.rowCount)throw new NotFoundException('Không tìm thấy đơn');const state=r.rows[0].trang_thai;
    if(!['Chờ thanh toán','Chờ xác nhận','Đã xác nhận'].includes(state))throw new ConflictException('Không xóa khỏi lịch đơn đã nhận/trả phòng hoặc đã hủy');
-   // Xóa khỏi lịch bằng trạng thái hủy: giải phóng lịch, giữ chứng từ/tiền và lịch sử.
-   await c.query("UPDATE public.dat_phong SET trang_thai='Đã hủy',can_xac_nhan_lai=false,ngay_cap_nhat=now() WHERE id=$1",[id]);
+   await c.query("UPDATE public.dat_phong SET trang_thai='Đã hủy',ngay_cap_nhat=now() WHERE id=$1",[id]);
+   await c.query('UPDATE public.xac_nhan_dat_phong SET can_xac_nhan_lai=false WHERE dat_phong_id=$1',[id]);
    await c.query('INSERT INTO public.nhat_ky_don_dat_phong(dat_phong_id,nguoi_thuc_hien_id,hanh_dong,du_lieu_cu,du_lieu_moi) VALUES($1,$2,$3,$4::jsonb,$5::jsonb)',[id,uid,'xoa_khoi_lich',JSON.stringify({trang_thai:state}),JSON.stringify({trang_thai:'Đã hủy'})]);
    await c.query('COMMIT');return {ok:true,trang_thai:'Đã hủy'};
   }catch(e){await c.query('ROLLBACK');this.failure(e);}finally{await c.end();}
  }
 }
+

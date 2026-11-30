@@ -509,7 +509,6 @@ assert.ok(document.querySelector('[aria-label="Chi tiết đơn đặt phòng"]'
 assert.equal(noticesRead, true);
 assert.equal(document.querySelector(".qt-notice-panel"), null);
 await act(async () => root.unmount());
-// Tạo/sửa đơn dùng chung cho Lịch và Đơn đặt phòng.
 const {default:FormDonDatPhong}=await import('../trang-web/src/quan-tri/don-dat-phong/FormDonDatPhong.tsx');
 const {tinhGiaDon}=await import('../trang-web/src/quan-tri/don-dat-phong/tinh-gia-don.ts');
 const roomPrices={so_gio_toi_thieu:2,gia_moi_gio:200000,gia_moi_dem:500000,gia_moi_ngay:700000,gia_phu_thu_gio:50000};

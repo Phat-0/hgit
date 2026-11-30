@@ -1,3 +1,4 @@
+import { docPhanHoi } from "../../dung-chung/api/doc-phan-hoi";
 import TheVeSinh,{quaHan,type ViecVeSinh} from '../ve-sinh/TheVeSinh';
 import { useCallback, useEffect, useRef, useState } from "react";
 import ChiTietDonLich from "../don-dat-phong/ChiTietDonLich";
@@ -11,7 +12,7 @@ type Notice = {
   ve_sinh?:ViecVeSinh;
   du_lieu: { dat_phong_id?: string;cong_viec_id?:string };
 };
-export default function ThongBaoDon({ token,onVeSinh }: { token: string;onVeSinh?:()=>void }) {
+export default function ThongBaoDon({ token,onVeSinh,onBooking }: { token: string;onVeSinh?:()=>void;onBooking?:(id:string)=>void }) {
   const [open, setOpen] = useState(false),
     [rows, setRows] = useState<Notice[]>([]),
     [unread, setUnread] = useState(0),
@@ -27,9 +28,11 @@ export default function ThongBaoDon({ token,onVeSinh }: { token: string;onVeSinh
       method,
       headers: { Authorization: "Bearer " + token },
     });
-    const d = await r.json();
-    if (!r.ok) throw Error(d.message || "Không tải được thông báo");
-    return d;
+    const data = await docPhanHoi(r, "Không tải được thông báo", method !== "GET");
+    if (method === "GET" && (!Array.isArray(data?.thong_bao) ||
+      !Number.isInteger(data?.chua_doc) || !Number.isInteger(data?.tong_so)))
+      throw Error("Máy chủ không trả về danh sách thông báo hợp lệ.");
+    return data;
   }
   const load = useCallback(async () => {
     const n = ++serial.current,
@@ -46,6 +49,7 @@ export default function ThongBaoDon({ token,onVeSinh }: { token: string;onVeSinh
     setRows(all);
     setUnread(data.chua_doc);
     setTotal(data.tong_so);
+    setError("");
   }, [token, filter, pages]);
   useEffect(() => {
     let alive = true;
@@ -89,7 +93,8 @@ export default function ThongBaoDon({ token,onVeSinh }: { token: string;onVeSinh
       await load();
       if (n) {
         setOpen(false);
-        if(n.du_lieu.cong_viec_id)onVeSinh?.();else setDetail(n.du_lieu.dat_phong_id||"");
+        if(n.du_lieu.cong_viec_id)onVeSinh?.();else if(n.du_lieu.dat_phong_id&&onBooking)onBooking(n.du_lieu.dat_phong_id);else setDetail(n.du_lieu.dat_phong_id||"");
+        setOpen(false);
       }
     } catch (e) {
       setError((e as Error).message);

@@ -163,7 +163,6 @@ export type TinhHuong = {
   noi_dung: string;
   dieu_kien?: unknown;
 };
-/** Matching only selects trusted admin guidance; it never changes tool permissions or bookings. */
 export function matchSituations(rows: TinhHuong[], question: string) {
   const expanded = rows.flatMap((row) => {
     try {

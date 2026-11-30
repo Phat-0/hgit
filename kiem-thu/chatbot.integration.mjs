@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
-/** Called by isolated PGlite suite. Does not contact Gemini or the user's database. */
 export async function kiemTraChatbot({db,conn,chat,root,admin,direct}){
  const {ChatbotService}=await import(root+'/may-chu/dist/chatbot/chatbot.service.js');
  const keyBefore=process.env.GEMINI_API_KEY;
@@ -31,7 +30,6 @@ export async function kiemTraChatbot({db,conn,chat,root,admin,direct}){
  providerRound=0;await previewBot.preview(admin,{cau_hoi:'Tối mai',lich_su:[{role:'user',text:'Tôi cần phòng cho 2 người'},{role:'model',text:'Bạn muốn ngày nào?'}]});
  assert.equal(capturedContents[0].parts[0].text,'Tôi cần phòng cho 2 người');assert.equal(capturedContents[1].role,'model');assert.equal(capturedContents[2].parts[0].text,'Tối mai');
  }finally{globalThis.fetch=originalFetch;}
- // Deep proposals never save themselves. Approval is explicit and checks both versions and allowed sources.
  const {ChatbotDeXuatService}=await import(root+'/may-chu/dist/chatbot/de-xuat.service.js');
  const drafts=new ChatbotDeXuatService(conn,adminAccess);
  const sourceDoc=(await db.query("SELECT * FROM public.chatbot_kien_thuc WHERE tieu_de='Thử FAQ'")).rows[0];
@@ -48,7 +46,6 @@ export async function kiemTraChatbot({db,conn,chat,root,admin,direct}){
   await db.query('UPDATE public.chatbot_kien_thuc SET xuat_ban=false WHERE id=$1',[sourceDoc.id]);await assert.rejects(()=>drafts.approve(admin,stale),/Tài liệu đã thay đổi/);await assert.rejects(()=>drafts.generate(admin,{id:deepCase.id,phien_ban:deepRow.phien_ban,cau_hoi:'Hỏi lại'}),/Có nguồn đã tắt/);await assert.rejects(()=>drafts.approve(admin,{...stale,nguon:[{id:related.id,phien_ban:related.phien_ban}]}),/không thuộc phạm vi/);
  }finally{globalThis.fetch=fetchBeforeDraft;}
 
- // A conversation opened before enabling AI must join auto-routing on its next guest message.
  await db.query('UPDATE public.chatbot_cau_hinh SET bat=false');
  const legacy=await chat.start({});
  const paused=await chat.start({});
@@ -73,35 +70,41 @@ export async function kiemTraChatbot({db,conn,chat,root,admin,direct}){
  await bot.tick();await bot.tick();assert.equal(await countAI(),1);
  assert.equal((await db.query('SELECT nhu_cau FROM public.chatbot_tac_vu WHERE cuoc_tro_chuyen_id=$1',[support.id])).rows[0].nhu_cau.so_khach,2);
  assert.match((await chat.messages(support.id,undefined,support.guest_token)).tin_nhan.at(-1).ten_nguoi_gui,/AI/);
- // Two guest messages: discard stale job, answer only newest.
  await send('Tin cũ');await send('Tin mới');await bot.tick();assert.equal(await countAI(),1);await bot.tick();assert.equal(await countAI(),2);
- // Human sends while provider is in-flight. Final row lock/check suppresses reply.
  await send('Cần nhân viên');bot.answer=async()=>{await chat.send(support.id,{noi_dung:'Nhân viên đã tiếp nhận',ma_phia_khach:randomUUID()},'admin');return {text:'Không được gửi câu này',tools:[],tokens:0,handoff:false};};
  await bot.tick();assert.equal(await countAI(),2);assert.equal((await db.query('SELECT che_do_xu_ly FROM public.cuoc_tro_chuyen WHERE id=$1',[support.id])).rows[0].che_do_xu_ly,'Nhân viên tiếp quản');
  const jobsBefore=Number((await db.query('SELECT count(*) n FROM public.chatbot_tac_vu')).rows[0].n);
  await send('Nhắn thêm khi có nhân viên');await chat.send(direct.id,{noi_dung:'Tin riêng không gửi AI',ma_phia_khach:randomUUID()},'a');
  assert.equal(Number((await db.query('SELECT count(*) n FROM public.chatbot_tac_vu')).rows[0].n),jobsBefore);
- // Rate cap is per minute; age test jobs to permit independent error tests.
  await db.query("UPDATE public.chatbot_tac_vu SET ngay_tao=now()-interval '2 minutes'");
  await bot.mode(admin,support.id,'AI hỗ trợ');await send('Lỗi provider');bot.answer=async()=>{throw new Error('PRIVATE PROVIDER DETAILS');};await bot.tick();assert.equal(await countAI(),3);
  const fallback=(await chat.messages(support.id,undefined,support.guest_token)).tin_nhan.at(-1).noi_dung;assert.equal(fallback,configBefore.loi_chuyen);assert.ok(!fallback.includes('PRIVATE'));
- // Configuration changed during network request: discard answer.
  await bot.mode(admin,support.id,'AI hỗ trợ');await send('Thiết lập thay đổi');bot.answer=async()=>{await db.query('UPDATE public.chatbot_cau_hinh SET phien_ban=phien_ban+1');return {text:'Cũ',handoff:false,tools:[],tokens:0};};await bot.tick();assert.equal(await countAI(),3);
- // A dead worker's expired lease is reclaimable, with a single final reply.
  await send('Khôi phục tác vụ');const pending=(await db.query("SELECT id FROM public.chatbot_tac_vu WHERE cuoc_tro_chuyen_id=$1 AND trang_thai='cho' ORDER BY ngay_tao DESC LIMIT 1",[support.id])).rows[0];
  await db.query("UPDATE public.chatbot_tac_vu SET trang_thai='dang_chay',khoa=$2,han_khoa=now()-interval '1 second' WHERE id=$1",[pending.id,randomUUID()]);bot.answer=async()=>({text:'Đã khôi phục.',handoff:false,tools:['xem_danh_muc'],tokens:5});await bot.tick();assert.equal(await countAI(),4);
- // Staff toggle cancels both pending/in-flight jobs; customers and DMs cannot change it.
  await assert.rejects(()=>chat.aiMode(support.id,'Nhân viên tiếp quản',undefined,support.guest_token));
  await assert.rejects(()=>chat.aiMode(direct.id,'Nhân viên tiếp quản','admin'));
  await chat.aiMode(support.id,'AI hỗ trợ','admin');await send('Tắt AI đang chờ');
  await chat.aiMode(support.id,'Nhân viên tiếp quản','admin');
  assert.equal((await db.query("SELECT count(*)::int n FROM public.chatbot_tac_vu WHERE cuoc_tro_chuyen_id=$1 AND trang_thai IN ('cho','dang_chay')",[support.id])).rows[0].n,0);
  let metadata=await chat.messages(support.id,'admin');assert.equal(metadata.che_do_ai,'Nhân viên tiếp quản');assert.equal(metadata.co_the_bat_ai,true);
- assert.equal((await chat.messages(support.id,undefined,support.guest_token)).che_do_ai,undefined);
+ const guestMetadata=await chat.messages(support.id,undefined,support.guest_token);
+ assert.equal(guestMetadata.che_do_ai,'Nhân viên tiếp quản');
+ assert.equal(guestMetadata.co_the_bat_ai,false);
  await db.query("UPDATE public.chatbot_tac_vu SET ngay_tao=now()-interval '2 minutes'");
  await chat.aiMode(support.id,'AI hỗ trợ','admin');await send('Tắt trong lúc đang tạo câu trả lời');
  bot.answer=async()=>{await chat.aiMode(support.id,'Nhân viên tiếp quản','admin');await chat.aiMode(support.id,'AI hỗ trợ','admin');return {text:'Không được gửi',tools:[],tokens:0,handoff:false};};
  await bot.tick();assert.equal(await countAI(),4);
+ const recovery = await chat.start({});
+ const sendRecovery = (noi_dung) => chat.send(recovery.id,{noi_dung,ma_phia_khach:randomUUID()},undefined,recovery.guest_token);
+ await sendRecovery('Gemini gặp lỗi tạm thời');
+ bot.answer=async()=>{throw new Error('LOI_NHA_CUNG_CAP');};await bot.tick();
+ assert.equal((await chat.messages(recovery.id,undefined,recovery.guest_token)).che_do_ai,'Nhân viên tiếp quản');
+ await sendRecovery('Khách nhắn lại');
+ bot.answer=async()=>({text:'AI đã trả lời lại.',tools:['xem_danh_muc'],tokens:5,handoff:false});
+ await bot.tick();
+ assert.equal((await chat.messages(recovery.id,undefined,recovery.guest_token)).tin_nhan.at(-1).noi_dung,'AI đã trả lời lại.');
+ console.log('PASS AI tự phản hồi lại ở tin nhắn tiếp theo sau lỗi Gemini.');
  await db.query('UPDATE public.chatbot_cau_hinh SET bat=false');await send('Bot đã tắt');await bot.tick();assert.equal(await countAI(),4);
  assert.equal((await db.query("SELECT count(*)::int n FROM pg_policies WHERE schemaname='public' AND tablename LIKE 'chatbot_%'")).rows[0].n,0);
  for(const role of ['anon','authenticated'])for(const table of ['chatbot_cau_hinh','chatbot_kien_thuc','chatbot_tac_vu'])assert.equal((await db.query('SELECT has_table_privilege($1,$2,\'SELECT\') allowed',[role,'public.'+table])).rows[0].allowed,false);

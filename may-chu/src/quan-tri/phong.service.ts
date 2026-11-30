@@ -34,15 +34,38 @@ export class PhongService {
  const where="WHERE (p.ma_phong ILIKE $1 OR p.ten_phong ILIKE $1 OR h.ten_homestay ILIKE $1 OR l.ten_loai ILIKE $1) AND ($2::uuid IS NULL OR p.homestay_id=$2) AND ($3::text IS NULL OR "+TRANG_THAI_PHONG+"=$3)";
  const args=['%'+tim.trim()+'%',homestay||null,state||null];
  const count=await c.query('SELECT count(*)::int AS total FROM public.phong p JOIN public.homestay h ON h.id=p.homestay_id JOIN public.loai_phong l ON l.id=p.loai_phong_id '+where,args);
- const rows=await c.query('SELECT p.*,'+TRANG_THAI_PHONG+' AS trang_thai_hien_thi,h.ten_homestay,l.ten_loai,(SELECT a.duong_dan FROM public.hinh_anh_phong a WHERE a.phong_id=p.id ORDER BY a.la_anh_dai_dien DESC,a.thu_tu LIMIT 1) AS anh_dai_dien FROM public.phong p JOIN public.homestay h ON h.id=p.homestay_id JOIN public.loai_phong l ON l.id=p.loai_phong_id '+where+' ORDER BY h.ten_homestay,p.ma_phong LIMIT $4 OFFSET $5',[...args,limit,(page-1)*limit]);
+ const rows=await c.query('SELECT p.*,'+TRANG_THAI_PHONG+' AS trang_thai_hien_thi,h.ten_homestay,l.ten_loai,(SELECT a.duong_dan FROM public.hinh_anh_phong a WHERE a.phong_id=p.id ORDER BY a.la_anh_dai_dien DESC,a.thu_tu LIMIT 1) AS anh_dai_dien FROM public.phong_co_cau_hinh p JOIN public.homestay h ON h.id=p.homestay_id JOIN public.loai_phong l ON l.id=p.loai_phong_id '+where+' ORDER BY h.ten_homestay,p.ma_phong LIMIT $4 OFFSET $5',[...args,limit,(page-1)*limit]);
  const storage=this.storage();const du_lieu=await Promise.all(rows.rows.map(async row=>{const path=row.anh_dai_dien;if(!path)return {...row,anh_dai_dien:null};if(!String(path).startsWith('storage://'))return row;const {data,error}=await storage.createSignedUrl(String(path).slice(10),3600);return {...row,anh_dai_dien:error?null:data.signedUrl};}));
  return {du_lieu,tong_so:count.rows[0].total,trang:page,gioi_han:limit};
  }finally{await c.end();}}
- async detail(uid:string,id:string){await this.admin.kiemTraTrang(uid,'phong');this.id(id);const c=await this.db(uid);try{const r=await c.query('SELECT p.*,'+TRANG_THAI_PHONG+' AS trang_thai_hien_thi,h.ten_homestay,l.ten_loai FROM public.phong p JOIN public.homestay h ON h.id=p.homestay_id JOIN public.loai_phong l ON l.id=p.loai_phong_id WHERE p.id=$1',[id]);if(!r.rowCount)throw new NotFoundException('Không tìm thấy phòng');return r.rows[0];}finally{await c.end();}}
+ async detail(uid:string,id:string){await this.admin.kiemTraTrang(uid,'phong');this.id(id);const c=await this.db(uid);try{const r=await c.query('SELECT p.*,'+TRANG_THAI_PHONG+' AS trang_thai_hien_thi,h.ten_homestay,l.ten_loai FROM public.phong_co_cau_hinh p JOIN public.homestay h ON h.id=p.homestay_id JOIN public.loai_phong l ON l.id=p.loai_phong_id WHERE p.id=$1',[id]);if(!r.rowCount)throw new NotFoundException('Không tìm thấy phòng');return r.rows[0];}finally{await c.end();}}
  private failure(e:unknown):never{const code=(e as {code?:string})?.code;if(code==='23505')throw new ConflictException('Mã phòng đã tồn tại trong chi nhánh');if(code==='23503')throw new BadRequestException('Chi nhánh hoặc loại phòng không hợp lệ, hoặc phòng có dữ liệu liên quan');if(code==='23514')throw new BadRequestException('Dữ liệu không thỏa điều kiện');throw e;}
- private async descriptionReady(c:Client){return Boolean((await c.query("SELECT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='phong' AND column_name='mo_ta') AS ready")).rows[0].ready);}
- async create(uid:string,body:unknown){await this.admin.kiemTraTrang(uid,'phong');const x=this.input(body),c=await this.db(uid);try{await this.validState(c,x.trang_thai_van_hanh);const ready=await this.descriptionReady(c);if(!ready&&x.mo_ta)throw new BadRequestException('Chưa áp dụng migration chuyển mô tả sang phòng. Các thông tin phòng khác vẫn lưu được khi để trống mô tả.');const values=Object.values(x);if(!ready)values.pop();const r=await c.query('INSERT INTO public.phong(homestay_id,loai_phong_id,ma_phong,ten_phong,tang,trang_thai_van_hanh,gia_moi_dem,gia_moi_gio,gia_moi_ngay,gia_phu_thu_gio,so_gio_toi_thieu,cho_dat_theo_gio,cho_dat_theo_ngay,cho_dat_theo_dem'+(ready?',mo_ta':'')+') VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14'+(ready?',$15':'')+') RETURNING *',values);return r.rows[0];}catch(e){this.failure(e);}finally{await c.end();}}
- async update(uid:string,id:string,body:unknown){await this.admin.kiemTraTrang(uid,'phong');this.id(id);const x=this.input(body),c=await this.db(uid);try{await this.validState(c,x.trang_thai_van_hanh);const ready=await this.descriptionReady(c);if(!ready&&x.mo_ta)throw new BadRequestException('Chưa áp dụng migration chuyển mô tả sang phòng. Các thông tin phòng khác vẫn lưu được khi để trống mô tả.');const values=Object.values(x);if(!ready)values.pop();const r=await c.query('UPDATE public.phong SET homestay_id=$2,loai_phong_id=$3,ma_phong=$4,ten_phong=$5,tang=$6,trang_thai_cap_nhat_luc=CASE WHEN trang_thai_van_hanh IS DISTINCT FROM $7 THEN now() ELSE trang_thai_cap_nhat_luc END,trang_thai_van_hanh=$7,gia_moi_dem=$8,gia_moi_gio=$9,gia_moi_ngay=$10,gia_phu_thu_gio=$11,so_gio_toi_thieu=$12,cho_dat_theo_gio=$13,cho_dat_theo_ngay=$14,cho_dat_theo_dem=$15'+(ready?',mo_ta=$16':'')+' WHERE id=$1 RETURNING *',[id,...values]);if(!r.rowCount)throw new NotFoundException('Không tìm thấy phòng');return r.rows[0];}catch(e){this.failure(e);}finally{await c.end();}}
+ async create(uid:string,body:unknown){return this.save(uid,body);}
+ async update(uid:string,id:string,body:unknown){this.id(id);return this.save(uid,body,id);}
+ private async save(uid:string,body:unknown,id?:string){
+  await this.admin.kiemTraTrang(uid,'phong');
+  const x=this.input(body),c=await this.db(uid);
+  try{
+   await c.query('BEGIN');
+   await this.validState(c,x.trang_thai_van_hanh);
+   const roomValues=[x.homestay_id,x.loai_phong_id,x.ma_phong,x.ten_phong,x.tang,x.trang_thai_van_hanh,x.mo_ta];
+   const room=id
+    ?await c.query('UPDATE public.phong SET homestay_id=$1,loai_phong_id=$2,ma_phong=$3,ten_phong=$4,tang=$5,trang_thai_cap_nhat_luc=CASE WHEN trang_thai_van_hanh IS DISTINCT FROM $6 THEN now() ELSE trang_thai_cap_nhat_luc END,trang_thai_van_hanh=$6,mo_ta=$7 WHERE id=$8 RETURNING id',[...roomValues,id])
+    :await c.query('INSERT INTO public.phong(homestay_id,loai_phong_id,ma_phong,ten_phong,tang,trang_thai_van_hanh,mo_ta) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id',roomValues);
+   if(!room.rowCount)throw new NotFoundException('Không tìm thấy phòng');
+   const roomId=room.rows[0].id;
+   await c.query(`INSERT INTO public.cau_hinh_dat_phong(phong_id,gia_moi_dem,gia_moi_gio,gia_moi_ngay,gia_phu_thu_gio,so_gio_toi_thieu,cho_dat_theo_gio,cho_dat_theo_ngay,cho_dat_theo_dem)
+    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT(phong_id) DO UPDATE SET
+    gia_moi_dem=EXCLUDED.gia_moi_dem,gia_moi_gio=EXCLUDED.gia_moi_gio,gia_moi_ngay=EXCLUDED.gia_moi_ngay,
+    gia_phu_thu_gio=EXCLUDED.gia_phu_thu_gio,so_gio_toi_thieu=EXCLUDED.so_gio_toi_thieu,
+    cho_dat_theo_gio=EXCLUDED.cho_dat_theo_gio,cho_dat_theo_ngay=EXCLUDED.cho_dat_theo_ngay,cho_dat_theo_dem=EXCLUDED.cho_dat_theo_dem`,
+    [roomId,x.gia_moi_dem,x.gia_moi_gio,x.gia_moi_ngay,x.gia_phu_thu_gio,x.so_gio_toi_thieu,x.cho_dat_theo_gio,x.cho_dat_theo_ngay,x.cho_dat_theo_dem]);
+   const result=await c.query('SELECT * FROM public.phong_co_cau_hinh WHERE id=$1',[roomId]);
+   await c.query('COMMIT');
+   return result.rows[0];
+  }catch(e){await c.query('ROLLBACK');this.failure(e);}
+  finally{await c.end();}
+ }
  async images(uid:string,id:string){await this.admin.kiemTraTrang(uid,'phong');this.id(id);const c=await this.db(uid);try{const r=await c.query('SELECT id,duong_dan,mo_ta,la_anh_dai_dien,thu_tu FROM public.hinh_anh_phong WHERE phong_id=$1 ORDER BY thu_tu,id',[id]);const storage=this.storage();return await Promise.all(r.rows.map(async row=>{if(!row.duong_dan.startsWith('storage://'))return {...row,url:row.duong_dan};const key=row.duong_dan.slice(10);const {data,error}=await storage.createSignedUrl(key,3600);return {...row,url:error?null:data.signedUrl};}));}finally{await c.end();}}
  async uploadImage(uid:string,id:string,file:{buffer:Buffer;size:number;mimetype:string;originalname:string}){await this.admin.kiemTraTrang(uid,'phong');this.id(id);
   if(!file||!Buffer.isBuffer(file.buffer)||file.size<1||file.size>5*1024*1024)throw new BadRequestException('Ảnh tối đa 5 MB');

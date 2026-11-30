@@ -1,5 +1,6 @@
+import { io } from 'socket.io-client';
 import { useChatPosition } from "./useChatPosition";
-import QuanLyCauTraLoi from "./QuanLyCauTraLoi";
+
 import ChatCongCu from "./ChatCongCu";
 import { TepDinhKem, chatUpload, sizeTep, type TepChat } from "./chat-tep";
 import "./chat-tien-ich.css";
@@ -19,6 +20,7 @@ import BieuTuong from "../giao-dien/BieuTuong";
 type Thread = {
   id: string;
   loai: string;
+  noi_bo?: boolean;
   ten_hien_thi: string;
   ten_homestay: string | null;
   tin_cuoi: string | null;
@@ -58,30 +60,53 @@ const initials = (name: string) =>
     .map((s) => s[0])
     .join("")
     .toLocaleUpperCase("vi");
-export default function TroChuyen({
-  token,
-  branch,
-  inline = false,
-  admin = false,
-  onNhapDatPhong,
-}: {
+type ChatProps = {
   token?: string;
   branch?: string;
   inline?: boolean;
   admin?: boolean;
   onNhapDatPhong?: (text: string) => void;
-}) {
+};
+
+function accountKey(token?: string) {
+  if (!token) return "guest";
+  try {
+    const payload = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    const subject = JSON.parse(atob(payload)).sub;
+    if (typeof subject === "string" && subject) return subject;
+  } catch {}
+  return token;
+}
+
+export default function TroChuyen(props: ChatProps) {
+  const key = accountKey(props.token);
+  return <ChatSession key={`${props.admin ? "admin" : "web"}:${key}`} {...props} account={key === props.token ? "unknown" : key} />;
+}
+
+const EMPTY_MESSAGES: Message[] = [];
+
+function ChatSession({
+  token,
+  branch,
+  inline = false,
+  admin = false,
+  onNhapDatPhong,
+  account,
+}: ChatProps & { account: string }) {
+  const hiddenKey = `homestay_chat_hidden:${admin ? "admin" : "web"}:${account}`;
   const [open, setOpen] = useState(false),
     [threads, setThreads] = useState<Thread[]>([]),
     [current, setCurrent] = useState(""),
     [currentName, setCurrentName] = useState(""),
-    [messages, setMessages] = useState<Message[]>([]),
+    [history, setHistory] = useState<{ thread: string; messages: Message[] }>(() => ({ thread: "", messages: [] })),
     [text, setText] = useState(""),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [search, setSearch] = useState(""),
     [peopleMode, setPeopleMode] = useState(false),
+    [internalOnly, setInternalOnly] = useState(false),
     [people, setPeople] = useState<Person[]>([]),
+    [coworkers, setCoworkers] = useState<Person[]>([]),
     [finding, setFinding] = useState(false),
     [pages, setPages] = useState(1),
     [total, setTotal] = useState(0),
@@ -90,11 +115,11 @@ export default function TroChuyen({
     [loadingOlder, setLoadingOlder] = useState(false);
   const floating = useChatPosition(admin);
   const imageInput = useRef<HTMLInputElement>(null);
-  const [manageTemplates, setManageTemplates] = useState(false);
+
   const [hidden, setHidden] = useState(
       () =>
         sessionStorage.getItem(
-          "homestay_chat_hidden:" + (admin ? "admin" : "guest"),
+          hiddenKey,
         ) === "1",
     ),
     [tool, setTool] = useState<"tim" | "anh" | "tep" | "mau" | null>(null),
@@ -118,7 +143,7 @@ export default function TroChuyen({
     const fn = (event: Event) => {
       setHidden(false);
       sessionStorage.removeItem(
-        "homestay_chat_hidden:" + (admin ? "admin" : "guest"),
+        hiddenKey,
       );
       const detail = (
         event as CustomEvent<{ id?: string; ten_hien_thi?: string }>
@@ -132,13 +157,13 @@ export default function TroChuyen({
     };
     window.addEventListener("homestay:mo-chat", fn);
     return () => window.removeEventListener("homestay:mo-chat", fn);
-  }, [admin]);
+  }, [hiddenKey]);
   useEffect(() => {
     if (inline) {
       setHidden(false);
-      sessionStorage.removeItem("homestay_chat_hidden:admin");
+      sessionStorage.removeItem(hiddenKey);
     }
-  }, [inline]);
+  }, [inline, hiddenKey]);
   useEffect(() => {
     if (!selectedFile?.type.startsWith("image/")) {
       setPreview("");
@@ -148,10 +173,11 @@ export default function TroChuyen({
     setPreview(url);
     return () => URL.revokeObjectURL(url);
   }, [selectedFile]);
-  const [guest, setGuest] = useState(
+  const [guestSession, setGuest] = useState(
     () =>
       sessionStorage.getItem("homestay_chat_guest:" + (branch || "all")) || "",
   );
+  const guest = token ? "" : guestSession;
   const visible = inline || open,
     active = useRef(current),
     viewport = useRef<HTMLDivElement>(null),
@@ -167,6 +193,14 @@ export default function TroChuyen({
     } | null>(null),
     historyInitial = useRef(false);
   active.current = current;
+  const messages = history.thread === current ? history.messages : EMPTY_MESSAGES;
+  const setMessages = useCallback((next: Message[] | ((prev: Message[]) => Message[])) => {
+    if (active.current !== current) return;
+    setHistory((old) => ({
+      thread: current,
+      messages: typeof next === "function" ? next(old.thread === current ? old.messages : EMPTY_MESSAGES) : next,
+    }));
+  }, [current]);
   useEffect(() => {
     setGuest(
       sessionStorage.getItem("homestay_chat_guest:" + (branch || "all")) || "",
@@ -276,10 +310,24 @@ export default function TroChuyen({
     };
   }, [peopleMode, search, token]);
   useEffect(() => {
+    if (!admin || !internalOnly || !token) return;
+    let active = true;
+    setCoworkers([]);
+    void khachApi<{ nguoi_dung: Person[] }>("/chat/noi-bo", "GET", undefined, token)
+      .then(data => { if (active) setCoworkers(data.nguoi_dung); })
+      .catch(error => { if (active) setError(error.message); });
+    return () => { active = false; };
+  }, [admin, internalOnly, token]);
+  useEffect(() => {
     if (!visible || !current || contextMode) return;
-    let alive = true;
-    const poll = async () => {
-      if (document.hidden) return;
+    let alive = true, loading = false, refreshAgain = false;
+    const poll = async (immediate = false) => {
+      if (!alive || document.hidden || active.current !== current) return;
+      if (loading) {
+        refreshAgain ||= immediate;
+        return;
+      }
+      loading = true;
       try {
         const r = await khachApi<{
           tin_nhan: Message[];
@@ -288,7 +336,7 @@ export default function TroChuyen({
           che_do_ai?: string;
           co_the_bat_ai?: boolean;
         }>("/chat/" + current + "/tin-nhan", "GET", undefined, token, guest);
-        if (alive) {
+        if (alive && active.current === current) {
           setCanReply(!!r.duoc_dung_mau);
           setAiMode(r.che_do_ai || null);
           setCanEnableAi(!!r.co_the_bat_ai);
@@ -314,18 +362,39 @@ export default function TroChuyen({
           }
         }
       } catch (e) {
-        if (alive) setError((e as Error).message);
+        if (alive && active.current === current) setError((e as Error).message);
+      } finally {
+        loading = false;
+        if (refreshAgain) {
+          refreshAgain = false;
+          void poll();
+        }
       }
     };
+    const refresh = () => { void poll(true); };
     void poll();
-    const timer = window.setInterval(() => void poll(), 5000);
-    document.addEventListener("visibilitychange", poll);
+    const socket = io({
+      path: "/api/chat-socket",
+      transports: ["websocket"],
+      auth: { hoi_thoai: current, token, guest },
+    });
+    socket.on("tin-moi", refresh);
+    socket.on("connect", refresh);
+    const fallback = window.setInterval(() => {
+      if (!socket.connected) void poll();
+    }, 1500);
+    const reconcile = window.setInterval(() => {
+      if (socket.connected) void poll();
+    }, 30000);
+    document.addEventListener("visibilitychange", refresh);
     return () => {
       alive = false;
-      clearInterval(timer);
-      document.removeEventListener("visibilitychange", poll);
+      clearInterval(fallback);
+      clearInterval(reconcile);
+      socket.disconnect();
+      document.removeEventListener("visibilitychange", refresh);
     };
-  }, [visible, current, token, guest, contextMode]);
+  }, [visible, current, token, guest, contextMode, setMessages]);
   const markRead = useCallback(async () => {
     const last = messages.at(-1);
     if (
@@ -335,6 +404,7 @@ export default function TroChuyen({
       !nearBottom.current ||
       !last ||
       !current ||
+      active.current !== current ||
       readIds.current[current] === last.id
     )
       return;
@@ -349,7 +419,7 @@ export default function TroChuyen({
       );
       await list();
     } catch (e) {
-      delete readIds.current[current];
+      if (readIds.current[current] === last.id) delete readIds.current[current];
       if (active.current === current) setError((e as Error).message);
     }
   }, [messages, visible, current, token, guest, list, contextMode]);
@@ -402,6 +472,7 @@ export default function TroChuyen({
         token,
         guest,
       );
+      if (active.current !== current) return;
       setContextMode(true);
       nearBottom.current = false;
       setMessages(r.tin_nhan);
@@ -415,7 +486,7 @@ export default function TroChuyen({
         0,
       );
     } catch (e) {
-      setError((e as Error).message);
+      if (active.current === current) setError((e as Error).message);
     }
   }
   function newest() {
@@ -434,7 +505,7 @@ export default function TroChuyen({
     setOpen(false);
     setHidden(true);
     sessionStorage.setItem(
-      "homestay_chat_hidden:" + (admin ? "admin" : "guest"),
+      hiddenKey,
       "1",
     );
   }
@@ -456,7 +527,7 @@ export default function TroChuyen({
         token,
         guest,
       );
-      if (r.guest_token) {
+      if (!token && r.guest_token) {
         setGuest(r.guest_token);
         sessionStorage.setItem(
           "homestay_chat_guest:" + (branch || "all"),
@@ -528,7 +599,9 @@ export default function TroChuyen({
       if (active.current === id)
         setMessages((prev) => {
           const keys = new Set(r.tin_nhan.map((m) => m.id));
-          return [...prev.filter((m) => !keys.has(m.id)), ...r.tin_nhan];
+          return [...prev.filter((m) => !keys.has(m.id)), ...r.tin_nhan].sort(
+            (a, b) => a.ngay_gui.localeCompare(b.ngay_gui) || a.id.localeCompare(b.id),
+          );
         });
       await list();
     } catch (e) {
@@ -734,7 +807,7 @@ export default function TroChuyen({
           onClick={() => {
             setHidden(false);
             sessionStorage.removeItem(
-              "homestay_chat_hidden:" + (admin ? "admin" : "guest"),
+              hiddenKey,
             );
           }}
         >
@@ -798,25 +871,22 @@ export default function TroChuyen({
                   <div className="chat-sidebar-title">
                     <strong>Hội thoại</strong>
                     <span>{total}</span>
-                    <button
-                      className="chat-template-settings"
-                      aria-label="Quản lý câu trả lời soạn sẵn"
-                      title="Quản lý câu trả lời soạn sẵn"
-                      onClick={() => setManageTemplates(true)}
-                    >
-                      ⚙
-                    </button>
+
                   </div>
                   <div className="chat-find-tabs">
                     <button
-                      className={!peopleMode ? "active" : ""}
+                      className={!peopleMode && !internalOnly ? "active" : ""}
                       onClick={() => {
-                        setPeopleMode(false);
+                        setPeopleMode(false); setInternalOnly(false);
                         setSearch("");
                       }}
                     >
                       Tất cả
                     </button>
+                    {admin && <button className={internalOnly && !peopleMode ? "active" : ""}
+                      onClick={() => { setPeopleMode(false); setInternalOnly(true); setSearch(""); }}>
+                      Nội bộ
+                    </button>}
                     {token && (
                       <button
                         className={peopleMode ? "active" : ""}
@@ -853,6 +923,17 @@ export default function TroChuyen({
                   </button>
                 </div>
                 <div className="chat-thread-list">
+                  {internalOnly && !peopleMode && (
+                    <div aria-label="Danh bạ nhân viên">
+                      <p className="chat-empty">Danh bạ nhân viên</p>
+                      {coworkers.filter(p => p.ten_hien_thi.toLocaleLowerCase("vi").includes(search.trim().toLocaleLowerCase("vi"))).map(p => (
+                        <button key={p.id} className="chat-person" disabled={busy} onClick={() => void start(p)}>
+                          <span className="chat-avatar">{initials(p.ten_hien_thi)}</span>
+                          {p.ten_hien_thi}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                   {peopleMode ? (
                     <>
                       {search.trim().length < 2 ? (
@@ -884,7 +965,7 @@ export default function TroChuyen({
                     </>
                   ) : (
                     <>
-                      {threads.map((t) => (
+                      {threads.filter(t => !internalOnly || t.noi_bo === true).map((t) => (
                         <button
                           key={t.id}
                           className={
@@ -1127,30 +1208,7 @@ export default function TroChuyen({
                       <path d="m8 12 6-6a3 3 0 0 1 4 4l-8 8a5 5 0 0 1-7-7l9-9" />
                     </svg>
                   </button>
-                  {(admin || canReply) && (
-                    <button
-                      type="button"
-                      disabled={!current || busy}
-                      aria-label="Câu trả lời soạn sẵn"
-                      title="Câu trả lời soạn sẵn"
-                      onClick={() => setTool(tool === "mau" ? null : "mau")}
-                    >
-                      <svg
-                        viewBox="0 0 24 24"
-                        width="19"
-                        height="19"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.7"
-                        aria-hidden="true"
-                      >
-                        <rect x="3" y="3" width="7" height="7" rx="1" />
-                        <rect x="14" y="3" width="7" height="7" rx="1" />
-                        <rect x="3" y="14" width="7" height="7" rx="1" />
-                        <rect x="14" y="14" width="7" height="7" rx="1" />
-                      </svg>
-                    </button>
-                  )}
+
                 </div>
                 <input
                   ref={input}
@@ -1164,6 +1222,10 @@ export default function TroChuyen({
                   }}
                   placeholder="Nhập tin nhắn…"
                 />
+                <div style={{ display: "grid", justifyItems: "center", gap: 4 }}>
+                  {(admin || canReply) && <button type="button" aria-label="Câu trả lời soạn sẵn"
+                    title="Câu trả lời soạn sẵn" disabled={!current || busy}
+                    onClick={() => setTool(tool === "mau" ? null : "mau")}>＋</button>}
                 <button
                   type="submit"
                   disabled={busy || !current || (!text.trim() && !selectedFile)}
@@ -1174,6 +1236,7 @@ export default function TroChuyen({
                       : "Đang gửi…"
                     : "Gửi"}
                 </button>
+                </div>
               </form>
               {tool && current && (
                 <ChatCongCu
@@ -1202,15 +1265,7 @@ export default function TroChuyen({
           </div>
         </section>
       )}
-      {manageTemplates && admin && token && (
-        <QuanLyCauTraLoi
-          token={token}
-          onClose={() => {
-            setManageTemplates(false);
-            setTool(null);
-          }}
-        />
-      )}
+
     </div>
   );
 }

@@ -1,15 +1,18 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/cupertino.dart' show CupertinoPicker;
+
 import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 import '../dung_chung/api.dart';
+import '../dung_chung/gio_nua_tieng.dart';
 import 'trang_khach.dart';
 
 class DatPhong extends StatefulWidget {
-  const DatPhong({super.key, required this.api, required this.room, this.initialCombo, this.initialQuantity = 1});
+  const DatPhong({super.key, required this.api, required this.room, this.initialCombo, this.initialQuantity = 1, this.embedded = false, this.onSaved});
   final Api api;
+  final bool embedded;
+  final VoidCallback? onSaved;
   final Json room;
   final Json? initialCombo;
   final int initialQuantity;
@@ -34,7 +37,24 @@ class _DatPhongState extends State<DatPhong> {
   String? requestKey;
   Timer? debounce;
   @override
-  void initState() { super.initState(); load(); }
+  void initState() {
+    super.initState();
+    load();
+    loadContact();
+  }
+
+  Future<void> loadContact() async {
+    if (widget.api.token == null) return;
+    try {
+      final profile = await widget.api.request('/ho-so', auth: true);
+      if (!mounted || profile is! Map) return;
+      if (name.text.isEmpty) name.text = '${profile['ho_ten'] ?? ''}';
+      if (phone.text.isEmpty) {
+        phone.text = '${profile['so_dien_thoai'] ?? profile['dien_thoai_tai_khoan'] ?? ''}';
+      }
+    } catch (_) {
+    }
+  }
   Future<void> load() async {
     try {
       final result = await widget.api.request('/cau-hinh');
@@ -87,28 +107,47 @@ class _DatPhongState extends State<DatPhong> {
     });
     changed();
   }
-  Future<void> choose(bool first, {bool clockOnly = false}) async {
+  List<DateTime> hoursFor(bool first) => mocGioDatPhong(
+    config: config?['khung_gio'] as Map? ?? const {},
+    start: start, end: end, first: first,
+    minimum: (int.tryParse('${widget.room['so_gio_toi_thieu']}') ?? 1).clamp(1, 744).toInt(),
+    notBefore: DateTime.now(),
+  );
+
+  void setTime(bool first, DateTime value) {
+    setState(() {
+      if (!first) { end = value; return; }
+      start = value;
+      if (end.isBefore(start)) end = start;
+      final finishes = hoursFor(false);
+      if (finishes.isNotEmpty && !finishes.contains(end)) end = finishes.first;
+    });
+    changed();
+  }
+
+  Future<void> chooseDates() async {
     if (busy) return;
-    final now = DateTime.now();
-    final initial = first ? start : end;
-    final date = clockOnly ? DateTime(initial.year, initial.month, initial.day) : await showDatePicker(context: context, initialDate: initial.isBefore(now) ? now : initial, firstDate: DateTime(now.year, now.month, now.day), lastDate: now.add(const Duration(days: 180)));
-    if (date == null || !mounted) return;
-    var selected = DateTime(date.year, date.month, date.day, initial.hour, initial.minute);
-    if (kind == 'Theo giờ' && clockOnly) {
-      final hours = config?['khung_gio'] as Map? ?? {};
-      int minutes(dynamic raw, int fallback) { final parts = '$raw'.split(':'); return (int.tryParse(parts.first) ?? fallback) * 60 + (parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0); }
-      final open = minutes(hours['gio_tu'], 8), close = minutes(hours['gio_den'], 22);
-      final times = <int>[for (var m = 0; m < 1440; m += 30) if (open < close ? m >= open && m <= close : m >= open || m <= close) m];
-      if (times.isEmpty) return;
-      var index = times.indexWhere((m) => m >= initial.hour * 60 + initial.minute);
-      if (index < 0) index = 0;
-      final controller = FixedExtentScrollController(initialItem: index);
-      final minute = await showModalBottomSheet<int>(context: context, showDragHandle: true, builder: (context) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [SizedBox(height: 200, child: CupertinoPicker(scrollController: controller, itemExtent: 50, onSelectedItemChanged: (n) => index = n, children: times.map((m) => Center(child: Text('${(m ~/ 60).toString().padLeft(2, '0')}:${(m % 60).toString().padLeft(2, '0')}'))).toList())), Padding(padding: const EdgeInsets.all(16), child: FilledButton(onPressed: () => Navigator.pop(context, times[index]), child: const Text('Chọn giờ')))])));
-      controller.dispose();
-      if (minute == null || !mounted) return;
-      selected = DateTime(date.year, date.month, date.day, minute ~/ 60, minute % 60);
-    }
-    setState(() { if (first) { start = selected; if (!end.isAfter(start)) end = start.add(Duration(hours: kind == 'Theo giờ' ? 2 : 24)); } else { end = selected; } });
+    final now = DateUtils.dateOnly(DateTime.now());
+    final lastDate = now.add(const Duration(days: 180));
+    final a = DateUtils.dateOnly(start), b = DateUtils.dateOnly(end);
+    final dates = await showDateRangePicker(
+      context: context, firstDate: now, lastDate: lastDate,
+      initialDateRange: !a.isBefore(now) && !b.isBefore(a) && !b.isAfter(lastDate)
+        ? DateTimeRange(start: a, end: b) : null,
+    );
+    if (!mounted || dates == null) return;
+    setState(() {
+      start = DateTime(dates.start.year, dates.start.month, dates.start.day, start.hour, start.minute);
+      end = DateTime(dates.end.year, dates.end.month, dates.end.day, end.hour, end.minute);
+      if (kind != 'Theo giờ') {
+        if (!end.isAfter(start)) end = end.add(const Duration(days: 1));
+        return;
+      }
+      final choices = hoursFor(true);
+      if (choices.isNotEmpty && !choices.contains(start)) start = choices.first;
+      final finishes = hoursFor(false);
+      if (finishes.isNotEmpty && !finishes.contains(end)) end = finishes.first;
+    });
     changed();
   }
   Future<void> selectCombos() async {
@@ -213,8 +252,27 @@ class _DatPhongState extends State<DatPhong> {
     try {
       final result = await widget.api.request('/app/dat-phong', body: {...payload(), 'ten_khach': name.text.trim(), 'so_dien_thoai': phone.text.trim(), 'so_khach': guests, 'ghi_chu': note.text.trim(), 'khoa_yeu_cau': requestKey});
       if (!mounted) return;
-      await showDialog<void>(context: context, barrierDismissible: false, builder: (context) => AlertDialog(title: const Text('Đã gửi yêu cầu'), content: Text('Mã đơn: ${result['ma_dat_phong']}\n${result['trang_thai']}'), actions: [FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Đóng'))]));
-      if (mounted) Navigator.pop(context);
+      final qr = result['thanh_toan_qr'];
+      final image = qr is Map ? label(Map<String, dynamic>.from(qr), 'anh_png') : '';
+      await showDialog<void>(context: context, barrierDismissible: false, builder: (context) => AlertDialog(
+        scrollable: true, title: const Text('Đã đặt phòng'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text("Mã đơn: ${result['ma_dat_phong']}\n${result['trang_thai']}"),
+          if (qr is Map && image.startsWith('data:image/png;base64,')) ...[
+            Image.memory(Uri.parse(image).data!.contentAsBytes(), width: 220, height: 220),
+            Text("Số tiền: ${result['tong_tien']} đồng"),
+            SelectableText("${qr['ten_chu_tai_khoan']} · ${qr['so_tai_khoan']}"),
+            SelectableText("Nội dung chuyển khoản: ${qr['noi_dung']}"),
+            const Text('Gửi lại ủy nhiệm chi cho bộ phận CSKH để tránh nhầm lẫn bạn nhé.'),
+          ] else if ((num.tryParse('${result['tong_tien']}') ?? 0) > 0)
+            const Text('Chưa có QR cho đơn này. Vui lòng liên hệ bộ phận CSKH để thanh toán.'),
+        ]),
+        actions: [FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Đóng'))],
+      ));
+      if (mounted) {
+        widget.onSaved?.call();
+        if (!widget.embedded) Navigator.pop(context, true);
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -226,13 +284,19 @@ class _DatPhongState extends State<DatPhong> {
     finally { if (mounted) setState(() => busy = false); }
   }
   @override
-  Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: const Text('Đặt phòng'), actions: [if (unavailable) const Padding(padding: EdgeInsets.all(12), child: Tooltip(message: 'Phòng không thể đặt', child: Icon(Icons.event_busy, color: Colors.orange)))]), body: Align(alignment: Alignment.topCenter, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 760), child: SingleChildScrollView(padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.viewInsetsOf(context).bottom + 24), child: Form(key: form, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+  Widget build(BuildContext context) => Scaffold(appBar: AppBar(automaticallyImplyLeading: !widget.embedded, title: const Text('Đặt phòng'), actions: [if (unavailable) const Padding(padding: EdgeInsets.all(12), child: Tooltip(message: 'Phòng không thể đặt', child: Icon(Icons.event_busy, color: Colors.orange)))]), body: Align(alignment: Alignment.topCenter, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 760), child: SingleChildScrollView(padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.viewInsetsOf(context).bottom + 24), child: Form(key: form, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
     Text(label(widget.room, 'ten_phong'), style: Theme.of(context).textTheme.titleLarge), if(unavailable) const Text('Giờ không khả dụng', style: TextStyle(color: Colors.orange)), const SizedBox(height: 20),
     TextFormField(controller: name, enabled: !busy, decoration: const InputDecoration(labelText: 'Họ tên'), validator: (v) => (v?.trim().length ?? 0) < 2 ? 'Nhập họ tên' : null, onChanged: (_) => requestKey = null), const SizedBox(height: 12),
     TextFormField(controller: phone, enabled: !busy, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Số điện thoại'), validator: (v) => RegExp(r'^(0|\+84|84)[0-9]{9}$').hasMatch((v ?? '').replaceAll(' ', '')) ? null : 'Nhập số điện thoại hợp lệ', onChanged: (_) => requestKey = null), const SizedBox(height: 12),
     Wrap(spacing: 8, runSpacing: 8, children: [for (final entry in [('Theo giờ', 'Giờ', 'cho_dat_theo_gio'), ('Theo đêm', 'Đêm', 'cho_dat_theo_dem'), ('Theo ngày', 'Ngày', 'cho_dat_theo_ngay')]) if (widget.room[entry.$3] != false) ChoiceChip(label: Text(entry.$2), selected: kind == entry.$1, onSelected: busy || config == null ? null : (_) => selectKind(entry.$1))]), const SizedBox(height: 16),
-    Wrap(spacing: 12, runSpacing: 12, children: [OutlinedButton.icon(onPressed: kind == null || busy ? null : () => choose(true), icon: const Icon(Icons.login), label: Text('Ngày nhận: ${DateFormat('dd/MM/yyyy').format(start)}')), OutlinedButton.icon(onPressed: kind == null || busy ? null : () => choose(false), icon: const Icon(Icons.logout), label: Text('Ngày trả: ${DateFormat('dd/MM/yyyy').format(end)}'))]),
-    if (kind == 'Theo giờ') Wrap(spacing: 12, children: [OutlinedButton(onPressed: busy ? null : () => choose(true, clockOnly: true), child: Text('Giờ nhận ${DateFormat('HH:mm').format(start)}')), OutlinedButton(onPressed: busy ? null : () => choose(false, clockOnly: true), child: Text('Giờ trả ${DateFormat('HH:mm').format(end)}'))]),
+    OutlinedButton.icon(onPressed: busy || kind == null ? null : chooseDates, icon: const Icon(Icons.date_range),
+      label: Text('${DateFormat('dd/MM/yyyy').format(start)} – ${DateFormat('dd/MM/yyyy').format(end)}')),
+    if (kind == 'Theo giờ') ...[
+      ThanhGioNuaTieng(label: 'Giờ nhận', selected: start, slots: hoursFor(true),
+        onChanged: busy ? null : (value) => setTime(true, value)),
+      ThanhGioNuaTieng(label: 'Giờ trả', selected: end, slots: hoursFor(false),
+        onChanged: busy ? null : (value) => setTime(false, value)),
+    ],
     if (kind != null) ...[
       if (kind != 'Theo giờ') ...[TextFormField(enabled: !busy, key: ValueKey('extra-$kind-early'), initialValue: '0', keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Check-in sớm (giờ)'), validator: (v) => int.tryParse(v ?? '') == null || (int.tryParse(v ?? '') ?? 0) < 0 || (int.tryParse(v ?? '') ?? 0) > 12 ? 'Nhập số nguyên 0–12' : null, onChanged: (v) { early = (int.tryParse(v) ?? 0).clamp(0,12).toDouble(); changed(); }), const SizedBox(height: 12), TextFormField(enabled: !busy, key: ValueKey('extra-$kind-late'), initialValue: '0', keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Check-out muộn (giờ)'), validator: (v) => int.tryParse(v ?? '') == null || (int.tryParse(v ?? '') ?? 0) < 0 || (int.tryParse(v ?? '') ?? 0) > 12 ? 'Nhập số nguyên 0–12' : null, onChanged: (v) { lateHours = (int.tryParse(v) ?? 0).clamp(0,12).toDouble(); changed(); })],
       OutlinedButton(onPressed: busy ? null : selectCombos, child: Text('Combo (${selectedCombos.length})')),

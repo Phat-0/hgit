@@ -16,7 +16,7 @@ export async function nhacVeSinh(c: Pick<Client, 'query'>) {
     );
     const due = (
       await c.query(
-        "SELECT d.id,d.phong_id,d.homestay_id,CASE WHEN d.trang_thai='Đã trả phòng' THEN coalesce(d.da_tra_phong_luc,d.tra_phong_luc) ELSE d.tra_phong_luc END AS tra_phong_luc,d.trang_thai,p.ma_phong FROM public.dat_phong d JOIN public.phong p ON p.id=d.phong_id WHERE (d.trang_thai='Đã nhận phòng' AND d.tra_phong_luc<=now()+interval '15 minutes' AND d.tra_phong_luc>now()-interval '1 day' OR d.trang_thai='Đã trả phòng' AND coalesce(d.da_tra_phong_luc,d.tra_phong_luc)>now()-interval '1 day' AND coalesce(d.da_tra_phong_luc,d.tra_phong_luc)<=now()) ORDER BY d.tra_phong_luc LIMIT 100",
+        "SELECT d.id,d.phong_id,d.homestay_id,CASE WHEN d.trang_thai='Đã trả phòng' THEN coalesce(d.da_tra_phong_luc,d.tra_phong_luc) ELSE d.tra_phong_luc END AS tra_phong_luc,d.trang_thai,p.ma_phong FROM public.dat_phong d JOIN public.phong p ON p.id=d.phong_id WHERE (d.trang_thai IN ('Đã xác nhận','Đã nhận phòng') AND d.tra_phong_luc<=now()+interval '15 minutes' AND d.tra_phong_luc>now()-interval '1 day' OR d.trang_thai='Đã trả phòng' AND coalesce(d.da_tra_phong_luc,d.tra_phong_luc)>now()-interval '1 day' AND coalesce(d.da_tra_phong_luc,d.tra_phong_luc)<=now()) ORDER BY d.tra_phong_luc LIMIT 100",
       )
     ).rows;
     for (const d of due) {
@@ -95,8 +95,8 @@ export class VeSinhService {
   }
   private async access(c: Pick<Client, 'query'>, uid: string, branch: string) {
     const r = await c.query(
-      "SELECT EXISTS(SELECT 1 FROM public.nguoi_dung n JOIN public.nguoi_dung_vai_tro nv ON nv.nguoi_dung_id=n.id JOIN public.vai_tro v ON v.id=nv.vai_tro_id WHERE n.id=$1 AND n.trang_thai='Đang hoạt động' AND nv.ngay_thu_hoi IS NULL AND v.ma_vai_tro<>'Khách hàng') AS ok",
-      [uid],
+      "SELECT EXISTS(SELECT 1 FROM public.nguoi_dung n JOIN public.nguoi_dung_vai_tro nv ON nv.nguoi_dung_id=n.id JOIN public.vai_tro v ON v.id=nv.vai_tro_id WHERE n.id=$1 AND n.trang_thai='Đang hoạt động' AND nv.ngay_thu_hoi IS NULL AND v.ma_vai_tro<>'Khách hàng' AND (v.ma_vai_tro='Quản trị hệ thống' OR nv.homestay_id=$2)) AS ok",
+      [uid, branch],
     );
     if (!r.rows[0]?.ok)
       throw new ForbiddenException('Chỉ tài khoản nhân viên đang hoạt động được hoàn thành vệ sinh');
@@ -107,7 +107,7 @@ export class VeSinhService {
     try {
       return (
         await c.query(
-          "SELECT v.id,v.trang_thai,v.hoan_thanh_luc,p.ma_phong,coalesce(d.da_tra_phong_luc,d.tra_phong_luc,v.han_hoan_thanh) AS tra_phong_luc,d.trang_thai AS trang_thai_don,v.dat_phong_id,(d.trang_thai='Đã trả phòng' AND v.trang_thai NOT IN ('Hoàn thành','Đã hủy')) AS co_the_hoan_thanh FROM public.cong_viec_ve_sinh v JOIN public.phong p ON p.id=v.phong_id LEFT JOIN public.dat_phong d ON d.id=v.dat_phong_id WHERE v.trang_thai<>'Đã hủy' AND EXISTS(SELECT 1 FROM public.nguoi_dung_vai_tro nv JOIN public.vai_tro r ON r.id=nv.vai_tro_id JOIN public.nguoi_dung n ON n.id=nv.nguoi_dung_id WHERE n.id=$1 AND n.trang_thai='Đang hoạt động' AND nv.ngay_thu_hoi IS NULL AND r.ma_vai_tro<>'Khách hàng') ORDER BY (v.trang_thai<>'Hoàn thành' AND coalesce(d.da_tra_phong_luc,d.tra_phong_luc,v.han_hoan_thanh)<now()-interval '30 minutes') DESC,(v.trang_thai='Hoàn thành') ASC,coalesce(d.da_tra_phong_luc,d.tra_phong_luc,v.han_hoan_thanh) ASC LIMIT 500",
+          "SELECT v.id,v.trang_thai,v.hoan_thanh_luc,p.ma_phong,p.homestay_id,h.ten_homestay,coalesce(d.da_tra_phong_luc,d.tra_phong_luc,v.han_hoan_thanh) AS tra_phong_luc,d.trang_thai AS trang_thai_don,v.dat_phong_id,(v.trang_thai NOT IN ('Hoàn thành','Đã hủy')) AS co_the_hoan_thanh FROM public.cong_viec_ve_sinh v JOIN public.phong p ON p.id=v.phong_id JOIN public.homestay h ON h.id=p.homestay_id LEFT JOIN public.dat_phong d ON d.id=v.dat_phong_id WHERE v.trang_thai<>'Đã hủy' AND EXISTS(SELECT 1 FROM public.nguoi_dung_vai_tro nv JOIN public.vai_tro r ON r.id=nv.vai_tro_id JOIN public.nguoi_dung n ON n.id=nv.nguoi_dung_id WHERE n.id=$1 AND n.trang_thai='Đang hoạt động' AND nv.ngay_thu_hoi IS NULL AND r.ma_vai_tro<>'Khách hàng' AND (r.ma_vai_tro='Quản trị hệ thống' OR nv.homestay_id=p.homestay_id)) ORDER BY (v.trang_thai<>'Hoàn thành' AND coalesce(d.da_tra_phong_luc,d.tra_phong_luc,v.han_hoan_thanh)<now()-interval '30 minutes') DESC,(v.trang_thai='Hoàn thành') ASC,coalesce(d.da_tra_phong_luc,d.tra_phong_luc,v.han_hoan_thanh) ASC LIMIT 500",
           [uid],
         )
       ).rows;
@@ -116,6 +116,7 @@ export class VeSinhService {
     }
   }
   async update(uid: string, id: string, b: Record<string, unknown>) {
+    await this.admin.kiemTraTrang(uid, 've-sinh');
     maId(id);
     const c = await this.db();
     try {
@@ -141,21 +142,14 @@ export class VeSinhService {
         if(!['Chờ nhận','Đã nhận','Đang thực hiện','Chờ kiểm tra'].includes(v.trang_thai))throw new BadRequestException('Công việc không còn hiệu lực');
         const booking=v.dat_phong_id?(await c.query('SELECT trang_thai,phong_id FROM public.dat_phong WHERE id=$1 FOR SHARE',[v.dat_phong_id])).rows[0]:null;
         if(booking&&booking.phong_id!==v.phong_id)throw new BadRequestException('Lịch phòng đã thay đổi. Vui lòng tải lại');
-        if (booking?.trang_thai !== 'Đã trả phòng')
-          throw new BadRequestException(
-            'Chỉ hoàn tất vệ sinh sau khi đơn đã trả phòng',
-          );
-        const note = chu(b.noi_dung || 'Xác nhận đã hoàn thành vệ sinh', 0, 2000);
-        await c.query(
-          'INSERT INTO public.bao_cao_ve_sinh(cong_viec_id,nguoi_bao_cao_id,noi_dung) VALUES($1,$2,$3)',
-          [id, uid, note],
-        );
+        if (booking && ['Đã hủy','Không nhận phòng'].includes(booking.trang_thai))
+          throw new BadRequestException('Công việc không còn hiệu lực');
         await c.query(
           "UPDATE public.cong_viec_ve_sinh SET nhan_vien_id=$2,trang_thai='Hoàn thành',hoan_thanh_luc=now(),bat_dau_luc=coalesce(bat_dau_luc,now()) WHERE id=$1",
           [id,uid],
         );
         await c.query(
-          "UPDATE public.phong p SET trang_thai_van_hanh='Trống',trang_thai_cap_nhat_luc=now() WHERE p.id=$1 AND p.trang_thai_van_hanh NOT IN('Bảo trì','Bị khóa') AND NOT EXISTS(SELECT 1 FROM public.dat_phong d WHERE d.phong_id=p.id AND d.trang_thai='Đã nhận phòng')",
+          "UPDATE public.phong p SET trang_thai_van_hanh='Trống',trang_thai_cap_nhat_luc=now() WHERE p.id=$1 AND p.trang_thai_van_hanh NOT IN('Bảo trì','Bị khóa') AND NOT EXISTS(SELECT 1 FROM public.dat_phong d WHERE d.phong_id=p.id AND d.trang_thai='Đã nhận phòng' AND d.tra_phong_luc>now())",
           [v.phong_id],
         );
       } else throw new BadRequestException('Thao tác không hợp lệ');
@@ -166,7 +160,7 @@ export class VeSinhService {
         action === 'nhan' ? 'Nhận vệ sinh' : 'Hoàn thành vệ sinh',
         'cong_viec_ve_sinh',
         id,
-        {},
+        action === 'hoan-thanh' ? {noi_dung: chu(b.noi_dung || 'Xác nhận đã hoàn thành vệ sinh', 0, 2000)} : {},
       );
       await c.query('COMMIT');
       return { ok: true };

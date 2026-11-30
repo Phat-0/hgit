@@ -147,6 +147,7 @@ export default function Voucher({ token }: { token: string }) {
             try {
               const body = {
                 ...edit,
+                giam_toi_da: edit.loai_giam === 'Phần trăm' ? edit.giam_toi_da : null,
                 bat_dau: new Date(edit.bat_dau + ":00+07:00").toISOString(),
                 ket_thuc: new Date(edit.ket_thuc + ":00+07:00").toISOString(),
               };
@@ -174,7 +175,7 @@ export default function Voucher({ token }: { token: string }) {
             "gioi_han_su_dung",
             "bat_dau",
             "ket_thuc",
-          ].map((key, i) => (
+          ].map((key, i) => key === 'giam_toi_da' && edit.loai_giam !== 'Phần trăm' ? null : (
             <label key={key}>
               {
                 [
@@ -188,6 +189,7 @@ export default function Voucher({ token }: { token: string }) {
                   "Kết thúc",
                 ][i]
               }
+              {key === 'gia_tri' && (edit.loai_giam === 'Số tiền' ? ' (.000 đ)' : ' (%)')}
               <input
                 aria-label={
                   [
@@ -204,8 +206,9 @@ export default function Voucher({ token }: { token: string }) {
                 required={![4, 5].includes(i)}
                 type={i > 5 ? "datetime-local" : i > 1 ? "number" : "text"}
                 min={0}
-                value={edit[key]}
-                onChange={(e) => setEdit({ ...edit, [key]: e.target.value })}
+                step={key === 'gia_tri' && edit.loai_giam === 'Số tiền' ? 'any' : 1}
+                value={key === 'gia_tri' && edit.loai_giam === 'Số tiền' && edit[key] !== '' ? Number(edit[key]) / 1000 : edit[key]}
+                onChange={(e) => setEdit({ ...edit, [key]: key === 'gia_tri' && edit.loai_giam === 'Số tiền' && e.target.value !== '' ? Number(e.target.value) * 1000 : e.target.value })}
               />
             </label>
           ))}
@@ -213,7 +216,7 @@ export default function Voucher({ token }: { token: string }) {
             Loại giảm
             <select
               value={edit.loai_giam}
-              onChange={(e) => setEdit({ ...edit, loai_giam: e.target.value })}
+              onChange={(e) => setEdit({ ...edit, loai_giam: e.target.value, gia_tri: '', giam_toi_da: '' })}
             >
               <option>Phần trăm</option>
               <option>Số tiền</option>

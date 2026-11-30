@@ -1,7 +1,3 @@
-/** Chạy trên trang quản trị đã mở Tin nhắn và chọn một hội thoại.
- * Có thể truyền Page từ Playwright hoặc chạy thân hàm qua MCP Playwright.
- * Chỉ đọc bố cục; không gửi tin hoặc đổi dữ liệu.
- */
 export async function kiemTraBoCucChat(page) {
   const original = page.viewportSize();
   const results = [];

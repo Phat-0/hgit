@@ -190,7 +190,7 @@ export class TepVaChatDonService {
         'chat-don:' + (number || id) + ':' + d.homestay_id,
       ]);
       const mapped = await c.query(
-        'SELECT t.* FROM public.hoi_thoai_don_dat_phong h JOIN public.cuoc_tro_chuyen t ON t.id=h.cuoc_tro_chuyen_id WHERE h.dat_phong_id=$1',
+        'SELECT t.* FROM public.dat_phong d JOIN public.cuoc_tro_chuyen t ON t.id=d.cuoc_tro_chuyen_id WHERE d.id=$1',
         [id],
       );
       let thread = mapped.rows[0];
@@ -227,7 +227,7 @@ export class TepVaChatDonService {
           )
         ).rows[0];
       await c.query(
-        'INSERT INTO public.hoi_thoai_don_dat_phong(dat_phong_id,cuoc_tro_chuyen_id) VALUES($1,$2) ON CONFLICT(dat_phong_id) DO UPDATE SET cuoc_tro_chuyen_id=$2,ngay_cap_nhat=now()',
+        'UPDATE public.dat_phong SET cuoc_tro_chuyen_id=$2,hoi_thoai_cap_nhat_luc=now() WHERE id=$1',
         [id, thread.id],
       );
       if (owner) {

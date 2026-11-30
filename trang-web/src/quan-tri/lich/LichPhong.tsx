@@ -1,6 +1,7 @@
 import ThietLapTrangThai,{hienThiMacDinh,tenTrangThai,type ThietLapLich} from './ThietLapTrangThai';
 import '../don-dat-phong/don-chi-tiet-thao-tac.css';
 import FormDonDatPhong, { type SeedDon } from "../don-dat-phong/FormDonDatPhong";
+import { TimePicker } from "../../dung-chung/lich/GioNuaTieng";
 import "./lich-phong-dong-bo.css";
 import NhapTien from "../../dung-chung/bieu-mau/NhapTien";
 import "./lich-phong-chi-tiet.css";
@@ -33,6 +34,7 @@ type Room = {
   so_gio_toi_thieu: number;
 };
 type Span = {
+  la_ve_sinh?: boolean;
   id: string;
   ten_don?: string;
   phong_id: string;
@@ -107,62 +109,6 @@ async function call<T>(
           : x.message || "Không thể tải dữ liệu từ máy chủ"),
     );
   return x as T;
-}
-export function TimePicker({
-  value,
-  onChange,
-  minValue,
-}: {
-  value: string;
-  onChange: (v: string) => void;
-  minValue?: string;
-}) {
-  const [open, setOpen] = useState(false);
-  const pickerRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const dismiss = (e: PointerEvent) => {
-      if (pickerRef.current && !pickerRef.current.contains(e.target as Node))
-        setOpen(false);
-    };
-    document.addEventListener("pointerdown", dismiss);
-    return () => document.removeEventListener("pointerdown", dismiss);
-  }, [open]);
-  const options = Array.from(
-    { length: 48 },
-    (_, i) =>
-      String(Math.floor(i / 2)).padStart(2, "0") + ":" + (i % 2 ? "30" : "00"),
-  );
-  return (
-    <div ref={pickerRef} className="lp-time-control">
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
-      >
-        ◷ {value || "Chọn giờ"}
-      </button>
-      {open && (
-        <div className="lp-time-options">
-          {options
-            .filter((t) => !minValue || t > minValue)
-            .map((t) => (
-              <button
-                type="button"
-                key={t}
-                className={t === value ? "active" : ""}
-                onClick={() => {
-                  onChange(t);
-                  setOpen(false);
-                }}
-              >
-                {t}
-              </button>
-            ))}
-        </div>
-      )}
-    </div>
-  );
 }
 export default function LichPhong({ token }: { token: string }) {
   const [bookingDetail, setBookingDetail] = useState<string | null>(null);
@@ -371,6 +317,8 @@ export default function LichPhong({ token }: { token: string }) {
   }, [token, branch, day, days.length]);
   useEffect(() => {
     void load();
+    const refresh = window.setInterval(() => { void load(); }, 30000);
+    return () => window.clearInterval(refresh);
   }, [load]);
   const branches = allBranches;
   function select(room: Room, date: string, hour?: number) {
@@ -1067,7 +1015,7 @@ export default function LichPhong({ token }: { token: string }) {
                         colSpan={cell.count}
                         className="lp-day-slot"
                       >
-                        <div className="lp-day-stack">{cell.items.length?cell.items.map(item=><button type="button" className="lp-day-click" key={item.id} title={new Date(item.bat_dau).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})+' → '+new Date(item.ket_thuc).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})} onClick={()=>{const lock=data.khoa.find(k=>k.id===item.id);if(lock)editLock(lock);else setBookingDetail(item.id)}}><span className="lp-booking-pill lp-event-card" style={{background:tone(data.khoa.some(k=>k.id===item.id)?item.trang_thai_phong||'Bị khóa':item.trang_thai_thanh_toan||'Chưa thanh toán',!data.khoa.some(k=>k.id===item.id)),color:contrastText(tone(data.khoa.some(k=>k.id===item.id)?item.trang_thai_phong||'Bị khóa':item.trang_thai_thanh_toan||'Chưa thanh toán',!data.khoa.some(k=>k.id===item.id)))}}><NoiDungLich item={item} lock={data.khoa.some(k=>k.id===item.id)}/></span></button>):<button className="lp-day-click" title="Tạo đơn hoặc khóa lịch" onClick={()=>select(room,cell.date)}/>}</div>
+                        <div className="lp-day-stack">{cell.items.length?cell.items.map(item=><button type="button" className="lp-day-click" key={item.id} title={new Date(item.bat_dau).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})+' → '+new Date(item.ket_thuc).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})} onClick={()=>{const lock=data.khoa.find(k=>k.id===item.id);if(lock){if(!lock.la_ve_sinh)editLock(lock)}else setBookingDetail(item.id)}}><span className="lp-booking-pill lp-event-card" style={{background:tone(data.khoa.some(k=>k.id===item.id)?item.trang_thai_phong||'Bị khóa':item.trang_thai_thanh_toan||'Chưa thanh toán',!data.khoa.some(k=>k.id===item.id)),color:contrastText(tone(data.khoa.some(k=>k.id===item.id)?item.trang_thai_phong||'Bị khóa':item.trang_thai_thanh_toan||'Chưa thanh toán',!data.khoa.some(k=>k.id===item.id)))}}><NoiDungLich item={item} lock={data.khoa.some(k=>k.id===item.id)}/></span></button>):<button className="lp-day-click" title="Tạo đơn hoặc khóa lịch" onClick={()=>select(room,cell.date)}/>}</div>
                       </td>
                     ))
                   ) : (
@@ -1111,6 +1059,7 @@ export default function LichPhong({ token }: { token: string }) {
                             }
                             onClick={() => {
                               const lock = data.khoa.find((k) => k.id === x.id);
+                              if (lock?.la_ve_sinh) return;
                               if (lock) editLock(lock);
                               else setBookingDetail(x.id);
                             }}

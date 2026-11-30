@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import charmyLogo from "../../charmy.svg";
 import BieuTuong, {
   type TenBieuTuong,
 } from "../../dung-chung/giao-dien/BieuTuong";
@@ -75,6 +76,7 @@ export default function ChanTrangKhach({
           ) : (
             <BieuTuong ten="home" size={38} />
           )}
+          <img className="kh-footer-logo" src={charmyLogo} alt="Charmy Homestay" width={48} height={48} style={{objectFit:"contain"}} />
           <h2>{data.tieu_de || name}</h2>
         </div>
         <p>{data.noi_dung}</p>

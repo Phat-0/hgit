@@ -98,6 +98,5 @@ export function docCombo(body: unknown) {
     end: end.toISOString(),
   };
 }
-// Dùng cùng điều kiện cho danh sách tùy chọn và kiểm tra khi ghi đơn.
-export const PHAM_VI_COMBO = `(co.pham_vi='toan_he_thong' OR co.pham_vi='chi_nhanh' AND EXISTS(SELECT 1 FROM public.combo_chi_nhanh cc WHERE cc.combo_id=co.id AND cc.homestay_id=$2) OR co.pham_vi='phong' AND EXISTS(SELECT 1 FROM public.combo_phong cp WHERE cp.combo_id=co.id AND cp.phong_id=$3))`;
+export const PHAM_VI_COMBO = `(co.pham_vi='toan_he_thong' OR co.pham_vi='chi_nhanh' AND EXISTS(SELECT 1 FROM public.pham_vi_combo cc WHERE cc.combo_id=co.id AND cc.homestay_id=$2) OR co.pham_vi='phong' AND EXISTS(SELECT 1 FROM public.pham_vi_combo cp WHERE cp.combo_id=co.id AND cp.phong_id=$3))`;
 export const COMBO_THEO_PHONG = `SELECT co.id FROM public.combo co WHERE co.id=$1 AND ${PHAM_VI_COMBO}`;

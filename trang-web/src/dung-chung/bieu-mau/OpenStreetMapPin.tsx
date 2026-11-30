@@ -58,7 +58,6 @@ export default function OpenStreetMapPin({address,latitude,longitude,onChange}:P
   const next=address.trim();
   if(!next||next===lastAddress.current)return;
   lastAddress.current=next;
-  // Cho nguoi dung nhap xong; tranh goi Nominatim tren tung ky tu.
   const timer=window.setTimeout(()=>{void locate(next,true);},1200);
   return ()=>window.clearTimeout(timer);
  },[address]);

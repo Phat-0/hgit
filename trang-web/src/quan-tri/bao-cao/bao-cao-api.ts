@@ -36,7 +36,7 @@ export type Daily = {
   so_huy: number;
   doanh_thu: string;
   tien_phong: string;
-  tien_dich_vu: string;
+
   tien_giam: string;
 };
 export type Group = {

@@ -59,7 +59,7 @@ UNION ALL SELECT 'phong',count(*) FROM public.phong
 UNION ALL SELECT 'dat_phong',count(*) FROM public.dat_phong
 UNION ALL SELECT 'quy_tac_gia',count(*) FROM public.quy_tac_gia;
 SELECT trang_thai,hinh_thuc_dat,count(*) AS so_don,
-       sum(tien_phong) AS tien_phong,sum(tien_dich_vu) AS tien_dich_vu,
+       sum(tien_phong) AS tien_phong,
        sum(tien_giam) AS tien_giam,sum(tong_tien) AS tong_tien
 FROM public.dat_phong GROUP BY 1,2 ORDER BY 1,2;
 SELECT g.*, (SELECT count(*) FROM public.dat_phong d WHERE d.goi_gia_id=g.id) AS so_don,

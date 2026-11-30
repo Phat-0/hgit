@@ -177,8 +177,6 @@ export function tinhGiaTri(
     }
     return closing(days[days.length - 1]);
   }
-  // Thời gian lưu trú luôn là trung bình mỗi lượt đặt của loại đã chọn.
-  // TB ngày/tuần là trung bình các mức TB theo ngày/tuần có đơn, không chia giờ tổng cho ngày trống.
   if (c.chiSo === "thoi_gian") {
     const buckets = new Map<string, { hours: number; count: number }>();
     for (const r of orders) {

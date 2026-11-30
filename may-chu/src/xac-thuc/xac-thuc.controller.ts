@@ -1,5 +1,7 @@
+import { FileInterceptor } from '@nestjs/platform-express';
+import type { ChatFile } from '../khach-hang/chat-tep.js';
 import {GioiHanTruyCapService} from './gioi-han.service.js';
-import { BadRequestException, Body, Controller, Get, Post, Req, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Post, Put, Req, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
 import type { Request } from 'express';
 import { SupabaseAuthGuard } from './supabase-auth.guard.js';
 import { XacThucService } from './xac-thuc.service.js';
@@ -31,11 +33,6 @@ export class XacThucController {
     return this.xacThucService.dangKy(email, matKhau);
   }
 
-  @Post('dien-thoai/gui-otp')
-  async guiOtpDienThoai(@Req() r:Request,@Body() body:unknown){await this.limiter.limit(r.ip||'unknown','otp',5,600);const phone=(body as {so_dien_thoai?:unknown}|null)?.so_dien_thoai;if(typeof phone!=='string'||!/^\+?[0-9]{9,15}$/.test(phone.trim()))throw new BadRequestException('Số điện thoại phải có 9–15 chữ số');return this.xacThucService.guiOtpDienThoai(phone.trim());}
-
-  @Post('dien-thoai/xac-minh')
-  async xacMinhDienThoai(@Req() r:Request,@Body() body:unknown){await this.limiter.limit(r.ip||'unknown','verify',10,600);const b=body as {so_dien_thoai?:unknown;otp?:unknown}|null;const phone=b?.so_dien_thoai,otp=b?.otp;if(typeof phone!=='string'||!/^\+?[0-9]{9,15}$/.test(phone.trim())||typeof otp!=='string'||!/^\d{4,8}$/.test(otp))throw new BadRequestException('Số điện thoại hoặc mã OTP không hợp lệ');return this.xacThucService.xacMinhOtpDienThoai(phone.trim(),otp);}
 
   @Post('dang-nhap')
   async dangNhap(@Req() req:Request,@Body() body: unknown) {
@@ -49,6 +46,27 @@ export class XacThucController {
     const refresh=(body as {refresh_token?:unknown}|null)?.refresh_token;
     if(typeof refresh!=='string'||refresh.length<10||refresh.length>4096)throw new BadRequestException('Refresh token không hợp lệ');
     return this.xacThucService.lamMoi(refresh);
+  }
+
+  @UseGuards(SupabaseAuthGuard)
+  @Get('ho-so')
+  async profile(@Req() request: Request & { nguoiDung: {id:string; email?:string; phone?:string} }) {
+    const {id, email, phone} = request.nguoiDung;
+    const profile = await this.xacThucService.hoSo(id);
+    return {...profile, email: email || null, dien_thoai_tai_khoan: phone || null};
+  }
+
+  @UseGuards(SupabaseAuthGuard)
+  @Post('ho-so/anh')
+  @UseInterceptors(FileInterceptor('file', {limits: {fileSize: 5 * 1024 * 1024, files: 1}}))
+  uploadAvatar(@Req() request: Request & { nguoiDung: {id:string} }, @UploadedFile() file?: ChatFile) {
+    return this.xacThucService.taiAnhHoSo(request.nguoiDung.id, file);
+  }
+
+  @UseGuards(SupabaseAuthGuard)
+  @Put('ho-so')
+  updateProfile(@Req() request: Request & { nguoiDung: {id:string} }, @Body() body: unknown) {
+    return this.xacThucService.suaHoSo(request.nguoiDung.id, body);
   }
 
   @UseGuards(SupabaseAuthGuard)
