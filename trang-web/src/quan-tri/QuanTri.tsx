@@ -1,11 +1,11 @@
-import charmyLogo from '../charmy.svg';
+import charmyLogo from "../dung-chung/giao-dien/charmy.svg";
 import "../dung-chung/giao-dien/dang-nhap.css";
-import KhachHang from './khach-hang/KhachHang';
-import ThanhToan from './ThanhToan';
-import LichSu from './lich-su/LichSu';
-import VeSinh from './ve-sinh/VeSinh';
+import KhachHang from "./khach-hang/KhachHang";
+import ThanhToan from "./ThanhToan";
+import LichSu from "./lich-su/LichSu";
+import VeSinh from "./ve-sinh/VeSinh";
 import Chatbot from "./chatbot/Chatbot";
-import BieuTuong, {type TenBieuTuong} from "../dung-chung/giao-dien/BieuTuong";
+import BieuTuong, { type TenBieuTuong } from "../dung-chung/giao-dien/BieuTuong";
 import { useBamNgoai } from "../dung-chung/bieu-mau/lua-chon-noi";
 import TongQuan from "./tong-quan/TongQuan";
 import BaoCao from "./bao-cao/BaoCao";
@@ -34,8 +34,7 @@ type SavedSession = { refresh_token: string; email: string; remember: boolean };
 const SESSION_KEY = "homestay_admin_session";
 function stored(): SavedSession | null {
   try {
-    const raw =
-      localStorage.getItem(SESSION_KEY) || sessionStorage.getItem(SESSION_KEY);
+    const raw = localStorage.getItem(SESSION_KEY) || sessionStorage.getItem(SESSION_KEY);
     return raw ? (JSON.parse(raw) as SavedSession) : null;
   } catch {
     return null;
@@ -44,10 +43,7 @@ function stored(): SavedSession | null {
 function persist(x: SavedSession) {
   sessionStorage.removeItem(SESSION_KEY);
   localStorage.removeItem(SESSION_KEY);
-  (x.remember ? localStorage : sessionStorage).setItem(
-    SESSION_KEY,
-    JSON.stringify(x),
-  );
+  (x.remember ? localStorage : sessionStorage).setItem(SESSION_KEY, JSON.stringify(x));
 }
 function clearSaved() {
   sessionStorage.removeItem(SESSION_KEY);
@@ -73,32 +69,45 @@ type Muc =
   | "bao-cao"
   | "thong-tin"
   | "tin-nhan";
-const danhMuc: { id: Muc; nhan: string; icon: string }[] = [
+const danhMuc: { id: Muc; nhan: string; icon: TenBieuTuong }[] = [
   { id: "tong-quan", nhan: "Tổng quan", icon: "grid" },
   { id: "lich", nhan: "Lịch", icon: "calendar" },
   { id: "chi-nhanh", nhan: "Chi nhánh", icon: "building" },
   { id: "phong", nhan: "Phòng", icon: "bed" },
-  { id: "loai-phong", nhan: "Loại phòng", icon: "building" },
+  { id: "loai-phong", nhan: "Loại phòng", icon: "layers" },
   { id: "goi-combo", nhan: "Combo", icon: "gift" },
-  { id: "dat-phong", nhan: "Đơn đặt phòng", icon: "calendar" },
+  { id: "dat-phong", nhan: "Đơn đặt phòng", icon: "clipboard" },
   { id: "trang-chu", nhan: "Trang chủ", icon: "home" },
-  { id:"khach-hang",nhan:"Khách hàng",icon:"users" },
-  { id:"lich-su",nhan:"Lịch sử",icon:"calendar" },
-  { id:"thanh-toan",nhan:"Thanh toán",icon:"cart" },
-  { id:"ve-sinh",nhan:"Vệ sinh",icon:"bed" },
-  { id: "chatbot", nhan: "Chatbot AI", icon: "message" },
-  { id: "nhan-vien", nhan: "Nhân viên", icon: "users" },
+  { id: "khach-hang", nhan: "Khách hàng", icon: "users" },
+  { id: "nhan-vien", nhan: "Nhân viên", icon: "badge" },
+  { id: "lich-su", nhan: "Lịch sử", icon: "history" },
+  { id: "thanh-toan", nhan: "Thanh toán", icon: "wallet" },
+  { id: "ve-sinh", nhan: "Vệ sinh", icon: "sparkles" },
+  { id: "chatbot", nhan: "Chatbot AI", icon: "robot" },
   { id: "tin-nhan", nhan: "Tin nhắn", icon: "message" },
   { id: "danh-gia", nhan: "Đánh giá", icon: "star" },
   { id: "bao-cao", nhan: "Báo cáo thống kê", icon: "chart" },
-  { id: "thong-tin", nhan: "Thông tin cá nhân", icon: "users" },
+  { id: "thong-tin", nhan: "Thông tin cá nhân", icon: "user" },
 ];
-async function api<T>(
-  url: string,
-  method = "GET",
-  body?: unknown,
-  token?: string,
-): Promise<T> {
+function mucTuDiaChi(): string {
+  return window.location.pathname.split("/")[2] || "tong-quan";
+}
+
+function mucDuocPhep(trang: string[]): Muc {
+  const requested = mucTuDiaChi();
+  if (requested === "thong-tin" || trang.includes(requested)) return requested as Muc;
+  return (trang.includes("tong-quan") ? "tong-quan" : trang[0] || "thong-tin") as Muc;
+}
+
+function capNhatDiaChi(muc: Muc, replace = false) {
+  const path = "/quan-tri/" + muc;
+  if (window.location.pathname === path) return;
+  const url = path + window.location.search + window.location.hash;
+  if (replace) window.history.replaceState(null, "", url);
+  else window.history.pushState(null, "", url);
+}
+
+async function api<T>(url: string, method = "GET", body?: unknown, token?: string): Promise<T> {
   const response = await fetch("/api" + url, {
     method,
     headers: {
@@ -121,12 +130,17 @@ async function api<T>(
 export default function QuanTri() {
   const [remember, setRemember] = useState(false);
   const [restoring, setRestoring] = useState(!!stored());
-  const [cheDo, setCheDo] = useState<"dang-nhap" | "dang-ky">("dang-nhap");
   const [email, setEmail] = useState("");
   const [matKhau, setMatKhau] = useState("");
   const [roleName, setRoleName] = useState("Nhân viên");
   const [token, setToken] = useState("");
   const [taiKhoan, setTaiKhoan] = useState("");
+  const [profile, setProfile] = useState<{
+    ho_ten?: string;
+    email?: string;
+    so_dien_thoai?: string;
+  } | null>(null);
+  const [profileError, setProfileError] = useState("");
   const [permissions, setPermissions] = useState<string[]>([]);
   const [linked, setLinked] = useState<{
     tu_ngay?: string;
@@ -138,11 +152,16 @@ export default function QuanTri() {
     return window.dispatchEvent(new Event("homestay:truoc-chuyen-trang", { cancelable: true }));
   }
   function go(page: string, filter: typeof linked = {}) {
-    if (!permissions.includes(page)) {
+    if (page !== "thong-tin" && !permissions.includes(page)) {
       setThongBao("Bạn chưa được cấp quyền vào mục này");
       return;
     }
+    if (page === muc && !Object.keys(filter).length) {
+      setMenuMo(false);
+      return;
+    }
     if (!choPhepRoiTrang()) return;
+    capNhatDiaChi(page as Muc);
     setLinked(filter);
     setNavRevision((v) => v + 1);
     setMuc(page as Muc);
@@ -156,9 +175,37 @@ export default function QuanTri() {
   const [hoSoMo, setHoSoMo] = useState(false);
   const [timMo, setTimMo] = useState(false);
   const [tim, setTim] = useState("");
+  useEffect(() => {
+    if (!token) return;
+    const restorePage = () => {
+      const target = mucDuocPhep(permissions);
+      if (target !== muc && !choPhepRoiTrang()) {
+        capNhatDiaChi(muc, true);
+        return;
+      }
+      capNhatDiaChi(target, true);
+      setLinked({});
+      setMuc(target);
+      setMenuMo(false);
+    };
+    window.addEventListener("popstate", restorePage);
+    return () => window.removeEventListener("popstate", restorePage);
+  }, [token, permissions, muc]);
+  useEffect(() => {
+    if (!token || muc !== "thong-tin") return;
+    let active = true;
+    setProfileError("");
+    void api<NonNullable<typeof profile>>("/xac-thuc/ho-so", "GET", undefined, token)
+      .then((value) => { if (active) setProfile(value); })
+      .catch(() => { if (active) setProfileError("Không tải được hồ sơ"); });
+    return () => { active = false; };
+  }, [token, muc]);
   useBamNgoai(menuMo, ".qt-sidebar,.qt-mobile-menu", () => setMenuMo(false));
   useBamNgoai(hoSoMo, ".qt-profile-wrap", () => setHoSoMo(false));
-  useBamNgoai(timMo, ".qt-header-search-group", () => { setTimMo(false); setTim(""); });
+  useBamNgoai(timMo, ".qt-header-search-group", () => {
+    setTimMo(false);
+    setTim("");
+  });
   useEffect(() => {
     let active = true;
     const saved = stored();
@@ -189,17 +236,13 @@ export default function QuanTri() {
         setTaiKhoan(login.nguoi_dung.email);
         setPermissions(access.trang);
         setRoleName(access.vai_tro || "Nhân viên");
-        setMuc(
-          (access.trang.includes("tong-quan")
-            ? "tong-quan"
-            : access.trang[0]) as Muc,
-        );
+        const target = mucDuocPhep(access.trang);
+      setMuc(target);
+      capNhatDiaChi(target, true);
       } catch {
         if (active) {
           clearSaved();
-          setThongBao(
-            "Phiên đăng nhập đã hết hạn hoặc không thể kết nối. Vui lòng đăng nhập lại.",
-          );
+          setThongBao("Phiên đăng nhập đã hết hạn hoặc không thể kết nối. Vui lòng đăng nhập lại.");
         }
       } finally {
         if (active) setRestoring(false);
@@ -228,8 +271,7 @@ export default function QuanTri() {
             remember: saved.remember,
           });
           setToken(next.access_token);
-        } catch {
-        }
+        } catch {}
       },
       40 * 60 * 1000,
     );
@@ -243,40 +285,30 @@ export default function QuanTri() {
     setDangXuLy(true);
     setThongBao("");
     try {
-      if (cheDo === "dang-ky") {
-        await api("/xac-thuc/dang-ky", "POST", { email, matKhau });
-        setThongBao(
-          "Đã gửi yêu cầu đăng ký. Hãy xác nhận email. Tài khoản mới không tự động có quyền quản trị.",
-        );
-        setCheDo("dang-nhap");
-      } else {
-        const login = await api<Login>("/xac-thuc/dang-nhap", "POST", {
-          email,
-          matKhau,
-        });
-        const access = await api<{ trang: string[]; vai_tro: string }>(
-          "/quan-tri/toi",
-          "GET",
-          undefined,
-          login.access_token,
-        );
+      const login = await api<Login>("/xac-thuc/dang-nhap", "POST", {
+        email,
+        matKhau,
+      });
+      const access = await api<{ trang: string[]; vai_tro: string }>(
+        "/quan-tri/toi",
+        "GET",
+        undefined,
+        login.access_token,
+      );
 
-        persist({
-          refresh_token: login.refresh_token,
-          email: login.nguoi_dung.email,
-          remember,
-        });
-        setToken(login.access_token);
-        setTaiKhoan(login.nguoi_dung.email);
-        setPermissions(access.trang);
-        setRoleName(access.vai_tro || "Nhân viên");
-        setMuc(
-          (access.trang.includes("tong-quan")
-            ? "tong-quan"
-            : access.trang[0]) as Muc,
-        );
-        setMatKhau("");
-      }
+      persist({
+        refresh_token: login.refresh_token,
+        email: login.nguoi_dung.email,
+        remember,
+      });
+      setToken(login.access_token);
+      setTaiKhoan(login.nguoi_dung.email);
+      setPermissions(access.trang);
+      setRoleName(access.vai_tro || "Nhân viên");
+      const target = mucDuocPhep(access.trang);
+        setMuc(target);
+        capNhatDiaChi(target, true);
+      setMatKhau("");
     } catch (e) {
       setThongBao(e instanceof Error ? e.message : "Có lỗi xảy ra");
     } finally {
@@ -300,13 +332,19 @@ export default function QuanTri() {
     </main>
   ) : !token ? (
     <main className="admin-shell admin-login-simple">
-      <a href="/" className="admin-login-home" aria-label="Về trang chủ"><BieuTuong ten="home" size={22} /></a>
+      <a href="/" className="admin-login-home" aria-label="Về trang chủ">
+        <BieuTuong ten="home" size={22} />
+      </a>
       <section className="admin-auth">
         <form className="panel admin-form" onSubmit={xuLy}>
-          <img src={charmyLogo} alt="Charmy Homestay" width={96} height={96} style={{objectFit:"contain", display:"block", margin:"0 auto"}} />
-          <h2 className="auth-visually-hidden">
-            {cheDo === "dang-nhap" ? "Đăng nhập quản lý" : "Đăng ký tài khoản"}
-          </h2>
+          <img
+            src={charmyLogo}
+            alt="Charmy Homestay"
+            width={96}
+            height={96}
+            style={{ objectFit: "contain", display: "block", margin: "0 auto" }}
+          />
+          <h2>Đăng nhập quản trị</h2>
           <label>
             Email
             <input
@@ -324,9 +362,7 @@ export default function QuanTri() {
               required
               minLength={8}
               maxLength={128}
-              autoComplete={
-                cheDo === "dang-ky" ? "new-password" : "current-password"
-              }
+              autoComplete="current-password"
               value={matKhau}
               onChange={(e) => setMatKhau(e.target.value)}
             />
@@ -340,25 +376,9 @@ export default function QuanTri() {
             Ghi nhớ đăng nhập
           </label>
           <div className="admin-form-actions">
-          <button className="full" disabled={dangXuLy}>
-            {dangXuLy
-              ? "Đang xử lý..."
-              : cheDo === "dang-nhap"
-                ? "Đăng nhập"
-                : "Đăng ký"}
-          </button>
-          <button
-            className="admin-switch"
-            type="button"
-            onClick={() => {
-              setCheDo(cheDo === "dang-nhap" ? "dang-ky" : "dang-nhap");
-              setThongBao("");
-            }}
-          >
-            {cheDo === "dang-nhap"
-              ? "Tạo tài khoản"
-              : "Quay lại đăng nhập"}
-          </button>
+            <button className="full" disabled={dangXuLy}>
+              {dangXuLy ? "Đang đăng nhập…" : "Đăng nhập"}
+            </button>
           </div>
           {thongBao && (
             <p role="status" className="admin-message">
@@ -372,7 +392,13 @@ export default function QuanTri() {
     <div className={"qt-layout " + (sidebarHidden ? "qt-sidebar-hidden" : "")}>
       <aside className={"qt-sidebar " + (menuMo ? "qt-sidebar-open" : "")}>
         <div className="qt-logo">
-          <img src={charmyLogo} alt="Charmy Homestay" width={47} height={47} style={{objectFit:"contain", flexShrink:0}} />
+          <img
+            src={charmyLogo}
+            alt="Charmy Homestay"
+            width={47}
+            height={47}
+            style={{ objectFit: "contain", flexShrink: 0 }}
+          />
           <span>Charmy</span>
         </div>
         <button
@@ -382,21 +408,20 @@ export default function QuanTri() {
           aria-label={sidebarHidden ? "Mở rộng thanh bên" : "Thu gọn thanh bên"}
           onClick={() => setSidebarHidden((v) => !v)}
         >
-          <span style={{display:"flex",transform:sidebarHidden?undefined:"rotate(180deg)"}}><BieuTuong ten="chevron" size={16}/></span>
+          <span
+            style={{ display: "flex", transform: sidebarHidden ? undefined : "rotate(180deg)" }}
+          >
+            <BieuTuong ten="chevron" size={16} />
+          </span>
         </button>
         <div className="qt-menu-scroll">
           {danhMuc
-            .filter(
-              (item) =>
-                item.id !== "thong-tin" && permissions.includes(item.id),
-            )
+            .filter((item) => item.id !== "thong-tin" && permissions.includes(item.id))
             .map((item) => (
               <button
                 type="button"
                 key={item.id}
-                className={
-                  "qt-nav-item " + (muc === item.id ? "qt-nav-active" : "")
-                }
+                className={"qt-nav-item " + (muc === item.id ? "qt-nav-active" : "")}
                 title={sidebarHidden ? item.nhan : undefined}
                 aria-label={item.nhan}
                 onClick={() => {
@@ -405,9 +430,13 @@ export default function QuanTri() {
                   setThongBao("");
                 }}
               >
-                <span className="qt-nav-icon"><BieuTuong ten={item.icon as TenBieuTuong}/></span>
+                <span className="qt-nav-icon">
+                  <BieuTuong ten={item.icon} />
+                </span>
                 <span>{item.nhan}</span>
-                <span className="qt-nav-arrow">›</span>
+                <span className="qt-nav-arrow">
+                  <BieuTuong ten="chevron" size={14} />
+                </span>
               </button>
             ))}
         </div>
@@ -420,14 +449,23 @@ export default function QuanTri() {
               aria-expanded={hoSoMo}
               onClick={() => setHoSoMo(!hoSoMo)}
             >
-              <span className="qt-avatar">
-                {taiKhoan.slice(0, 1).toUpperCase()}
-              </span>
+              <span className="qt-avatar">{taiKhoan.slice(0, 1).toUpperCase()}</span>
               <span className="qt-profile-name" title={roleName}>
                 {roleName}
               </span>
-              <span className="qt-profile-chevron" style={{ display: "grid", placeItems: "center", marginInlineStart: "auto", marginInlineEnd: 6, flex: "0 0 16px" }}>
-                <span style={{ display: "flex", transform: `rotate(${hoSoMo ? -90 : 90}deg)` }}><BieuTuong ten="chevron" size={16} /></span>
+              <span
+                className="qt-profile-chevron"
+                style={{
+                  display: "grid",
+                  placeItems: "center",
+                  marginInlineStart: "auto",
+                  marginInlineEnd: 6,
+                  flex: "0 0 16px",
+                }}
+              >
+                <span style={{ display: "flex", transform: `rotate(${hoSoMo ? -90 : 90}deg)` }}>
+                  <BieuTuong ten="chevron" size={16} />
+                </span>
               </span>
             </button>
             {hoSoMo && (
@@ -444,21 +482,11 @@ export default function QuanTri() {
                   <button
                     role="menuitem"
                     onClick={() => {
-                      if (!choPhepRoiTrang()) return;
-                      setMuc("thong-tin");
+                      go("thong-tin");
                       setHoSoMo(false);
                     }}
                   >
-                    ♙ <span>Thông tin cá nhân</span>
-                  </button>
-                  <button
-                    role="menuitem"
-                    onClick={() => {
-                      go("danh-gia");
-                      setHoSoMo(false);
-                    }}
-                  >
-                    ★ <span>Đánh giá</span>
+                    <BieuTuong ten="user" size={17} /> <span>Thông tin cá nhân</span>
                   </button>
                   <div className="qt-profile-divider" />
                   <button
@@ -469,7 +497,7 @@ export default function QuanTri() {
                       thoat();
                     }}
                   >
-                    ↪ <span>Đăng xuất</span>
+                    <BieuTuong ten="logout" size={17} /> <span>Đăng xuất</span>
                   </button>
                 </div>
               </>
@@ -478,35 +506,22 @@ export default function QuanTri() {
         </div>
       </aside>
       {menuMo && (
-        <button
-          className="qt-overlay"
-          aria-label="Đóng menu"
-          onClick={() => setMenuMo(false)}
-        />
+        <button className="qt-overlay" aria-label="Đóng menu" onClick={() => setMenuMo(false)} />
       )}
       <div className="qt-workspace">
-        <div className="qt-topbar">
+        <div className={"qt-topbar" + (muc === "tong-quan" ? "" : " qt-topbar-compact")}>
           <div className="qt-header-search-row">
-            {muc !== "bao-cao" && (
-              <h1 className="qt-page-title">
-                {muc === "tong-quan"
-                  ? "Bảng điều khiển"
-                  : danhMuc.find((x) => x.id === muc)?.nhan}
-              </h1>
-            )}
+            {muc === "tong-quan" && <h1 className="qt-page-title">Bảng điều khiển</h1>}
             <button
               className="qt-mobile-menu"
               onClick={() => setMenuMo(!menuMo)}
               aria-label="Mở menu"
             >
-              <BieuTuong ten="menu"/>
+              <BieuTuong ten="menu" />
             </button>
             {muc === "tong-quan" && (
               <div
-                className={
-                  "qt-header-search-group " +
-                  (timMo ? "qt-search-expanded" : "")
-                }
+                className={"qt-header-search-group " + (timMo ? "qt-search-expanded" : "")}
                 role="search"
               >
                 <button
@@ -536,9 +551,7 @@ export default function QuanTri() {
                         }
                         if (e.key === "Enter") {
                           const x = danhMuc.find((x) =>
-                            x.nhan
-                              .toLowerCase()
-                              .includes(tim.trim().toLowerCase()),
+                            x.nhan.toLowerCase().includes(tim.trim().toLowerCase()),
                           );
                           if (x && tim.trim()) {
                             go(x.id);
@@ -554,21 +567,33 @@ export default function QuanTri() {
             )}
           </div>
           <div className="qt-top-actions">
-            {(permissions.includes("dat-phong")||permissions.includes("ve-sinh")) && <ThongBaoDon token={token} onVeSinh={()=>go("ve-sinh")} onBooking={id=>go("dat-phong",{don_id:id})} />}
+            {(permissions.includes("dat-phong") || permissions.includes("ve-sinh")) && (
+              <>
+                <ThongBaoDon
+                  token={token}
+                  onVeSinh={() => go("ve-sinh")}
+                  onBooking={(id) => go("dat-phong", { don_id: id })}
+                />
+              </>
+            )}
             {permissions.includes("tin-nhan") && <HoTroNoiBo token={token} />}
           </div>
         </div>
-        <main
-          className={
-            "qt-content " + (muc === "tin-nhan" ? "qt-content-chat" : "")
-          }
-        >
+        <main className={"qt-content " + (muc === "tin-nhan" ? "qt-content-chat" : "")}>
           {thongBao && (
             <div className="qt-alert" role="status">
               {thongBao}
             </div>
           )}
-          {muc === "thanh-toan" ? <ThanhToan token={token}/> : muc === "khach-hang" ? <KhachHang token={token}/> : muc === "lich-su" ? <LichSu token={token}/> : muc === "ve-sinh" ? <VeSinh token={token}/> : muc === "chatbot" ? (
+          {muc === "thanh-toan" ? (
+            <ThanhToan token={token} />
+          ) : muc === "khach-hang" ? (
+            <KhachHang token={token} />
+          ) : muc === "lich-su" ? (
+            <LichSu token={token} />
+          ) : muc === "ve-sinh" ? (
+            <VeSinh token={token} />
+          ) : muc === "chatbot" ? (
             <Chatbot token={token} />
           ) : muc === "trang-chu" ? (
             <TrangChuQuanTri token={token} />
@@ -587,9 +612,7 @@ export default function QuanTri() {
               initialId={linked.don_id}
               onOpenChat={(thread) => {
                 go("tin-nhan");
-                window.dispatchEvent(
-                  new CustomEvent("homestay:mo-chat", { detail: thread }),
-                );
+                window.dispatchEvent(new CustomEvent("homestay:mo-chat", { detail: thread }));
               }}
             />
           ) : muc === "loai-phong" ? (
@@ -599,39 +622,43 @@ export default function QuanTri() {
           ) : muc === "tong-quan" ? (
             <TongQuan key={navRevision} token={token} onGo={go} />
           ) : muc === "bao-cao" ? (
-            <BaoCao
-              key={navRevision}
-              token={token}
-              initial={linked}
-              onGo={go}
-            />
+            <BaoCao key={navRevision} token={token} initial={linked} onGo={go} />
           ) : muc === "danh-gia" ? (
             <DanhGia key={navRevision} token={token} initial={linked} />
           ) : (
             <section className="qt-placeholder">
               <div className="qt-placeholder-icon">
-                <BieuTuong ten={(danhMuc.find((x) => x.id === muc)?.icon || "grid") as TenBieuTuong} size={28}/>
+                <BieuTuong ten={danhMuc.find((x) => x.id === muc)?.icon || "grid"} size={28} />
               </div>
               <h2>{danhMuc.find((x) => x.id === muc)?.nhan}</h2>
               {muc === "thong-tin" ? (
-                <p>
-                  Tài khoản đăng nhập: <strong>{taiKhoan}</strong>. Các chức
-                  năng cập nhật hồ sơ sẽ được triển khai sau.
-                </p>
-              ) : (
-                <p>
-                  Giao diện chức năng đã được bố trí trong menu. Các thao tác
-                  quản lý dữ liệu của mục này chưa được triển khai; sẽ kết nối
-                  API bảo vệ quyền quản trị ở bước tiếp theo.
-                </p>
-              )}
-              <button onClick={() => setMuc("tong-quan")}>
-                ← Trở về tổng quan
-              </button>
+                <div className="qt-profile-card">
+                  <div className="qt-profile-identity">
+                    <span className="qt-profile-mark">
+                      <BieuTuong ten="user" size={24} />
+                    </span>
+                    <div>
+                      <strong>{profile?.ho_ten || taiKhoan}</strong>
+                      <span>{roleName}</span>
+                    </div>
+                  </div>
+                  <dl>
+                    <div>
+                      <dt>Email</dt>
+                      <dd>{profile?.email || taiKhoan}</dd>
+                    </div>
+                    <div>
+                      <dt>Số điện thoại</dt>
+                      <dd>{profile?.so_dien_thoai || "Chưa cập nhật"}</dd>
+                    </div>
+                  </dl>
+                  {profileError && <p role="alert">{profileError}</p>}
+                </div>
+              ) : null}
+              <button onClick={() => go(permissions.includes("tong-quan") ? "tong-quan" : permissions[0] || "thong-tin")}>← Trở về tổng quan</button>
             </section>
           )}
         </main>
-        <footer className="qt-footer"><span>HomeStay · Quản trị</span><a href="/">Xem trang khách</a></footer>
         {permissions.includes("tin-nhan") && (
           <TroChuyen token={token} inline={muc === "tin-nhan"} admin />
         )}

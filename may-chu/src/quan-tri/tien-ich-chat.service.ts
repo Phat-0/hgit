@@ -24,7 +24,7 @@ export class TienIchChatService {
     if (!UUID.test(id)) throw new BadRequestException('Mã không hợp lệ');
   }
   async templates(uid: string) {
-    await this.admin.kiemTraTrang(uid,'tin-nhan');
+    await this.admin.kiemTraTrang(uid, 'tin-nhan');
     const c = await this.db();
     try {
       return {
@@ -44,7 +44,7 @@ export class TienIchChatService {
     }
   }
   async saveTemplate(uid: string, id: string | undefined, body: unknown) {
-    await this.admin.kiemTraTrang(uid,'tin-nhan');
+    await this.admin.kiemTraTrang(uid, 'tin-nhan');
     if (id) this.id(id);
     if (!body || typeof body !== 'object' || Array.isArray(body))
       throw new BadRequestException('Dữ liệu không hợp lệ');
@@ -126,7 +126,7 @@ export class TienIchChatService {
     }
   }
   async reorder(uid: string, body: unknown) {
-    await this.admin.kiemTraTrang(uid,'tin-nhan');
+    await this.admin.kiemTraTrang(uid, 'tin-nhan');
     const ids = (body as { ids?: unknown } | null)?.ids;
     if (
       !Array.isArray(ids) ||
@@ -168,7 +168,7 @@ export class TienIchChatService {
     }
   }
   async deleteTemplate(uid: string, id: string) {
-    await this.admin.kiemTraTrang(uid,'tin-nhan');
+    await this.admin.kiemTraTrang(uid, 'tin-nhan');
     this.id(id);
     const c = await this.db();
     try {
@@ -194,7 +194,7 @@ export class TienIchChatService {
     }
   }
   async notifications(uid: string, filter = '', offset = 0) {
-    await this.admin.kiemTraTrang(uid,'dat-phong|ve-sinh');
+    await this.admin.kiemTraTrang(uid, 'dat-phong|ve-sinh');
     if (
       !['', 'Đơn mới', 'Đơn hủy', 'Sắp trả phòng'].includes(filter) ||
       !Number.isInteger(offset) ||
@@ -204,11 +204,18 @@ export class TienIchChatService {
       throw new BadRequestException('Bộ lọc không hợp lệ');
     const c = await this.db();
     try {
-      const base = "nguoi_dung_id=$1 AND loai IN ('Đơn mới','Đơn hủy','Sắp trả phòng')";
+      const base =
+        "nguoi_dung_id=$1 AND loai IN ('Đơn mới','Đơn hủy','Sắp trả phòng')";
       const list = await c.query(
-        'SELECT * FROM public.thong_bao WHERE ' +
-          base +
-          " AND ($2='' OR loai=$2) ORDER BY ngay_tao DESC,id DESC LIMIT 40 OFFSET $3",
+        `SELECT n.*, CASE WHEN n.loai IN ('Đơn mới','Đơn hủy') THEN n.loai ELSE n.tieu_de END AS tieu_de,
+          CASE WHEN n.loai IN ('Đơn mới','Đơn hủy') AND d.id IS NOT NULL THEN
+          concat(p.ten_phong,' · ',d.ten_don,' · ',to_char(d.nhan_phong_luc AT TIME ZONE 'Asia/Ho_Chi_Minh','DD/MM HH24:MI'),
+            ' – ',to_char(d.tra_phong_luc AT TIME ZONE 'Asia/Ho_Chi_Minh','DD/MM HH24:MI'))
+          ELSE n.noi_dung END AS noi_dung
+          FROM public.thong_bao n LEFT JOIN public.dat_phong d ON n.loai IN ('Đơn mới','Đơn hủy') AND d.id::text=n.du_lieu->>'dat_phong_id'
+          LEFT JOIN public.phong p ON p.id=d.phong_id
+          WHERE n.nguoi_dung_id=$1 AND n.loai IN ('Đơn mới','Đơn hủy','Sắp trả phòng')
+            AND ($2='' OR n.loai=$2) ORDER BY n.ngay_tao DESC,n.id DESC LIMIT 40 OFFSET $3`,
         [uid, filter, offset],
       );
       const count = await c.query(
@@ -216,15 +223,35 @@ export class TienIchChatService {
           base,
         [uid, filter],
       );
-      const ids=list.rows.filter(n=>n.loai==='Sắp trả phòng').map(n=>String(n.du_lieu?.cong_viec_id||''));
-      const jobs=ids.length?(await c.query("SELECT v.id,v.trang_thai,p.ma_phong,coalesce(d.da_tra_phong_luc,d.tra_phong_luc,v.han_hoan_thanh) AS tra_phong_luc,d.trang_thai AS trang_thai_don,(d.trang_thai='Đã trả phòng' AND v.trang_thai NOT IN ('Hoàn thành','Đã hủy')) AS co_the_hoan_thanh FROM public.cong_viec_ve_sinh v JOIN public.phong p ON p.id=v.phong_id LEFT JOIN public.dat_phong d ON d.id=v.dat_phong_id WHERE v.id::text=ANY($1::text[]) AND EXISTS(SELECT 1 FROM public.nguoi_dung_vai_tro nv JOIN public.vai_tro r ON r.id=nv.vai_tro_id WHERE nv.nguoi_dung_id=$2 AND nv.ngay_thu_hoi IS NULL AND r.ma_vai_tro<>'Khách hàng')",[ids,uid])).rows:[];
-      return { thong_bao: list.rows.map(n=>n.loai==='Sắp trả phòng'?{...n,ve_sinh:jobs.find(v=>v.id===n.du_lieu?.cong_viec_id)||null}:n), ...count.rows[0] };
+      const ids = list.rows
+        .filter((n) => n.loai === 'Sắp trả phòng')
+        .map((n) => String(n.du_lieu?.cong_viec_id || ''));
+      const jobs = ids.length
+        ? (
+            await c.query(
+              "SELECT v.id,v.trang_thai,p.ma_phong,p.ten_phong,coalesce(d.da_tra_phong_luc,d.tra_phong_luc,v.han_hoan_thanh) AS tra_phong_luc,d.trang_thai AS trang_thai_don,(d.trang_thai='Đã trả phòng' AND v.trang_thai NOT IN ('Hoàn thành','Đã hủy')) AS co_the_hoan_thanh FROM public.cong_viec_ve_sinh v JOIN public.phong p ON p.id=v.phong_id LEFT JOIN public.dat_phong d ON d.id=v.dat_phong_id WHERE v.id::text=ANY($1::text[]) AND EXISTS(SELECT 1 FROM public.nguoi_dung_vai_tro nv JOIN public.vai_tro r ON r.id=nv.vai_tro_id WHERE nv.nguoi_dung_id=$2 AND nv.ngay_thu_hoi IS NULL AND r.ma_vai_tro<>'Khách hàng')",
+              [ids, uid],
+            )
+          ).rows
+        : [];
+      return {
+        thong_bao: list.rows.map((n) =>
+          n.loai === 'Sắp trả phòng'
+            ? {
+                ...n,
+                ve_sinh:
+                  jobs.find((v) => v.id === n.du_lieu?.cong_viec_id) || null,
+              }
+            : n,
+        ),
+        ...count.rows[0],
+      };
     } finally {
       await c.end();
     }
   }
   async readNotification(uid: string, id?: string) {
-    await this.admin.kiemTraTrang(uid,'dat-phong|ve-sinh');
+    await this.admin.kiemTraTrang(uid, 'dat-phong|ve-sinh');
     if (id) this.id(id);
     const c = await this.db();
     try {

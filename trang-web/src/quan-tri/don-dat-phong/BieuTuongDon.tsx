@@ -1,7 +1,7 @@
 export default function BieuTuongDon({
   kind,
 }: {
-  kind: "chat" | "image" | "edit" | "delete";
+  kind: "chat" | "image" | "edit" | "delete" | "cancel";
 }) {
   return (
     <svg
@@ -29,6 +29,11 @@ export default function BieuTuongDon({
       ) : kind === "edit" ? (
         <>
           <path d="m4 16 12-12 4 4L8 20H4v-4ZM14 6l4 4" />
+        </>
+      ) : kind === "cancel" ? (
+        <>
+          <circle cx="12" cy="12" r="9" />
+          <path d="m9 9 6 6m0-6-6 6" />
         </>
       ) : (
         <>

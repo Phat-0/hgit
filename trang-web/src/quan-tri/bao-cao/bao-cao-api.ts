@@ -90,6 +90,7 @@ export type Review = {
   trang_thai?: string;
 };
 export type Overview = Report & {
+  luot_dat_huy?: Pick<Group, "ten" | "so_don" | "so_huy">[];
   tong_homestay: number;
   tong_phong: number;
   tong_dat_phong: number;

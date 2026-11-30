@@ -1,1 +1,316 @@
-.cv-tabs{display:flex;gap:6px;margin-bottom:16px}.cv-tabs button{padding:8px 16px;border:1px solid #e0d5e9;border-radius:8px;background:white;color:#67437d;font:inherit;font-size:13px;cursor:pointer}.cv-tabs button[aria-selected=true]{background:#eee6f4;border-color:#a789bc}.combo-page .cm-header{display:flex;flex-wrap:wrap;align-items:center;gap:12px}.combo-page .cm-header>h1{width:100%;flex-basis:100%}.combo-page .cm-header .cm-tools{flex:1 1 600px;display:flex;flex-wrap:wrap;max-width:100%;gap:8px;overflow:visible}.combo-page .cm-header .cm-tools>select{flex:0 1 160px;width:160px;min-width:120px;max-width:100%;margin:0}.combo-page .cm-header .cm-tools>.lp-range-control{flex:0 1 auto;max-width:100%;margin:0}.combo-page .cm-header .cm-search{flex:0 1 165px;width:165px;min-width:120px;margin:0}.combo-page .cm-header .cm-search input{width:100%;max-width:100%;min-width:0}.combo-page .cm-header .cm-list-actions{display:flex;flex-wrap:wrap;gap:8px;max-width:100%;margin:0}.combo-page .cm-header>.cm-primary{flex-shrink:0;margin:0}.combo-page .cm-tools .lp-range-button{max-width:100%;white-space:normal}@media(max-width:650px){.combo-page .cm-header .cm-tools{flex-basis:100%}.combo-page .cm-header .cm-tools>select{flex:1 1 130px}.combo-page .cm-header .cm-search{flex:1 1 140px}.combo-page .cm-header .cm-tools>.lp-range-control{flex:1 1 160px}}
+.cv-tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+.cv-tabs button {
+  padding: 8px 16px;
+  border: 1px solid #e0d5e9;
+  border-radius: 8px;
+  background: white;
+  color: #67437d;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.cv-tabs button[aria-selected="true"] {
+  background: #eee6f4;
+  border-color: #a789bc;
+}
+.combo-page .cm-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.combo-page .cm-header > h1 {
+  width: 100%;
+  flex-basis: 100%;
+}
+.combo-page .cm-header .cm-tools {
+  flex: 1 1 600px;
+  display: flex;
+  flex-wrap: wrap;
+  max-width: 100%;
+  gap: 8px;
+  overflow: visible;
+}
+.combo-page .cm-header .cm-tools > select {
+  flex: 0 1 160px;
+  width: 160px;
+  min-width: 120px;
+  max-width: 100%;
+  margin: 0;
+}
+.combo-page .cm-header .cm-tools > .lp-range-control {
+  flex: 0 1 auto;
+  max-width: 100%;
+  margin: 0;
+}
+.combo-page .cm-header .cm-search {
+  flex: 0 1 165px;
+  width: 165px;
+  min-width: 120px;
+  margin: 0;
+}
+.combo-page .cm-header .cm-search input {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+.combo-page .cm-header .cm-list-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: 100%;
+  margin: 0;
+}
+.combo-page .cm-header > .cm-primary {
+  flex-shrink: 0;
+  margin: 0;
+}
+.combo-page .cm-tools .lp-range-button {
+  max-width: 100%;
+  white-space: normal;
+}
+@media (max-width: 650px) {
+  .combo-page .cm-header .cm-tools {
+    flex-basis: 100%;
+  }
+  .combo-page .cm-header .cm-tools > select {
+    flex: 1 1 130px;
+  }
+  .combo-page .cm-header .cm-search {
+    flex: 1 1 140px;
+  }
+  .combo-page .cm-header .cm-tools > .lp-range-control {
+    flex: 1 1 160px;
+  }
+}
+
+.voucher-validity {
+  display: grid;
+  gap: 8px;
+  grid-column: 1 / -1;
+}
+.voucher-validity-hours {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.voucher-validity-hours .cg-trigger {
+  width: 100%;
+}
+.ql-form > .ql-error {
+  grid-column: 1 / -1;
+}
+
+.voucher-form .voucher-validity {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 14px;
+  border: 1px solid #e9e0f0;
+  border-radius: 12px;
+  background: #faf7fc;
+}
+.voucher-validity > strong {
+  grid-column: 1 / -1;
+  color: #544068;
+}
+.voucher-validity .voucher-date-label {
+  grid-column: 1 / -1;
+}
+.voucher-validity > .lp-range-control,
+.voucher-validity-hours {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.voucher-validity .lp-range-button,
+.voucher-validity .cg-trigger {
+  width: 100%;
+  min-height: 40px;
+}
+
+.voucher-form .voucher-validity-inline {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) minmax(0, 1fr);
+  align-items: end;
+  column-gap: 10px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.voucher-validity-inline .voucher-date-label {
+  grid-column: 1;
+  align-self: center;
+}
+.voucher-validity-inline > .lp-range-control {
+  grid-column: 2;
+}
+.voucher-validity-inline .voucher-validity-hours {
+  grid-column: 3;
+}
+.voucher-table td > small {
+  display: inline;
+  margin-inline-start: 8px;
+  white-space: normal;
+}
+.voucher-table td .ql-actions {
+  justify-content: end;
+  flex-wrap: nowrap;
+}
+.voucher-table .ql-actions button {
+  width: 32px;
+  padding-inline: 0;
+  font-size: 16px;
+}
+@media (max-width: 720px) {
+  .voucher-form .voucher-validity-inline {
+    grid-template-columns: max-content minmax(0, 1fr);
+  }
+  .voucher-validity-inline .voucher-validity-hours {
+    grid-column: 1 / -1;
+  }
+}
+
+.voucher-form .voucher-validity-stacked {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+}
+.voucher-validity-stacked .voucher-validity-hours {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.voucher-validity-stacked .lp-time-control > button:first-child {
+  width: 100%;
+  min-height: 38px;
+  text-align: left;
+}
+.voucher-validity-stacked .lp-time-options button {
+  min-height: 32px;
+}
+
+.voucher-form .voucher-validity-calendar {
+  grid-template-columns: minmax(170px, 1.35fr) minmax(220px, 1fr);
+  align-items: end;
+}
+.voucher-calendar-date,
+.voucher-validity-calendar .voucher-validity-hours > label {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.voucher-validity-calendar .voucher-validity-hours {
+  grid-column: auto;
+}
+.voucher-validity-calendar .lp-range-button,
+.voucher-validity-calendar .lp-time-control > button:first-child {
+  width: 100%;
+  min-height: 38px;
+  text-align: left;
+}
+@media (max-width: 620px) {
+  .voucher-form .voucher-validity-calendar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.voucher-table-spaced {
+  min-height: 158px;
+  background: #fff;
+  border-radius: 12px;
+  padding: 0 8px;
+}
+.voucher-table-spaced table {
+  border-collapse: separate;
+  border-spacing: 0 5px;
+}
+.voucher-table-spaced tbody td {
+  background: #fcfafd;
+  border-block: 1px solid #ebe5f0;
+}
+.voucher-table-spaced tbody td:first-child {
+  border-inline-start: 1px solid #ebe5f0;
+  border-radius: 8px 0 0 8px;
+}
+.voucher-table-spaced tbody td:last-child {
+  border-inline-end: 1px solid #ebe5f0;
+  border-radius: 0 8px 8px 0;
+}
+.voucher-form .voucher-validity-calendar {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+}
+.voucher-validity-calendar .voucher-validity-hours {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+@media (max-width: 620px) {
+  .voucher-form .voucher-validity-calendar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.voucher-table-spaced {
+  padding-inline: 12px;
+}
+.voucher-table-spaced table {
+  min-width: 820px;
+  border-spacing: 0 8px;
+}
+.voucher-table-spaced :is(th, td) {
+  padding: 11px 14px;
+  vertical-align: middle;
+  text-align: left;
+}
+.voucher-table-spaced tbody td {
+  min-height: 74px;
+  font-size: 14px;
+}
+.voucher-table-spaced :is(.voucher-code, .voucher-value) {
+  display: block;
+  font-size: 17px;
+  font-weight: 700;
+}
+.voucher-table-spaced .voucher-code {
+  color: #66438b;
+}
+.voucher-table-spaced .voucher-value {
+  color: #28684e;
+  white-space: nowrap;
+}
+.voucher-table-spaced :is(.voucher-name, .voucher-condition, .voucher-date-cell span) {
+  display: block;
+  line-height: 1.45;
+}
+.voucher-table-spaced .voucher-condition {
+  color: #665c70;
+  margin-top: 3px;
+  font-size: 12px;
+}
+.voucher-table-spaced .voucher-date-cell {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.voucher-table-spaced .voucher-state {
+  display: inline-block;
+  padding: 5px 8px;
+  border-radius: 999px;
+  color: #73546c;
+  background: #f2e9f0;
+  white-space: nowrap;
+}
+.voucher-table-spaced .voucher-state[data-active="true"] {
+  color: #246b47;
+  background: #e7f4eb;
+}
+.voucher-table-spaced .ql-actions button {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+}

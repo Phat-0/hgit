@@ -21,15 +21,25 @@ class HienDan extends StatefulWidget {
   @override
   State<HienDan> createState() => _HienDanState();
 }
+
 class _HienDanState extends State<HienDan> with SingleTickerProviderStateMixin {
-  late final AnimationController controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 270));
-  late final Animation<double> curve = CurvedAnimation(parent: controller, curve: Curves.easeOutCubic);
+  late final AnimationController controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 270),
+  );
+  late final Animation<double> curve = CurvedAnimation(
+    parent: controller,
+    curve: Curves.easeOutCubic,
+  );
   bool scheduled = false;
   Timer? entrance;
   ScrollPosition? position;
   void check() {
     if (!mounted || controller.value > 0 || entrance != null || !TickerMode.of(context)) return;
-    if (MediaQuery.of(context).disableAnimations) { controller.value = 1; return; }
+    if (MediaQuery.of(context).disableAnimations) {
+      controller.value = 1;
+      return;
+    }
     final box = context.findRenderObject();
     if (box is RenderBox && box.hasSize) {
       final origin = box.localToGlobal(Offset.zero);
@@ -47,11 +57,16 @@ class _HienDanState extends State<HienDan> with SingleTickerProviderStateMixin {
       }
     }
   }
+
   void schedule() {
     if (scheduled) return;
     scheduled = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) { scheduled = false; check(); });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      scheduled = false;
+      check();
+    });
   }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -60,11 +75,24 @@ class _HienDanState extends State<HienDan> with SingleTickerProviderStateMixin {
     position?.addListener(schedule);
     schedule();
   }
+
   @override
-  void dispose() { entrance?.cancel(); position?.removeListener(schedule); controller.dispose(); super.dispose(); }
+  void dispose() {
+    entrance?.cancel();
+    position?.removeListener(schedule);
+    controller.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     schedule();
-    return FadeTransition(opacity: curve, child: SlideTransition(position: Tween(begin: const Offset(-.025, -.025), end: Offset.zero).animate(curve), child: widget.child));
+    return FadeTransition(
+      opacity: curve,
+      child: SlideTransition(
+        position: Tween(begin: const Offset(-.025, -.025), end: Offset.zero).animate(curve),
+        child: widget.child,
+      ),
+    );
   }
 }

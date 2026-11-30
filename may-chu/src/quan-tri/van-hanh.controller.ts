@@ -95,7 +95,16 @@ export class ThietBiController {
     try {
       return (
         await c.query(
-          'SELECT id,tieu_de,noi_dung,loai,du_lieu,da_doc_luc,ngay_tao FROM public.thong_bao WHERE nguoi_dung_id=$1 ORDER BY ngay_tao DESC LIMIT 100',
+          `SELECT t.id,t.tieu_de,t.noi_dung,t.loai,
+            CASE WHEN k.id IS NOT NULL AND NOT (coalesce(t.du_lieu,'{}'::jsonb) ? 'voucher')
+              THEN t.du_lieu || jsonb_build_object('voucher',jsonb_build_object(
+                'loai_giam',k.loai_giam,'gia_tri',k.gia_tri,'don_toi_thieu',k.don_toi_thieu,
+                'giam_toi_da',k.giam_toi_da,'bat_dau',k.bat_dau,'ket_thuc',k.ket_thuc,
+                'gioi_han_su_dung',k.gioi_han_su_dung,'chi_nhanh',h.ten_homestay))
+              ELSE t.du_lieu END AS du_lieu,t.da_doc_luc,t.ngay_tao
+            FROM public.thong_bao t LEFT JOIN public.khuyen_mai k ON t.loai='Voucher' AND k.id::text=t.du_lieu->>'voucher_id'
+            LEFT JOIN public.homestay h ON h.id=k.homestay_id
+            WHERE t.nguoi_dung_id=$1 ORDER BY t.ngay_tao DESC LIMIT 100`,
           [r.nguoiDung.id],
         )
       ).rows;

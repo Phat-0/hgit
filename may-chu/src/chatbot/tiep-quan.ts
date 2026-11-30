@@ -1,17 +1,17 @@
-import type { KhachDb } from '../khach-hang/ket-noi.service.js';
+import type { KhachDb } from "../khach-hang/ket-noi.service.js";
 export async function assignStaff(c: KhachDb, id: string, staff: string) {
   await c.query(
-    'UPDATE public.phan_cong_tro_chuyen SET ket_thuc_luc=now() WHERE cuoc_tro_chuyen_id=$1 AND ket_thuc_luc IS NULL AND nhan_vien_id<>$2',
+    "UPDATE public.phan_cong_tro_chuyen SET ket_thuc_luc=now() WHERE cuoc_tro_chuyen_id=$1 AND ket_thuc_luc IS NULL AND nhan_vien_id<>$2",
     [id, staff],
   );
   await c.query(
-    'INSERT INTO public.phan_cong_tro_chuyen(cuoc_tro_chuyen_id,nhan_vien_id) SELECT $1,$2 WHERE NOT EXISTS(SELECT 1 FROM public.phan_cong_tro_chuyen WHERE cuoc_tro_chuyen_id=$1 AND ket_thuc_luc IS NULL AND nhan_vien_id=$2)',
+    "INSERT INTO public.phan_cong_tro_chuyen(cuoc_tro_chuyen_id,nhan_vien_id) SELECT $1,$2 WHERE NOT EXISTS(SELECT 1 FROM public.phan_cong_tro_chuyen WHERE cuoc_tro_chuyen_id=$1 AND ket_thuc_luc IS NULL AND nhan_vien_id=$2)",
     [id, staff],
   );
 }
 export async function releaseStaff(c: KhachDb, id: string) {
   await c.query(
-    'UPDATE public.phan_cong_tro_chuyen SET ket_thuc_luc=now() WHERE cuoc_tro_chuyen_id=$1 AND ket_thuc_luc IS NULL',
+    "UPDATE public.phan_cong_tro_chuyen SET ket_thuc_luc=now() WHERE cuoc_tro_chuyen_id=$1 AND ket_thuc_luc IS NULL",
     [id],
   );
 }

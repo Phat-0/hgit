@@ -15,17 +15,32 @@ export default function TongQuan({ token, onGo }: { token: string; onGo: Go }) {
   const month = ngayVN().slice(0, 7);
   useEffect(() => {
     let live = true;
-    void quanTriApi<Overview>(token, "tong-quan-moi?thang=" + month)
-      .then((x) => {
-        if (live) setData(x);
-      })
-      .catch((e) => {
-        if (live) setError(e.message);
-      });
+    let pending = false;
+    async function refresh() {
+      if (pending || document.hidden) return;
+      pending = true;
+      try {
+        const currentMonth = ngayVN().slice(0, 7);
+        const next = await quanTriApi<Overview>(token, "tong-quan-moi?thang=" + currentMonth);
+        if (live) {
+          setData(next);
+          setError("");
+        }
+      } catch (e) {
+        if (live) setError((e as Error).message);
+      } finally {
+        pending = false;
+      }
+    }
+    void refresh();
+    const timer = window.setInterval(refresh, 60_000);
+    document.addEventListener("visibilitychange", refresh);
     return () => {
       live = false;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
     };
-  }, [token, month]);
+  }, [token]);
   if (!data) return <p role="status">{error || "Đang tải tổng quan…"}</p>;
   const goReport = () =>
     onGo("bao-cao", { tu_ngay: month + "-01", den_ngay: ngayVN() });
@@ -162,7 +177,7 @@ export default function TongQuan({ token, onGo }: { token: string; onGo: Go }) {
               ["Theo ngày", "☀"],
               ["Theo đêm", "☾"],
             ].map(([kind, icon]) => {
-              const row = data.theo_kieu.find((x) => x.ten === kind);
+              const row = (data.luot_dat_huy ?? data.theo_kieu).find((x) => x.ten === kind);
               return (
                 <button key={kind} onClick={() => onGo("dat-phong")}>
                   <i>{icon}</i>

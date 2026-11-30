@@ -55,3 +55,11 @@ flutter clean
 flutter pub get
 flutter run -d emulator-5554
 ```
+
+## Vị trí mã theo màn hình
+
+- `lib/khach/trang_chu/` chứa trang chủ và khung danh mục khách.
+- `lib/khach/dat_phong/` chứa tìm phòng, chọn giờ và tạo đơn.
+- `lib/khach/phong/`, `combo/`, `tai_khoan/` và `tro_chuyen/` chứa chi tiết phòng, đặt combo, hồ sơ/giỏ hàng và chat.
+- `lib/quan_tri/` chứa khung quản trị và các thư mục nghiệp vụ cho lịch, chi nhánh, combo, đơn, vai trò nhân viên và voucher.
+- `lib/dung_chung/` chứa API, bộ chọn và thành phần dùng chung.

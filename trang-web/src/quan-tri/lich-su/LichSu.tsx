@@ -100,7 +100,6 @@ export default function LichSu({ token }: { token: string }) {
               <th>Người thực hiện</th>
               <th>Thao tác</th>
               <th>Đối tượng</th>
-              <th>Chi tiết</th>
             </tr>
           </thead>
           <tbody>
@@ -114,11 +113,8 @@ export default function LichSu({ token }: { token: string }) {
                   {x.tom_tat && (
                     <small className="ls-summary">{x.tom_tat}</small>
                   )}
-                </td>
-                <td>{x.doi_tuong || x.ten_bang}</td>
-                <td>
-                  <details>
-                    <summary>Xem</summary>
+                  {!!x.thay_doi?.length && <details>
+                    <summary>Chi tiết thay đổi</summary>
                     <dl>
                       {(x.thay_doi || []).map((v: any, i: number) => (
                         <div key={i}>
@@ -136,8 +132,9 @@ export default function LichSu({ token }: { token: string }) {
                         </div>
                       ))}
                     </dl>
-                  </details>
+                  </details>}
                 </td>
+                <td>{x.doi_tuong || x.ten_bang}</td>
               </tr>
             ))}
           </tbody>

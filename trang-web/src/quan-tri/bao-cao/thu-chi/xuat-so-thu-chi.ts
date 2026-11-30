@@ -162,8 +162,7 @@ export function bangXuatThuChi(
       r.ten,
       Number(r.so_tien),
       r.loai,
-      branches.find((b) => b.id === r.homestay_id)?.ten_homestay ||
-        "Toàn hệ thống",
+      branches.find((b) => b.id === r.homestay_id)?.ten_homestay || "Toàn hệ thống",
       rooms.find((p) => p.id === r.phong_id)?.ten_phong || "",
       r.ghi_chu,
       r.chung_tu?.map((f) => f.ten_tep).join("; ") || r.so_chung_tu || 0,

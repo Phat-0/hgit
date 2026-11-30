@@ -6,7 +6,7 @@ export default function VeSinh({ token }: { token: string }) {
   const [rows, setRows] = useState<ViecVeSinh[]>([]),
     [branch, setBranch] = useState(""),
     [error, setError] = useState(""),
-    [tab, setTab] = useState<"pending" | "done">("pending"),
+    [tab, setTab] = useState<"pending" | "upcoming" | "done">("pending"),
     [now, setNow] = useState(Date.now());
   async function load() {
     try {
@@ -30,10 +30,11 @@ export default function VeSinh({ token }: { token: string }) {
     .filter(
       (v) =>
         (!branch || v.homestay_id === branch) && v.trang_thai !== "Đã hủy" &&
-        (v.trang_thai === "Hoàn thành") === (tab === "done"),
+        (tab === "done" ? v.trang_thai === "Hoàn thành" : v.trang_thai !== "Hoàn thành" &&
+          (tab === "upcoming" ? Date.parse(v.tra_phong_luc)>now : Date.parse(v.tra_phong_luc)<=now)),
     )
     .sort((a, b) =>
-      tab === "pending"
+      tab !== "done"
         ? Number(quaHan(b, now)) - Number(quaHan(a, now)) ||
           Date.parse(a.tra_phong_luc) - Date.parse(b.tra_phong_luc)
         : Date.parse(b.hoan_thanh_luc || b.tra_phong_luc) -
@@ -42,13 +43,14 @@ export default function VeSinh({ token }: { token: string }) {
   return (
     <section className="ql-page vs-page" aria-label="Vệ sinh">
       <nav className="vs-tabs">
-        {branches.size > 1 && <select aria-label="Chi nhánh" value={branch} onChange={(e) => setBranch(e.target.value)}>
+        {branches.size > 1 && <select style={{width:150,maxWidth:"100%"}} aria-label="Chi nhánh" value={branch} onChange={(e) => setBranch(e.target.value)}>
           <option value="">Tất cả chi nhánh</option>
           {[...branches].map(([id, name]) => <option key={id} value={id}>{name}</option>)}
         </select>}
         {(
           [
             ["pending", "Chưa hoàn thành"],
+            ["upcoming", "Sắp tới"],
             ["done", "Hoàn thành"],
           ] as const
         ).map(([value, label]) => (

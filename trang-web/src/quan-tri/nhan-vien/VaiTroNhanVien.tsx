@@ -52,11 +52,6 @@ export default function VaiTroNhanVien({
   return (
     <section className="nv-roles">
       <h2>Vai trò và quyền truy cập trang</h2>
-      <p>
-        Quyền trang bao gồm xem và thao tác dữ liệu toàn hệ thống. Chi nhánh
-        phân công là thông tin công việc, không giới hạn dữ liệu theo chi nhánh.
-        Chỉ quản trị hệ thống được cấp quyền và quản lý nhân viên.
-      </p>
       <div className="nv-role-layout">
         <div className="nv-role-list">
           <button

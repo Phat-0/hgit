@@ -1,5 +1,10 @@
 import { describe, it, expect, vi } from 'vitest';
-import { answerGemini, cleanText, getGeminiModel, type Tool } from './gemini.js';
+import {
+  answerGemini,
+  cleanText,
+  getGeminiModel,
+  type Tool,
+} from './gemini.js';
 import { ChatbotCongCu, rankKnowledge, BOT_TOOLS } from './chatbot-cong-cu.js';
 import { validateConfig, ChatbotService } from './chatbot.service.js';
 const tools: Tool[] = [
@@ -30,13 +35,29 @@ const input = () => ({
 });
 describe('Gemini function calling boundary', () => {
   it('chỉ nhận model thuộc danh sách Gemini được hỗ trợ', () => {
-    const previous=process.env.GEMINI_MODEL;
-    try { process.env.GEMINI_MODEL='https://attacker.invalid'; expect(()=>getGeminiModel()).toThrow('MODEL_KHONG_DUOC_PHEP'); process.env.GEMINI_MODEL='gemini-3.5-flash-lite'; expect(getGeminiModel()).toBe('gemini-3.5-flash-lite'); }
-    finally { if(previous===undefined) delete process.env.GEMINI_MODEL; else process.env.GEMINI_MODEL=previous; }
+    const previous = process.env.GEMINI_MODEL;
+    try {
+      process.env.GEMINI_MODEL = 'https://attacker.invalid';
+      expect(() => getGeminiModel()).toThrow('MODEL_KHONG_DUOC_PHEP');
+      process.env.GEMINI_MODEL = 'gemini-3.5-flash-lite';
+      expect(getGeminiModel()).toBe('gemini-3.5-flash-lite');
+    } finally {
+      if (previous === undefined) delete process.env.GEMINI_MODEL;
+      else process.env.GEMINI_MODEL = previous;
+    }
   });
-  it('không cho tuyên bố đặt phòng thành công sau tra cứu', async()=> {
-    const request=vi.fn().mockResolvedValueOnce(message([{functionCall:{name:'tra_kien_thuc',args:{}}}])).mockResolvedValueOnce(message([{text:'Mình đã đặt phòng thành công.'}]));
-    await expect(answerGemini({...input(),request})).rejects.toThrow('TUYEN_BO_GIAO_DICH_KHONG_HOP_LE');
+  it('không cho tuyên bố đặt phòng thành công sau tra cứu', async () => {
+    const request = vi
+      .fn()
+      .mockResolvedValueOnce(
+        message([{ functionCall: { name: 'tra_kien_thuc', args: {} } }]),
+      )
+      .mockResolvedValueOnce(
+        message([{ text: 'Mình đã đặt phòng thành công.' }]),
+      );
+    await expect(answerGemini({ ...input(), request })).rejects.toThrow(
+      'TUYEN_BO_GIAO_DICH_KHONG_HOP_LE',
+    );
   });
   it('giữ chữ ký tool turn, chỉ gọi hàm cho phép, không gửi khóa vào URL', async () => {
     const request = vi

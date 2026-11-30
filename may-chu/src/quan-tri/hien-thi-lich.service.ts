@@ -1,20 +1,16 @@
-import {
-  BadRequestException,
-  ConflictException,
-  Injectable,
-} from '@nestjs/common';
-import { Client } from 'pg';
-import { QuanTriService } from './quan-tri.service.js';
+import { BadRequestException, ConflictException, Injectable } from "@nestjs/common";
+import { Client } from "pg";
+import { QuanTriService } from "./quan-tri.service.js";
 export const TRANG_THAI_PHONG_GOC = [
-  'Trống',
-  'Đang sử dụng',
-  'Cần dọn',
-  'Đang dọn',
-  'Chờ kiểm tra',
-  'Bảo trì',
-  'Bị khóa',
+  "Trống",
+  "Đang sử dụng",
+  "Cần dọn",
+  "Đang dọn",
+  "Chờ kiểm tra",
+  "Bảo trì",
+  "Bị khóa",
 ];
-export const TRANG_THAI_TIEN_GOC = ['Chưa thanh toán', 'Cọc', 'Đủ'];
+export const TRANG_THAI_TIEN_GOC = ["Chưa thanh toán", "Cọc", "Đủ"];
 @Injectable()
 export class HienThiLichService {
   constructor(private readonly admin: QuanTriService) {}
@@ -29,12 +25,12 @@ export class HienThiLichService {
     return c;
   }
   async read(uid: string) {
-    await this.admin.kiemTraTrang(uid, 'lich|phong');
+    await this.admin.kiemTraTrang(uid, "lich|phong");
     const c = await this.db();
     try {
       return (
         await c.query(
-          'SELECT mau,trang_thai,mau_phong,mau_thanh_toan,trang_thai_phong,trang_thai_thanh_toan,phien_ban FROM public.cau_hinh_hien_thi_lich WHERE id=1',
+          "SELECT mau,trang_thai,mau_phong,mau_thanh_toan,trang_thai_phong,trang_thai_thanh_toan,phien_ban FROM public.cau_hinh_hien_thi_lich WHERE id=1",
         )
       ).rows[0];
     } finally {
@@ -42,47 +38,38 @@ export class HienThiLichService {
     }
   }
   async save(uid: string, body: unknown) {
-    await this.admin.kiemTraTrang(uid, 'lich');
+    await this.admin.kiemTraTrang(uid, "lich");
     const x = body as Record<string, unknown> | null;
     const colors = (v: unknown) =>
       !!v &&
-      typeof v === 'object' &&
+      typeof v === "object" &&
       !Array.isArray(v) &&
       Object.entries(v).length <= 100 &&
       Object.entries(v).every(
         ([k, c]) =>
-          k.trim() &&
-          k.length <= 80 &&
-          typeof c === 'string' &&
-          /^#[0-9a-f]{6}$/i.test(c),
+          k.trim() && k.length <= 80 && typeof c === "string" && /^#[0-9a-f]{6}$/i.test(c),
       );
     const states = (v: unknown) =>
       Array.isArray(v) &&
       v.length <= 50 &&
-      v.every((s) => typeof s === 'string' && s.trim() && s.length <= 80);
+      v.every((s) => typeof s === "string" && s.trim() && s.length <= 80);
     if (!x || !Number.isSafeInteger(x.phien_ban) || !states(x.trang_thai))
-      throw new BadRequestException('Thiết lập hiển thị không hợp lệ');
+      throw new BadRequestException("Thiết lập hiển thị không hợp lệ");
     if (
       !colors(x.mau) ||
       (x.mau_phong !== undefined && !colors(x.mau_phong)) ||
       (x.mau_thanh_toan !== undefined && !colors(x.mau_thanh_toan))
     )
-      throw new BadRequestException('Tên hoặc mã màu không hợp lệ');
+      throw new BadRequestException("Tên hoặc mã màu không hợp lệ");
     if (
       (x.trang_thai_phong !== undefined &&
         (!states(x.trang_thai_phong) ||
-          !TRANG_THAI_PHONG_GOC.every((s) =>
-            (x.trang_thai_phong as string[]).includes(s),
-          ))) ||
+          !TRANG_THAI_PHONG_GOC.every((s) => (x.trang_thai_phong as string[]).includes(s)))) ||
       (x.trang_thai_thanh_toan !== undefined &&
         (!states(x.trang_thai_thanh_toan) ||
-          !TRANG_THAI_TIEN_GOC.every((s) =>
-            (x.trang_thai_thanh_toan as string[]).includes(s),
-          )))
+          !TRANG_THAI_TIEN_GOC.every((s) => (x.trang_thai_thanh_toan as string[]).includes(s))))
     )
-      throw new BadRequestException(
-        'Giữ các trạng thái gốc; chỉ xóa trạng thái tự thêm',
-      );
+      throw new BadRequestException("Giữ các trạng thái gốc; chỉ xóa trạng thái tự thêm");
     const c = await this.db();
     try {
       const r = await c.query(
@@ -100,7 +87,7 @@ export class HienThiLichService {
       );
       if (!r.rowCount)
         throw new ConflictException(
-          'Thiết lập vừa được người khác cập nhật. Hãy tải lại trước khi lưu',
+          "Thiết lập vừa được người khác cập nhật. Hãy tải lại trước khi lưu",
         );
       return r.rows[0];
     } finally {

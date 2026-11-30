@@ -1,5 +1,6 @@
+import BieuTuongDon from "../don-dat-phong/BieuTuongDon";
 import { docPhanHoi } from "../../dung-chung/api/doc-phan-hoi";
-import TheVeSinh,{quaHan,type ViecVeSinh} from '../ve-sinh/TheVeSinh';
+import TheVeSinh, { quaHan, type ViecVeSinh } from "../ve-sinh/TheVeSinh";
 import { useCallback, useEffect, useRef, useState } from "react";
 import ChiTietDonLich from "../don-dat-phong/ChiTietDonLich";
 type Notice = {
@@ -9,10 +10,18 @@ type Notice = {
   loai: string;
   da_doc_luc: string | null;
   ngay_tao: string;
-  ve_sinh?:ViecVeSinh;
-  du_lieu: { dat_phong_id?: string;cong_viec_id?:string };
+  ve_sinh?: ViecVeSinh;
+  du_lieu: { dat_phong_id?: string; cong_viec_id?: string };
 };
-export default function ThongBaoDon({ token,onVeSinh,onBooking }: { token: string;onVeSinh?:()=>void;onBooking?:(id:string)=>void }) {
+export default function ThongBaoDon({
+  token,
+  onVeSinh,
+  onBooking,
+}: {
+  token: string;
+  onVeSinh?: () => void;
+  onBooking?: (id: string) => void;
+}) {
   const [open, setOpen] = useState(false),
     [rows, setRows] = useState<Notice[]>([]),
     [unread, setUnread] = useState(0),
@@ -29,8 +38,12 @@ export default function ThongBaoDon({ token,onVeSinh,onBooking }: { token: strin
       headers: { Authorization: "Bearer " + token },
     });
     const data = await docPhanHoi(r, "Không tải được thông báo", method !== "GET");
-    if (method === "GET" && (!Array.isArray(data?.thong_bao) ||
-      !Number.isInteger(data?.chua_doc) || !Number.isInteger(data?.tong_so)))
+    if (
+      method === "GET" &&
+      (!Array.isArray(data?.thong_bao) ||
+        !Number.isInteger(data?.chua_doc) ||
+        !Number.isInteger(data?.tong_so))
+    )
       throw Error("Máy chủ không trả về danh sách thông báo hợp lệ.");
     return data;
   }
@@ -39,9 +52,7 @@ export default function ThongBaoDon({ token,onVeSinh,onBooking }: { token: strin
       all: Notice[] = [];
     let data;
     for (let i = 0; i < pages; i++) {
-      data = await api(
-        "?" + new URLSearchParams({ loai: filter, bo_qua: String(i * 40) }),
-      );
+      data = await api("?" + new URLSearchParams({ loai: filter, bo_qua: String(i * 40) }));
       all.push(...data.thong_bao);
       if (all.length >= data.tong_so) break;
     }
@@ -75,7 +86,11 @@ export default function ThongBaoDon({ token,onVeSinh,onBooking }: { token: strin
   useEffect(() => {
     if (!open) return;
     const click = (e: MouseEvent) => {
-      if (!(e.target as HTMLElement).closest?.(".kh-customer-shade") && !wrap.current?.contains(e.target as Node)) setOpen(false);
+      if (
+        !(e.target as HTMLElement).closest?.(".kh-customer-shade") &&
+        !wrap.current?.contains(e.target as Node)
+      )
+        setOpen(false);
     };
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape") setOpen(false);
@@ -93,7 +108,9 @@ export default function ThongBaoDon({ token,onVeSinh,onBooking }: { token: strin
       await load();
       if (n) {
         setOpen(false);
-        if(n.du_lieu.cong_viec_id)onVeSinh?.();else if(n.du_lieu.dat_phong_id&&onBooking)onBooking(n.du_lieu.dat_phong_id);else setDetail(n.du_lieu.dat_phong_id||"");
+        if (n.du_lieu.cong_viec_id) onVeSinh?.();
+        else if (n.du_lieu.dat_phong_id && onBooking) onBooking(n.du_lieu.dat_phong_id);
+        else setDetail(n.du_lieu.dat_phong_id || "");
         setOpen(false);
       }
     } catch (e) {
@@ -106,9 +123,7 @@ export default function ThongBaoDon({ token,onVeSinh,onBooking }: { token: strin
         <button
           className="qt-icon-button"
           title="Thông báo"
-          aria-label={
-            "Thông báo đơn" + (unread ? ", " + unread + " chưa đọc" : "")
-          }
+          aria-label={"Thông báo đơn" + (unread ? ", " + unread + " chưa đọc" : "")}
           aria-expanded={open}
           onClick={() => {
             setOpen((v) => !v);
@@ -126,24 +141,14 @@ export default function ThongBaoDon({ token,onVeSinh,onBooking }: { token: strin
           >
             <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" />
           </svg>
-          {unread > 0 && (
-            <span className="qt-notice-count">
-              {unread.toLocaleString("vi-VN")}
-            </span>
-          )}
+          {unread > 0 && <span className="qt-notice-count">{unread.toLocaleString("vi-VN")}</span>}
         </button>
         {open && (
-          <section
-            className="qt-notice-panel"
-            aria-label="Thông báo đơn đặt phòng"
-          >
+          <section className="qt-notice-panel" aria-label="Thông báo đơn đặt phòng">
             <header>
               <strong>Thông báo</strong>
               <button onClick={() => void read()}>Đọc tất cả</button>
-              <button
-                aria-label="Đóng thông báo"
-                onClick={() => setOpen(false)}
-              >
+              <button aria-label="Đóng thông báo" onClick={() => setOpen(false)}>
                 ×
               </button>
             </header>
@@ -169,27 +174,42 @@ export default function ThongBaoDon({ token,onVeSinh,onBooking }: { token: strin
               </p>
             )}
             <div className="qt-notice-list">
-              {[...rows].sort((a,b)=>Number(!!b.ve_sinh&&quaHan(b.ve_sinh))-Number(!!a.ve_sinh&&quaHan(a.ve_sinh))).map((n) => n.ve_sinh?<TheVeSinh key={n.id} viec={n.ve_sinh} token={token} now={Date.now()} onDone={load}/>:( 
-                <button
-                  key={n.id}
-                  className={n.da_doc_luc ? "" : "unread"}
-                  onClick={() => void read(n)}
-                >
-                  <span
-                    className={
-                      n.loai === "Đơn hủy" ? "notice-cancel" : "notice-new"
-                    }
-                  >
-                    {n.loai === "Đơn hủy" ? "×" : "+"}
-                  </span>
-                  <div>
-                    <strong>{n.tieu_de}</strong>
-                    <p>{n.noi_dung}</p>
-                    <time>{new Date(n.ngay_tao).toLocaleString("vi-VN")}</time>
-                  </div>
-                  {!n.da_doc_luc && <b aria-label="Chưa đọc">•</b>}
-                </button>
-              ))}
+              {[...rows]
+                .sort(
+                  (a, b) =>
+                    Number(!!b.ve_sinh && quaHan(b.ve_sinh)) -
+                    Number(!!a.ve_sinh && quaHan(a.ve_sinh)),
+                )
+                .map((n) =>
+                  n.ve_sinh ? (
+                    <TheVeSinh
+                      key={n.id}
+                      viec={n.ve_sinh}
+                      token={token}
+                      now={Date.now()}
+                      onDone={load}
+                    />
+                  ) : (
+                    <button
+                      key={n.id}
+                      className={n.da_doc_luc ? "" : "unread"}
+                      onClick={() => void read(n)}
+                    >
+                      <span
+                        className={n.loai === "Đơn hủy" ? "notice-cancel" : "notice-new"}
+                        aria-hidden="true"
+                      >
+                        {n.loai === "Đơn hủy" ? <BieuTuongDon kind="cancel" /> : "+"}
+                      </span>
+                      <div>
+                        <strong>{n.tieu_de}</strong>
+                        <p>{n.noi_dung}</p>
+                        <time>{new Date(n.ngay_tao).toLocaleString("vi-VN")}</time>
+                      </div>
+                      {!n.da_doc_luc && <b aria-label="Chưa đọc">•</b>}
+                    </button>
+                  ),
+                )}
               {!rows.length && <p>Chưa có thông báo phù hợp.</p>}
               {rows.length < total && (
                 <button onClick={() => setPages((v) => v + 1)}>
@@ -201,12 +221,7 @@ export default function ThongBaoDon({ token,onVeSinh,onBooking }: { token: strin
         )}
       </div>
       {detail && (
-        <ChiTietDonLich
-          id={detail}
-          token={token}
-          onClose={() => setDetail("")}
-          onChanged={load}
-        />
+        <ChiTietDonLich id={detail} token={token} onClose={() => setDetail("")} onChanged={load} />
       )}
     </>
   );

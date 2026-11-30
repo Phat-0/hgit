@@ -7,6 +7,7 @@ import {
   Get,
   Param,
   Post,
+  Patch,
   Query,
   Req,
   UseFilters,
@@ -78,6 +79,16 @@ export class KhachHangController {
   async confirmArrival(@Req() r: Request, @Param('ma') code: string) {
     await this.conn.limit(r.ip || 'unknown', 'booking-arrival', 30);
     return this.rooms.confirmArrival(code, r.headers.authorization);
+  }
+  @Patch('don-cua-toi/:ma')
+  async changeOwnBooking(@Req() r: Request, @Param('ma') code: string, @Body() x: Record<string, unknown>) {
+    await this.conn.limit(r.ip || 'unknown', 'booking-change', 20);
+    return this.rooms.changeOwnBooking(code, x || {}, r.headers.authorization);
+  }
+  @Post('don-cua-toi/:ma/danh-gia')
+  async review(@Req() r: Request, @Param('ma') code: string, @Body() body: Record<string, unknown>) {
+    await this.conn.limit(r.ip || 'unknown','booking-review',20);
+    return this.rooms.review(code,body,r.headers.authorization);
   }
   @Get('don-cua-toi') async history(@Req() r: Request) {
     await this.conn.limit(r.ip || 'unknown', 'history', 60);

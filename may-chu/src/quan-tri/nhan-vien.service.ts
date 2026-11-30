@@ -66,7 +66,11 @@ export class NhanVienService {
       x.ho_ten.trim().length > 150
     )
       throw new BadRequestException('Tên phải từ 2 đến 150 ký tự');
-    if (typeof x.vai_tro !== 'string' || PROTECTED.includes(x.vai_tro) || x.vai_tro.length > 100)
+    if (
+      typeof x.vai_tro !== 'string' ||
+      PROTECTED.includes(x.vai_tro) ||
+      x.vai_tro.length > 100
+    )
       throw new BadRequestException('Vai trò nhân viên không hợp lệ');
     if (!['Đang hoạt động', 'Tạm khóa'].includes(String(x.trang_thai)))
       throw new BadRequestException('Trạng thái không hợp lệ');
@@ -104,8 +108,14 @@ export class NhanVienService {
       const branches = await c.query(
         'SELECT id,ten_homestay FROM public.homestay ORDER BY ten_homestay',
       );
-      const roles=await c.query("SELECT ma_vai_tro FROM public.vai_tro WHERE ma_vai_tro NOT IN ('Quản trị hệ thống','Khách hàng') ORDER BY ma_vai_tro");
-      return { du_lieu: r.rows, chi_nhanh: branches.rows,vai_tro:roles.rows.map(x=>x.ma_vai_tro) };
+      const roles = await c.query(
+        "SELECT ma_vai_tro FROM public.vai_tro WHERE ma_vai_tro NOT IN ('Quản trị hệ thống','Khách hàng') ORDER BY ma_vai_tro",
+      );
+      return {
+        du_lieu: r.rows,
+        chi_nhanh: branches.rows,
+        vai_tro: roles.rows.map((x) => x.ma_vai_tro),
+      };
     } finally {
       await c.end();
     }

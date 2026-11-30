@@ -65,24 +65,46 @@ export class VoucherService {
       end = new Date(String(b.ket_thuc)),
       state = String(b.trang_thai),
       branch = b.homestay_id ? maId(b.homestay_id) : null;
+    if (!/^[A-Z0-9_-]{3,40}$/.test(code))
+      throw new BadRequestException(
+        'Mã voucher cần 3–40 ký tự, chỉ gồm chữ không dấu, số, gạch ngang hoặc gạch dưới',
+      );
+    if (!['Phần trăm', 'Số tiền'].includes(kind))
+      throw new BadRequestException('Chọn loại giảm hợp lệ');
     if (
-      !/^[A-Z0-9_-]{3,40}$/.test(code) ||
-      !['Phần trăm', 'Số tiền'].includes(kind) ||
-      !Number.isSafeInteger(value) ||
-      value <= 0 ||
-      value > 1e12 ||
-      (kind === 'Phần trăm' && value > 100) ||
-      !Number.isSafeInteger(min) ||
-      min < 0 ||
-      min > 1e12 ||
-      (max !== null && (!Number.isSafeInteger(max) || max < 0 || max > 1e12)) ||
-      (limit !== null && (!Number.isSafeInteger(limit) || limit < 1)) ||
-      !Number.isFinite(+start) ||
-      !Number.isFinite(+end) ||
-      start >= end ||
-      !['Đang hoạt động', 'Tạm ngưng'].includes(state)
+      kind === 'Phần trăm'
+        ? !Number.isFinite(value) ||
+          value <= 0 ||
+          value > 100 ||
+          Math.abs(value * 100 - Math.round(value * 100)) > 1e-8
+        : !Number.isSafeInteger(value) || value <= 0 || value > 1e12
     )
-      throw new BadRequestException('Thiết lập voucher không hợp lệ');
+      throw new BadRequestException(
+        kind === 'Phần trăm'
+          ? 'Giá trị giảm phải từ 0,01% đến 100%'
+          : 'Số tiền giảm phải là số đồng nguyên dương hợp lệ',
+      );
+    if (!Number.isSafeInteger(min) || min < 0 || min > 1e12)
+      throw new BadRequestException(
+        'Đơn tối thiểu phải là số tiền nguyên không âm',
+      );
+    if (max !== null && (!Number.isSafeInteger(max) || max < 0 || max > 1e12))
+      throw new BadRequestException(
+        'Giảm tối đa phải là số tiền nguyên không âm',
+      );
+    if (
+      limit !== null &&
+      (!Number.isInteger(limit) || limit < 1 || limit > 2147483647)
+    )
+      throw new BadRequestException(
+        'Giới hạn lượt phải là số nguyên dương hoặc để trống',
+      );
+    if (!Number.isFinite(+start) || !Number.isFinite(+end) || start >= end)
+      throw new BadRequestException(
+        'Chọn ngày và giờ kết thúc sau thời điểm bắt đầu',
+      );
+    if (!['Đang hoạt động', 'Tạm ngưng'].includes(state))
+      throw new BadRequestException('Trạng thái voucher không hợp lệ');
     const c = await this.db();
     try {
       await c.query('BEGIN');
@@ -138,7 +160,13 @@ export class VoucherService {
         ])
       ).rows[0]?.homestay_id;
       if (!branch) throw new BadRequestException('Không tìm thấy phòng');
-      const v = await traVoucher(c, b.ma_voucher, branch, Number(b.tong_tien), b.dat_phong_id?maId(b.dat_phong_id):undefined);
+      const v = await traVoucher(
+        c,
+        b.ma_voucher,
+        branch,
+        Number(b.tong_tien),
+        b.dat_phong_id ? maId(b.dat_phong_id) : undefined,
+      );
       return { tien_giam: v?.tien_giam || 0 };
     } finally {
       await c.end();
@@ -170,7 +198,28 @@ export class VoucherService {
           ids,
           v.ten_khuyen_mai,
           'Mã ưu đãi: ' + v.ma_khuyen_mai,
-          JSON.stringify({ voucher_id: id, ma_voucher: v.ma_khuyen_mai }),
+          JSON.stringify({
+            voucher_id: id,
+            ma_voucher: v.ma_khuyen_mai,
+            voucher: {
+              ten: v.ten_khuyen_mai,
+              loai_giam: v.loai_giam,
+              gia_tri: v.gia_tri,
+              don_toi_thieu: v.don_toi_thieu,
+              giam_toi_da: v.giam_toi_da,
+              bat_dau: v.bat_dau,
+              ket_thuc: v.ket_thuc,
+              gioi_han_su_dung: v.gioi_han_su_dung,
+              chi_nhanh: v.homestay_id
+                ? (
+                    await c.query(
+                      'SELECT ten_homestay FROM public.homestay WHERE id=$1',
+                      [v.homestay_id],
+                    )
+                  ).rows[0]?.ten_homestay
+                : null,
+            },
+          }),
           id,
         ],
       );

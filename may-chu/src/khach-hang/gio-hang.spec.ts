@@ -42,3 +42,18 @@ describe('Số đơn chưa hoàn thành của khách', () => {
     expect(end).toHaveBeenCalledOnce();
   });
 });
+
+describe('Hạn hủy đơn trong giỏ hàng', () => {
+  it('kiểm tra quyền sở hữu, thanh toán và mốc 15 phút khi cập nhật', async () => {
+    const query = vi.fn().mockResolvedValue({ rowCount: 0, rows: [] });
+    const service = new TrangKhachService({
+      identity: async () => ({ id: 'khach-a' }),
+      db: async () => ({ query, end: vi.fn() }),
+    } as any);
+    await expect(service.changeOwnBooking('DP123', { huy: true }, 'Bearer token'))
+      .rejects.toThrow('15 phút');
+    expect(query.mock.calls[0][1]).toEqual(['DP123', 'khach-a']);
+    expect(query.mock.calls[0][0]).toContain("nhan_phong_luc>now()+interval '15 minutes'");
+    expect(query.mock.calls[0][0]).toContain("trang_thai_thanh_toan='Chưa thanh toán'");
+  });
+});

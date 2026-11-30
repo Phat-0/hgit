@@ -45,8 +45,11 @@
   min-width: 18px;
   height: 18px;
   padding: 0 4px;
-  right: -3px;
-  top: -3px;
+  right: auto;
+  top: -6px;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
   font-size: 10px;
   line-height: 1;
   border: 2px solid #fff;
@@ -171,8 +174,7 @@
   visibility: hidden;
   pointer-events: none;
 }
-.chat-shell
-  :is(.chat-launch, .chat-hide-launch, .chat-dock-handle):focus-visible {
+.chat-shell :is(.chat-launch, .chat-hide-launch, .chat-dock-handle):focus-visible {
   outline: 2px solid currentColor;
   outline-offset: 3px;
 }
@@ -181,7 +183,37 @@
     transition: none;
   }
 }
-@keyframes chat-customer-pulse{0%,100%{box-shadow:0 0 0 0 #d8b37a22}60%{box-shadow:0 0 0 9px #d8b37a00}}
-@keyframes chat-customer-open{from{opacity:0;scale:.94;translate:0 12px}to{opacity:1;scale:1;translate:0 0}}
-.chat-shell.chat-simple:not(.chat-inline) .chat-launch{animation:chat-customer-pulse 3.5s ease-in-out infinite}.chat-shell.chat-simple .chat-window{animation:chat-customer-open .32s ease-out both;transform-origin:bottom right}
-@media(prefers-reduced-motion:reduce){:root:not([data-motion-mode="full"]) .chat-shell.chat-simple .chat-launch, :root:not([data-motion-mode="full"]) .chat-shell.chat-simple .chat-window{animation:none!important}}
+@keyframes chat-customer-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 #d8b37a22;
+  }
+  60% {
+    box-shadow: 0 0 0 9px #d8b37a00;
+  }
+}
+@keyframes chat-customer-open {
+  from {
+    opacity: 0;
+    scale: 0.94;
+    translate: 0 12px;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+    translate: 0 0;
+  }
+}
+.chat-shell.chat-simple:not(.chat-inline) .chat-launch {
+  animation: chat-customer-pulse 3.5s ease-in-out infinite;
+}
+.chat-shell.chat-simple .chat-window {
+  animation: chat-customer-open 0.32s ease-out both;
+  transform-origin: bottom right;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion-mode="full"]) .chat-shell.chat-simple .chat-launch,
+  :root:not([data-motion-mode="full"]) .chat-shell.chat-simple .chat-window {
+    animation: none !important;
+  }
+}
