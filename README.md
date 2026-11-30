@@ -22,8 +22,8 @@ cd hgit
 
 ### Tài khoản kiểm thử
 
-tài khoản kiểm thử onthinhphat@gmail.com mk 123451234
-
+tài khoản quản trị kiểm thử onthinhphat@gmail.com mk 123451234
+tài khoản khách vs@gmail.com   mk 123456789123
 
 Tạo tài khoản khách bằng chức năng **Tạo tài khoản** trên web. Dùng hai email kiểm thử khác nhau nếu kiểm tra đặt trùng. Hoàn tất xác nhận email theo thiết lập Supabase.
 
