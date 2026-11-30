@@ -9,4 +9,4 @@ CREATE TABLE IF NOT EXISTS public.trang_thai_doc_chat (
 ALTER TABLE public.trang_thai_doc_chat ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.trang_thai_doc_chat FROM anon,authenticated;
 CREATE INDEX IF NOT EXISTS idx_chat_tin_moi ON public.tin_nhan(cuoc_tro_chuyen_id,ngay_gui DESC,id DESC);
-INSERT INTO public.migrations_ung_dung(phien_ban) VALUES('20261112-chat-tim-kiem-va-chua-doc') ON CONFLICT DO NOTHING;
+INSERT INTO public.migrations_ung_dung(phien_ban) VALUES('20261112-chat-tim-kiem-va-chua-doc') ON CONFLICT DO NOTHING;

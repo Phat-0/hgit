@@ -83,4 +83,4 @@ try {
   process.exitCode = 1;
 } finally {
   await client.end().catch(() => {});
-}
+}

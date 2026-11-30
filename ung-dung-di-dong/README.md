@@ -29,7 +29,7 @@ flutter build apk --release --dart-define=API_URL=https://TEN-MIEN-CUA-BAN/api
 
 Chi tiết tính năng, kiểm thử và phần còn lại: [App khách và số lượng combo](../tai-lieu/app-khach-va-so-luong-combo.md).
 
-App yêu cầu đăng nhập trước khi vào, thanh điều hướng 5 mục, danh sách hai sản phẩm/hàng, cỡ chữ thích ứng. Đặt phòng/giá/combo dùng chung API với web. Quản trị app hiện có phần xem dữ liệu và luồng lịch/vệ sinh/tin nhắn; chưa đủ CRUD như web.
+App yêu cầu đăng nhập trước khi vào, thanh điều hướng 5 mục, danh sách hai sản phẩm/hàng, cỡ chữ thích ứng. Đặt phòng/giá/combo dùng chung API với web. Quản trị được hiển thị bằng Flutter, dùng phiên đăng nhập trong app và gọi trực tiếp API NestJS.
 
 ## Kiểm tra
 
@@ -55,3 +55,11 @@ flutter clean
 flutter pub get
 flutter run -d emulator-5554
 ```
+
+## Vị trí mã theo màn hình
+
+- `lib/khach/trang_chu/` chứa trang chủ và khung danh mục khách.
+- `lib/khach/dat_phong/` chứa tìm phòng, chọn giờ và tạo đơn.
+- `lib/khach/phong/`, `combo/`, `tai_khoan/` và `tro_chuyen/` chứa chi tiết phòng, đặt combo, hồ sơ/giỏ hàng và chat.
+- `lib/quan_tri/` chứa khung quản trị và các thư mục nghiệp vụ cho lịch, chi nhánh, combo, đơn, vai trò nhân viên và voucher.
+- `lib/dung_chung/` chứa API, bộ chọn và thành phần dùng chung.

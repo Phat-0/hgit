@@ -75,4 +75,4 @@ npm.cmd ci
 npm.cmd run build
 ```
 
-Không cần chạy SQL/migration mới cho thay đổi này. Không ghi đè file .env hiện có.
+Không cần chạy SQL/migration mới cho thay đổi này. Không ghi đè file .env hiện có.

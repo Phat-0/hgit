@@ -17,4 +17,4 @@ Quy tac:
 11. Dat phong phai ngan trung thoi gian.
 12. Moi thay doi Database phai co migration.
 13. Khong chay lenh nguy hiem khi chua xac nhan.
-14. Uu tien code de bao tri, co kiem thu.
+14. Uu tien code de bao tri, co kiem thu.

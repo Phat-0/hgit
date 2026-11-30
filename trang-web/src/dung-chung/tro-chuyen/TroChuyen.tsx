@@ -1,16 +1,10 @@
-import { io } from 'socket.io-client';
+import { io } from "socket.io-client";
 import { useChatPosition } from "./useChatPosition";
 
 import ChatCongCu from "./ChatCongCu";
 import { TepDinhKem, chatUpload, sizeTep, type TepChat } from "./chat-tep";
 import "./chat-tien-ich.css";
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { khachApi } from "../api/khach-api";
 import "./tro-chuyen.css";
 import "./chat-bo-cuc.css";
@@ -47,8 +41,7 @@ const clock = (value?: string | null) => {
   if (!value) return "";
   const d = new Date(value);
   if (!Number.isFinite(+d)) return "";
-  return d.toLocaleDateString("vi-VN") ===
-    new Date().toLocaleDateString("vi-VN")
+  return d.toLocaleDateString("vi-VN") === new Date().toLocaleDateString("vi-VN")
     ? d.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })
     : d.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit" });
 };
@@ -80,7 +73,13 @@ function accountKey(token?: string) {
 
 export default function TroChuyen(props: ChatProps) {
   const key = accountKey(props.token);
-  return <ChatSession key={`${props.admin ? "admin" : "web"}:${key}`} {...props} account={key === props.token ? "unknown" : key} />;
+  return (
+    <ChatSession
+      key={`${props.admin ? "admin" : "web"}:${key}`}
+      {...props}
+      account={key === props.token ? "unknown" : key}
+    />
+  );
 }
 
 const EMPTY_MESSAGES: Message[] = [];
@@ -98,7 +97,10 @@ function ChatSession({
     [threads, setThreads] = useState<Thread[]>([]),
     [current, setCurrent] = useState(""),
     [currentName, setCurrentName] = useState(""),
-    [history, setHistory] = useState<{ thread: string; messages: Message[] }>(() => ({ thread: "", messages: [] })),
+    [history, setHistory] = useState<{ thread: string; messages: Message[] }>(() => ({
+      thread: "",
+      messages: [],
+    })),
     [text, setText] = useState(""),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
@@ -116,12 +118,7 @@ function ChatSession({
   const floating = useChatPosition(admin);
   const imageInput = useRef<HTMLInputElement>(null);
 
-  const [hidden, setHidden] = useState(
-      () =>
-        sessionStorage.getItem(
-          hiddenKey,
-        ) === "1",
-    ),
+  const [hidden, setHidden] = useState(() => sessionStorage.getItem(hiddenKey) === "1"),
     [tool, setTool] = useState<"tim" | "anh" | "tep" | "mau" | null>(null),
     [canReply, setCanReply] = useState(false),
     [aiMode, setAiMode] = useState<string | null>(null),
@@ -142,12 +139,8 @@ function ChatSession({
   useEffect(() => {
     const fn = (event: Event) => {
       setHidden(false);
-      sessionStorage.removeItem(
-        hiddenKey,
-      );
-      const detail = (
-        event as CustomEvent<{ id?: string; ten_hien_thi?: string }>
-      ).detail;
+      sessionStorage.removeItem(hiddenKey);
+      const detail = (event as CustomEvent<{ id?: string; ten_hien_thi?: string }>).detail;
       if (detail?.id) {
         setCurrent(detail.id);
         setCurrentName(detail.ten_hien_thi || "Tin nhắn của đơn");
@@ -174,8 +167,7 @@ function ChatSession({
     return () => URL.revokeObjectURL(url);
   }, [selectedFile]);
   const [guestSession, setGuest] = useState(
-    () =>
-      sessionStorage.getItem("homestay_chat_guest:" + (branch || "all")) || "",
+    () => sessionStorage.getItem("homestay_chat_guest:" + (branch || "all")) || "",
   );
   const guest = token ? "" : guestSession;
   const visible = inline || open,
@@ -193,18 +185,37 @@ function ChatSession({
     } | null>(null),
     historyInitial = useRef(false);
   active.current = current;
-  const messages = history.thread === current ? history.messages : EMPTY_MESSAGES;
-  const setMessages = useCallback((next: Message[] | ((prev: Message[]) => Message[])) => {
-    if (active.current !== current) return;
-    setHistory((old) => ({
-      thread: current,
-      messages: typeof next === "function" ? next(old.thread === current ? old.messages : EMPTY_MESSAGES) : next,
-    }));
-  }, [current]);
+  const shell = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    setGuest(
-      sessionStorage.getItem("homestay_chat_guest:" + (branch || "all")) || "",
-    );
+    if (inline || !open) return;
+    const outside = (event: PointerEvent) => {
+      if (
+        !(event.target instanceof Element) ||
+        shell.current?.contains(event.target) ||
+        event.target.closest(".nv-backdrop")
+      )
+        return;
+      setOpen(false);
+    };
+    document.addEventListener("pointerdown", outside);
+    return () => document.removeEventListener("pointerdown", outside);
+  }, [inline, open]);
+  const messages = history.thread === current ? history.messages : EMPTY_MESSAGES;
+  const setMessages = useCallback(
+    (next: Message[] | ((prev: Message[]) => Message[])) => {
+      if (active.current !== current) return;
+      setHistory((old) => ({
+        thread: current,
+        messages:
+          typeof next === "function"
+            ? next(old.thread === current ? old.messages : EMPTY_MESSAGES)
+            : next,
+      }));
+    },
+    [current],
+  );
+  useEffect(() => {
+    setGuest(sessionStorage.getItem("homestay_chat_guest:" + (branch || "all")) || "");
     setCurrent("");
     setMessages([]);
     setThreads([]);
@@ -271,7 +282,7 @@ function ChatSession({
         });
     };
     poll();
-    const timer = window.setInterval(poll, 10000);
+    const timer = window.setInterval(poll, visible ? 10000 : 4000);
     document.addEventListener("visibilitychange", poll);
     return () => {
       alive = false;
@@ -279,7 +290,7 @@ function ChatSession({
       clearInterval(timer);
       document.removeEventListener("visibilitychange", poll);
     };
-  }, [list]);
+  }, [list, visible]);
   useEffect(() => {
     if (!peopleMode || !token || search.trim().length < 2) {
       setPeople([]);
@@ -314,13 +325,21 @@ function ChatSession({
     let active = true;
     setCoworkers([]);
     void khachApi<{ nguoi_dung: Person[] }>("/chat/noi-bo", "GET", undefined, token)
-      .then(data => { if (active) setCoworkers(data.nguoi_dung); })
-      .catch(error => { if (active) setError(error.message); });
-    return () => { active = false; };
+      .then((data) => {
+        if (active) setCoworkers(data.nguoi_dung);
+      })
+      .catch((error) => {
+        if (active) setError(error.message);
+      });
+    return () => {
+      active = false;
+    };
   }, [admin, internalOnly, token]);
   useEffect(() => {
     if (!visible || !current || contextMode) return;
-    let alive = true, loading = false, refreshAgain = false;
+    let alive = true,
+      loading = false,
+      refreshAgain = false;
     const poll = async (immediate = false) => {
       if (!alive || document.hidden || active.current !== current) return;
       if (loading) {
@@ -341,19 +360,13 @@ function ChatSession({
           setAiMode(r.che_do_ai || null);
           setCanEnableAi(!!r.co_the_bat_ai);
           const last = r.tin_nhan.at(-1)?.id || "";
-          if (
-            latestPoll.current &&
-            latestPoll.current !== last &&
-            !nearBottom.current
-          )
+          if (latestPoll.current && latestPoll.current !== last && !nearBottom.current)
             setNewIncoming(true);
           latestPoll.current = last;
           setMessages((prev) => {
             const ids = new Set(r.tin_nhan.map((m) => m.id));
             return [...prev.filter((m) => !ids.has(m.id)), ...r.tin_nhan].sort(
-              (a, b) =>
-                a.ngay_gui.localeCompare(b.ngay_gui) ||
-                a.id.localeCompare(b.id),
+              (a, b) => a.ngay_gui.localeCompare(b.ngay_gui) || a.id.localeCompare(b.id),
             );
           });
           if (!historyInitial.current) {
@@ -371,7 +384,10 @@ function ChatSession({
         }
       }
     };
-    const refresh = () => { void poll(true); };
+    const refresh = () => {
+      void poll(true);
+      void list().catch(() => {});
+    };
     void poll();
     const socket = io({
       path: "/api/chat-socket",
@@ -394,7 +410,23 @@ function ChatSession({
       socket.disconnect();
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, [visible, current, token, guest, contextMode, setMessages]);
+  }, [visible, current, token, guest, contextMode, setMessages, list]);
+  useEffect(() => {
+    if (visible || !current || contextMode || (!token && !guest)) return;
+    const socket = io({
+      path: "/api/chat-socket",
+      transports: ["websocket"],
+      auth: { hoi_thoai: current, token, guest },
+    });
+    const refresh = () => {
+      void list().catch(() => {});
+    };
+    socket.on("tin-moi", refresh);
+    socket.on("connect", refresh);
+    return () => {
+      socket.disconnect();
+    };
+  }, [visible, current, contextMode, token, guest, list]);
   const markRead = useCallback(async () => {
     const last = messages.at(-1);
     if (
@@ -441,8 +473,7 @@ function ChatSession({
     }
   }, [messages, current]);
   useEffect(() => {
-    const key =
-      (branch || "all") + "|" + (token ? "user" : "guest") + "|" + guest;
+    const key = (branch || "all") + "|" + (token ? "user" : "guest") + "|" + guest;
     if (
       !admin &&
       visible &&
@@ -465,13 +496,7 @@ function ChatSession({
         tin_nhan: Message[];
         co_tin_cu: boolean;
         duoc_dung_mau?: boolean;
-      }>(
-        "/chat/" + current + "/tin-nhan?den=" + message,
-        "GET",
-        undefined,
-        token,
-        guest,
-      );
+      }>("/chat/" + current + "/tin-nhan?den=" + message, "GET", undefined, token, guest);
       if (active.current !== current) return;
       setContextMode(true);
       nearBottom.current = false;
@@ -504,10 +529,7 @@ function ChatSession({
   function hideBubble() {
     setOpen(false);
     setHidden(true);
-    sessionStorage.setItem(
-      hiddenKey,
-      "1",
-    );
+    sessionStorage.setItem(hiddenKey, "1");
   }
   function choose(t: Thread) {
     setCurrent(t.id);
@@ -521,18 +543,13 @@ function ChatSession({
       const r = await khachApi<{ id: string; guest_token?: string }>(
         "/chat",
         "POST",
-        person
-          ? { nguoi_nhan_id: person.id }
-          : { chi_nhanh_id: branch || null },
+        person ? { nguoi_nhan_id: person.id } : { chi_nhanh_id: branch || null },
         token,
         guest,
       );
       if (!token && r.guest_token) {
         setGuest(r.guest_token);
-        sessionStorage.setItem(
-          "homestay_chat_guest:" + (branch || "all"),
-          r.guest_token,
-        );
+        sessionStorage.setItem("homestay_chat_guest:" + (branch || "all"), r.guest_token);
       }
       setCurrent(r.id);
       setCurrentName(person?.ten_hien_thi || "Hỗ trợ HomeStay");
@@ -570,8 +587,7 @@ function ChatSession({
     setError("");
     setHint("");
     try {
-      if (file)
-        await chatUpload(id, file, content, pending.current.id, token, guest);
+      if (file) await chatUpload(id, file, content, pending.current.id, token, guest);
       else
         await khachApi(
           "/chat/" + id + "/tin-nhan",
@@ -613,10 +629,7 @@ function ChatSession({
   }
   function chooseFile(file?: File) {
     if (!file) return;
-    if (
-      file.size > 20971520 ||
-      (file.type.startsWith("image/") && file.size > 10485760)
-    ) {
+    if (file.size > 20971520 || (file.type.startsWith("image/") && file.size > 10485760)) {
       setError("Ảnh tối đa 10 MB; tệp tối đa 20 MB");
       return;
     }
@@ -633,13 +646,7 @@ function ChatSession({
         tin_nhan: Message[];
         co_tin_cu: boolean;
         duoc_dung_mau?: boolean;
-      }>(
-        "/chat/" + id + "/tin-nhan?truoc=" + messages[0].id,
-        "GET",
-        undefined,
-        token,
-        guest,
-      );
+      }>("/chat/" + id + "/tin-nhan?truoc=" + messages[0].id, "GET", undefined, token, guest);
       if (active.current === id) {
         nearBottom.current = false;
         if (viewport.current)
@@ -694,15 +701,9 @@ function ChatSession({
       {admin && canReply && aiMode && (
         <button
           type="button"
-          className={
-            "chat-ai-toggle " + (aiMode === "AI hỗ trợ" ? "is-on" : "")
-          }
-          disabled={
-            aiBusy || !current || (aiMode !== "AI hỗ trợ" && !canEnableAi)
-          }
-          aria-label={
-            aiMode === "AI hỗ trợ" ? "Tắt AI trả lời" : "Bật AI trả lời"
-          }
+          className={"chat-ai-toggle " + (aiMode === "AI hỗ trợ" ? "is-on" : "")}
+          disabled={aiBusy || !current || (aiMode !== "AI hỗ trợ" && !canEnableAi)}
+          aria-label={aiMode === "AI hỗ trợ" ? "Tắt AI trả lời" : "Bật AI trả lời"}
           aria-pressed={aiMode === "AI hỗ trợ"}
           title={
             aiMode === "AI hỗ trợ"
@@ -719,6 +720,7 @@ function ChatSession({
         aria-label="Tìm tin nhắn"
         aria-pressed={tool === "tim"}
         title="Tìm tin nhắn"
+        data-chat-tool-trigger
         onClick={() => setTool(tool === "tim" ? null : "tim")}
       >
         <BieuTuong ten="search" />
@@ -728,6 +730,7 @@ function ChatSession({
         aria-label="Xem ảnh đã gửi"
         aria-pressed={tool === "anh"}
         title="Ảnh đã gửi"
+        data-chat-tool-trigger
         onClick={() => setTool(tool === "anh" ? null : "anh")}
       >
         <BieuTuong ten="image" />
@@ -737,23 +740,18 @@ function ChatSession({
         aria-label="Xem tệp đã gửi"
         aria-pressed={tool === "tep"}
         title="Tệp đã gửi"
+        data-chat-tool-trigger
         onClick={() => setTool(tool === "tep" ? null : "tep")}
       >
         <BieuTuong ten="file" />
       </button>
     </div>
   );
-  const title =
-    threads.find((t) => t.id === current)?.ten_hien_thi ||
-    currentName ||
-    "Tin nhắn";
+  const title = threads.find((t) => t.id === current)?.ten_hien_thi || currentName || "Tin nhắn";
   return (
     <div
-      className={
-        "chat-shell " +
-        (inline ? "chat-inline " : "") +
-        (!admin ? "chat-simple" : "")
-      }
+      ref={shell}
+      className={"chat-shell " + (inline ? "chat-inline " : "") + (!admin ? "chat-simple" : "")}
     >
       {!inline && !hidden && (
         <>
@@ -761,9 +759,7 @@ function ChatSession({
             className="chat-launch"
             style={floating.launcherStyle}
             {...floating.handlers}
-            aria-label={
-              "Tin nhắn" + (unread ? ", " + unread + " tin chưa đọc" : "")
-            }
+            aria-label={"Tin nhắn" + (unread ? ", " + unread + " tin chưa đọc" : "")}
             title="Mở tin nhắn · Kéo để đổi vị trí · Phím mũi tên để di chuyển"
             aria-expanded={visible}
             onClick={() => {
@@ -774,7 +770,7 @@ function ChatSession({
             <BieuTuong ten="message" size={24} />
             {unread > 0 && (
               <span className="chat-total-badge">
-                {unread.toLocaleString("vi-VN")}
+                {unread > 99 ? "99+" : unread.toLocaleString("vi-VN")}
               </span>
             )}
           </button>
@@ -806,15 +802,13 @@ function ChatSession({
           title="Mở lại bong bóng chat"
           onClick={() => {
             setHidden(false);
-            sessionStorage.removeItem(
-              hiddenKey,
-            );
+            sessionStorage.removeItem(hiddenKey);
           }}
         >
           <span style={{ transform: undefined, display: "flex" }}>
             <BieuTuong ten="message" size={18} />
           </span>
-          {unread > 0 && <span>{unread.toLocaleString("vi-VN")}</span>}
+          {unread > 0 && <span>{unread > 99 ? "99+" : unread.toLocaleString("vi-VN")}</span>}
         </button>
       )}
       {visible && (
@@ -839,12 +833,7 @@ function ChatSession({
                 <small>Kết nối cùng HomeStay</small>
               </div>
             ) : (
-              <span
-                className="chat-home-avatar"
-                role="img"
-                aria-label="HomeStay"
-                title="HomeStay"
-              >
+              <span className="chat-home-avatar" role="img" aria-label="HomeStay" title="HomeStay">
                 <svg
                   viewBox="0 0 32 32"
                   fill="none"
@@ -871,22 +860,30 @@ function ChatSession({
                   <div className="chat-sidebar-title">
                     <strong>Hội thoại</strong>
                     <span>{total}</span>
-
                   </div>
                   <div className="chat-find-tabs">
                     <button
                       className={!peopleMode && !internalOnly ? "active" : ""}
                       onClick={() => {
-                        setPeopleMode(false); setInternalOnly(false);
+                        setPeopleMode(false);
+                        setInternalOnly(false);
                         setSearch("");
                       }}
                     >
                       Tất cả
                     </button>
-                    {admin && <button className={internalOnly && !peopleMode ? "active" : ""}
-                      onClick={() => { setPeopleMode(false); setInternalOnly(true); setSearch(""); }}>
-                      Nội bộ
-                    </button>}
+                    {admin && (
+                      <button
+                        className={internalOnly && !peopleMode ? "active" : ""}
+                        onClick={() => {
+                          setPeopleMode(false);
+                          setInternalOnly(true);
+                          setSearch("");
+                        }}
+                      >
+                        Nội bộ
+                      </button>
+                    )}
                     {token && (
                       <button
                         className={peopleMode ? "active" : ""}
@@ -901,17 +898,11 @@ function ChatSession({
                   </div>
                   <input
                     className="chat-search"
-                    aria-label={
-                      peopleMode ? "Tìm người để nhắn" : "Tìm cuộc trò chuyện"
-                    }
+                    aria-label={peopleMode ? "Tìm người để nhắn" : "Tìm cuộc trò chuyện"}
                     maxLength={100}
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
-                    placeholder={
-                      peopleMode
-                        ? "Tên hoặc SĐT đầy đủ…"
-                        : "Tìm cuộc trò chuyện…"
-                    }
+                    placeholder={peopleMode ? "Tên hoặc SĐT đầy đủ…" : "Tìm cuộc trò chuyện…"}
                   />
                   <button
                     className="chat-support"
@@ -926,27 +917,35 @@ function ChatSession({
                   {internalOnly && !peopleMode && (
                     <div aria-label="Danh bạ nhân viên">
                       <p className="chat-empty">Danh bạ nhân viên</p>
-                      {coworkers.filter(p => p.ten_hien_thi.toLocaleLowerCase("vi").includes(search.trim().toLocaleLowerCase("vi"))).map(p => (
-                        <button key={p.id} className="chat-person" disabled={busy} onClick={() => void start(p)}>
-                          <span className="chat-avatar">{initials(p.ten_hien_thi)}</span>
-                          {p.ten_hien_thi}
-                        </button>
-                      ))}
+                      {coworkers
+                        .filter((p) =>
+                          p.ten_hien_thi
+                            .toLocaleLowerCase("vi")
+                            .includes(search.trim().toLocaleLowerCase("vi")),
+                        )
+                        .map((p) => (
+                          <button
+                            key={p.id}
+                            className="chat-person"
+                            disabled={busy}
+                            onClick={() => void start(p)}
+                          >
+                            <span className="chat-avatar">{initials(p.ten_hien_thi)}</span>
+                            {p.ten_hien_thi}
+                          </button>
+                        ))}
                     </div>
                   )}
                   {peopleMode ? (
                     <>
                       {search.trim().length < 2 ? (
                         <p className="chat-empty">
-                          Nhập tên người từng liên hệ, nhóm hỗ trợ hoặc SĐT đầy
-                          đủ.
+                          Nhập tên người từng liên hệ, nhóm hỗ trợ hoặc SĐT đầy đủ.
                         </p>
                       ) : finding ? (
                         <p className="chat-empty">Đang tìm…</p>
                       ) : !people.length ? (
-                        <p className="chat-empty">
-                          Không tìm thấy người phù hợp. Thử SĐT đầy đủ.
-                        </p>
+                        <p className="chat-empty">Không tìm thấy người phù hợp. Thử SĐT đầy đủ.</p>
                       ) : (
                         people.map((p) => (
                           <button
@@ -955,9 +954,7 @@ function ChatSession({
                             disabled={busy}
                             onClick={() => void start(p)}
                           >
-                            <span className="chat-avatar">
-                              {initials(p.ten_hien_thi)}
-                            </span>
+                            <span className="chat-avatar">{initials(p.ten_hien_thi)}</span>
                             <strong>{p.ten_hien_thi}</strong>
                           </button>
                         ))
@@ -965,55 +962,49 @@ function ChatSession({
                     </>
                   ) : (
                     <>
-                      {threads.filter(t => !internalOnly || t.noi_bo === true).map((t) => (
-                        <button
-                          key={t.id}
-                          className={
-                            "chat-thread " +
-                            (current === t.id ? "chat-chosen " : "") +
-                            (t.chua_doc ? "chat-unread" : "")
-                          }
-                          onClick={() => choose(t)}
-                        >
-                          <span className="chat-avatar">
-                            {initials(t.ten_hien_thi)}
-                          </span>
-                          <span className="chat-thread-text">
-                            <span className="chat-thread-top">
-                              <strong>{t.ten_hien_thi}</strong>
-                              <time
-                                title={
-                                  t.tin_cuoi_luc
-                                    ? new Date(t.tin_cuoi_luc).toLocaleString(
-                                        "vi-VN",
-                                      )
-                                    : ""
-                                }
-                              >
-                                {clock(t.tin_cuoi_luc)}
-                              </time>
-                            </span>
-                            <span className="chat-thread-bottom">
-                              <small>
-                                {t.tin_cuoi || "Bắt đầu trò chuyện"}
-                              </small>
-                              {t.chua_doc > 0 && (
-                                <b
-                                  className="chat-unread-badge"
-                                  aria-label={t.chua_doc + " tin chưa đọc"}
+                      {threads
+                        .filter((t) => !internalOnly || t.noi_bo === true)
+                        .map((t) => (
+                          <button
+                            key={t.id}
+                            className={
+                              "chat-thread " +
+                              (current === t.id ? "chat-chosen " : "") +
+                              (t.chua_doc ? "chat-unread" : "")
+                            }
+                            onClick={() => choose(t)}
+                          >
+                            <span className="chat-avatar">{initials(t.ten_hien_thi)}</span>
+                            <span className="chat-thread-text">
+                              <span className="chat-thread-top">
+                                <strong>{t.ten_hien_thi}</strong>
+                                <time
+                                  title={
+                                    t.tin_cuoi_luc
+                                      ? new Date(t.tin_cuoi_luc).toLocaleString("vi-VN")
+                                      : ""
+                                  }
                                 >
-                                  {t.chua_doc.toLocaleString("vi-VN")}
-                                </b>
+                                  {clock(t.tin_cuoi_luc)}
+                                </time>
+                              </span>
+                              <span className="chat-thread-bottom">
+                                <small>{t.tin_cuoi || "Bắt đầu trò chuyện"}</small>
+                                {t.chua_doc > 0 && (
+                                  <b
+                                    className="chat-unread-badge"
+                                    aria-label={t.chua_doc + " tin chưa đọc"}
+                                  >
+                                    {t.chua_doc.toLocaleString("vi-VN")}
+                                  </b>
+                                )}
+                              </span>
+                              {t.ten_homestay && (
+                                <span className="chat-branch">{t.ten_homestay}</span>
                               )}
                             </span>
-                            {t.ten_homestay && (
-                              <span className="chat-branch">
-                                {t.ten_homestay}
-                              </span>
-                            )}
-                          </span>
-                        </button>
-                      ))}
+                          </button>
+                        ))}
                       {!threads.length && (
                         <p className="chat-empty">
                           {search
@@ -1022,10 +1013,7 @@ function ChatSession({
                         </p>
                       )}
                       {threads.length < total && (
-                        <button
-                          className="chat-more"
-                          onClick={() => setPages((v) => v + 1)}
-                        >
+                        <button className="chat-more" onClick={() => setPages((v) => v + 1)}>
                           Tải thêm hội thoại ({threads.length}/{total})
                         </button>
                       )}
@@ -1040,9 +1028,7 @@ function ChatSession({
                 <div>
                   <strong>{title}</strong>
                   <small>
-                    {current
-                      ? "Cuộc trò chuyện của bạn"
-                      : "Chọn một cuộc trò chuyện để bắt đầu"}
+                    {current ? "Cuộc trò chuyện của bạn" : "Chọn một cuộc trò chuyện để bắt đầu"}
                   </small>
                 </div>
                 {toolsBar}
@@ -1068,14 +1054,12 @@ function ChatSession({
                 onScroll={() => {
                   const v = viewport.current;
                   if (v) {
-                    nearBottom.current =
-                      v.scrollHeight - v.scrollTop - v.clientHeight < 36;
+                    nearBottom.current = v.scrollHeight - v.scrollTop - v.clientHeight < 36;
                     if (nearBottom.current) {
                       setNewIncoming(false);
                       void markRead();
                     }
-                    if (v.scrollTop < 60 && older && !loadingOlder)
-                      void loadOlder();
+                    if (v.scrollTop < 60 && older && !loadingOlder) void loadOlder();
                   }
                 }}
               >
@@ -1085,9 +1069,7 @@ function ChatSession({
                   </p>
                 )}
                 {!loadingOlder && older && (
-                  <p className="chat-history-loading">
-                    Kéo lên để xem tin trước
-                  </p>
+                  <p className="chat-history-loading">Kéo lên để xem tin trước</p>
                 )}
                 {!current && (
                   <p className="chat-empty">
@@ -1104,9 +1086,7 @@ function ChatSession({
                   </button>
                 )}
                 {current && !messages.length && (
-                  <p className="chat-empty">
-                    Gửi lời chào để bắt đầu cuộc trò chuyện.
-                  </p>
+                  <p className="chat-empty">Gửi lời chào để bắt đầu cuộc trò chuyện.</p>
                 )}
                 {messages.map((m) => (
                   <article
@@ -1141,6 +1121,31 @@ function ChatSession({
                     onClick={() => setSelectedFile(null)}
                   >
                     ×
+                  </button>
+                </div>
+              )}
+              {(admin || canReply) && (
+                <div style={{ display: "flex", justifyContent: "flex-end", padding: "4px 10px" }}>
+                  <button
+                    type="button"
+                    aria-label="Câu trả lời soạn sẵn"
+                    aria-expanded={tool === "mau"}
+                    title="Câu trả lời soạn sẵn"
+                    disabled={!current || busy}
+                    data-chat-tool-trigger
+                    onClick={() => setTool(tool === "mau" ? null : "mau")}
+                  >
+                    <svg
+                      width="18"
+                      height="18"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.7"
+                      aria-hidden="true"
+                    >
+                      <path d="M5 4h14v16l-7-4-7 4zM8 8h8M8 11h8" />
+                    </svg>
                   </button>
                 </div>
               )}
@@ -1208,7 +1213,6 @@ function ChatSession({
                       <path d="m8 12 6-6a3 3 0 0 1 4 4l-8 8a5 5 0 0 1-7-7l9-9" />
                     </svg>
                   </button>
-
                 </div>
                 <input
                   ref={input}
@@ -1223,19 +1227,12 @@ function ChatSession({
                   placeholder="Nhập tin nhắn…"
                 />
                 <div style={{ display: "grid", justifyItems: "center", gap: 4 }}>
-                  {(admin || canReply) && <button type="button" aria-label="Câu trả lời soạn sẵn"
-                    title="Câu trả lời soạn sẵn" disabled={!current || busy}
-                    onClick={() => setTool(tool === "mau" ? null : "mau")}>＋</button>}
-                <button
-                  type="submit"
-                  disabled={busy || !current || (!text.trim() && !selectedFile)}
-                >
-                  {busy
-                    ? selectedFile
-                      ? "Đang gửi tệp…"
-                      : "Đang gửi…"
-                    : "Gửi"}
-                </button>
+                  <button
+                    type="submit"
+                    disabled={busy || !current || (!text.trim() && !selectedFile)}
+                  >
+                    {busy ? (selectedFile ? "Đang gửi tệp…" : "Đang gửi…") : "Gửi"}
+                  </button>
                 </div>
               </form>
               {tool && current && (
@@ -1265,7 +1262,6 @@ function ChatSession({
           </div>
         </section>
       )}
-
     </div>
   );
 }

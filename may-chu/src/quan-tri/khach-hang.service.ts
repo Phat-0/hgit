@@ -1,5 +1,5 @@
-import {createClient} from '@supabase/supabase-js';
-import {chuanHoaSoDienThoai} from '../xac-thuc/so-dien-thoai.js';
+import { createClient } from '@supabase/supabase-js';
+import { chuanHoaSoDienThoai } from '../xac-thuc/so-dien-thoai.js';
 import {
   Injectable,
   BadRequestException,
@@ -26,40 +26,111 @@ export class KhachHangQuanTriService {
   }
   private auth() {
     if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY)
-      throw new ServiceUnavailableException('Chưa cấu hình quản lý tài khoản ở máy chủ');
-    return createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY,
-      {auth:{persistSession:false,autoRefreshToken:false}}).auth.admin;
+      throw new ServiceUnavailableException(
+        'Chưa cấu hình quản lý tài khoản ở máy chủ',
+      );
+    return createClient(
+      process.env.SUPABASE_URL,
+      process.env.SUPABASE_SERVICE_ROLE_KEY,
+      { auth: { persistSession: false, autoRefreshToken: false } },
+    ).auth.admin;
   }
-  async createAccount(uid:string,b:Record<string,unknown>) {
+  async createAccount(uid: string, b: Record<string, unknown>) {
     await this.admin.kiemTraQuanTri(uid);
-    const name=chu(b.ten_khach,2,150), phone=chuanHoaSoDienThoai(b.so_dien_thoai);
-    const email=chu(b.email,3,254).toLowerCase(),password=String(b.mat_khau||'');
-    if(!/^\S+@\S+\.\S+$/.test(email)||password.length<12||password.length>128)
-      throw new BadRequestException('Nhập email hợp lệ và mật khẩu từ 12 đến 128 ký tự');
-    const c=await this.db();let created:string|undefined,commitAttempted=false;
+    const name = chu(b.ten_khach, 2, 150),
+      phone = chuanHoaSoDienThoai(b.so_dien_thoai);
+    const email = chu(b.email, 3, 254).toLowerCase(),
+      password = String(b.mat_khau || '');
+    if (
+      !/^\S+@\S+\.\S+$/.test(email) ||
+      password.length < 12 ||
+      password.length > 128
+    )
+      throw new BadRequestException(
+        'Nhập email hợp lệ và mật khẩu từ 12 đến 128 ký tự',
+      );
+    const c = await this.db();
+    let created: string | undefined,
+      commitAttempted = false;
     try {
       await c.query('BEGIN');
-      await c.query('SELECT pg_advisory_xact_lock(hashtext($1))',['khach:'+phone]);
-      const duplicate=await c.query("SELECT 1 FROM public.nguoi_dung WHERE regexp_replace(so_dien_thoai,'[^0-9]','','g')=ANY($1::text[])",[ [phone.replace('+',''),phone.startsWith('+84')?'0'+phone.slice(3):phone] ]);
-      if(duplicate.rowCount)throw new ConflictException('Điện thoại đã có tài khoản. Chọn khách hiện có để xem hồ sơ');
-      const role=await c.query("SELECT id FROM public.vai_tro WHERE ma_vai_tro='Khách hàng'");
-      if(!role.rowCount)throw new ServiceUnavailableException('Chưa có vai trò Khách hàng');
-      const r=await this.auth().createUser({email,password,email_confirm:true,user_metadata:{ho_ten:name}});
-      if(r.error||!r.data.user)throw new ConflictException('Không tạo được tài khoản. Kiểm tra email đã tồn tại hoặc chính sách mật khẩu');
-      created=r.data.user.id;
-      await c.query("INSERT INTO public.nguoi_dung(id,ho_ten,so_dien_thoai,trang_thai) VALUES($1,$2,$3,'Đang hoạt động') ON CONFLICT(id) DO UPDATE SET ho_ten=$2,so_dien_thoai=$3",[created,name,phone]);
-      await c.query('INSERT INTO public.nguoi_dung_vai_tro(nguoi_dung_id,vai_tro_id) VALUES($1,$2)',[created,role.rows[0].id]);
-      await c.query("INSERT INTO public.ho_so_khach_hang(khach_khoa,nguoi_dung_id,thong_tin_bo_sung) VALUES($1,$2,$3::jsonb) ON CONFLICT(nguoi_dung_id) DO UPDATE SET khach_khoa=EXCLUDED.khach_khoa",['u:'+created,created,JSON.stringify({ten_khach:name,so_dien_thoai:phone})]);
-      await ghiNhatKy(c,uid,'Tạo tài khoản khách','nguoi_dung',created,{ho_ten:name});
-      commitAttempted=true;await c.query('COMMIT');
-      return {id:created,khach_khoa:'u:'+created,thong_bao:'Đã tạo tài khoản khách'};
-    }catch(e){
-      await c.query('ROLLBACK').catch(()=>{});
-      if(created&&commitAttempted)throw new ServiceUnavailableException('Chưa xác định kết quả lưu. Kiểm tra danh sách khách trước khi thử lại');
-      if(created){const cleanup=await this.auth().deleteUser(created);if(cleanup.error)throw new ServiceUnavailableException('Cần kiểm tra tài khoản vừa tạo trong Supabase Auth');}
-      if((e as {code?:string}).code==='23505')throw new ConflictException('Thông tin tài khoản đã được sử dụng');
+      await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
+        'khach:' + phone,
+      ]);
+      const duplicate = await c.query(
+        "SELECT 1 FROM public.nguoi_dung WHERE regexp_replace(so_dien_thoai,'[^0-9]','','g')=ANY($1::text[])",
+        [
+          [
+            phone.replace('+', ''),
+            phone.startsWith('+84') ? '0' + phone.slice(3) : phone,
+          ],
+        ],
+      );
+      if (duplicate.rowCount)
+        throw new ConflictException(
+          'Điện thoại đã có tài khoản. Chọn khách hiện có để xem hồ sơ',
+        );
+      const role = await c.query(
+        "SELECT id FROM public.vai_tro WHERE ma_vai_tro='Khách hàng'",
+      );
+      if (!role.rowCount)
+        throw new ServiceUnavailableException('Chưa có vai trò Khách hàng');
+      const r = await this.auth().createUser({
+        email,
+        password,
+        email_confirm: true,
+        user_metadata: { ho_ten: name },
+      });
+      if (r.error || !r.data.user)
+        throw new ConflictException(
+          'Không tạo được tài khoản. Kiểm tra email đã tồn tại hoặc chính sách mật khẩu',
+        );
+      created = r.data.user.id;
+      await c.query(
+        "INSERT INTO public.nguoi_dung(id,ho_ten,so_dien_thoai,trang_thai) VALUES($1,$2,$3,'Đang hoạt động') ON CONFLICT(id) DO UPDATE SET ho_ten=$2,so_dien_thoai=$3",
+        [created, name, phone],
+      );
+      await c.query(
+        'INSERT INTO public.nguoi_dung_vai_tro(nguoi_dung_id,vai_tro_id) VALUES($1,$2)',
+        [created, role.rows[0].id],
+      );
+      await c.query(
+        'INSERT INTO public.ho_so_khach_hang(khach_khoa,nguoi_dung_id,thong_tin_bo_sung) VALUES($1,$2,$3::jsonb) ON CONFLICT(nguoi_dung_id) DO UPDATE SET khach_khoa=EXCLUDED.khach_khoa',
+        [
+          'u:' + created,
+          created,
+          JSON.stringify({ ten_khach: name, so_dien_thoai: phone }),
+        ],
+      );
+      await ghiNhatKy(c, uid, 'Tạo tài khoản khách', 'nguoi_dung', created, {
+        ho_ten: name,
+      });
+      commitAttempted = true;
+      await c.query('COMMIT');
+      return {
+        id: created,
+        khach_khoa: 'u:' + created,
+        thong_bao: 'Đã tạo tài khoản khách',
+      };
+    } catch (e) {
+      await c.query('ROLLBACK').catch(() => {});
+      if (created && commitAttempted)
+        throw new ServiceUnavailableException(
+          'Chưa xác định kết quả lưu. Kiểm tra danh sách khách trước khi thử lại',
+        );
+      if (created) {
+        const cleanup = await this.auth().deleteUser(created);
+        if (cleanup.error)
+          throw new ServiceUnavailableException(
+            'Cần kiểm tra tài khoản vừa tạo trong Supabase Auth',
+          );
+      }
+      if ((e as { code?: string }).code === '23505')
+        throw new ConflictException('Thông tin tài khoản đã được sử dụng');
       throw e;
-    }finally{await c.end();}
+    } finally {
+      await c.end();
+    }
   }
   async list(uid: string, q: Record<string, string>) {
     await this.admin.kiemTraQuanTri(uid);
@@ -160,15 +231,18 @@ export class KhachHangQuanTriService {
             )
           ).rows
         : [];
-      const accountId = profile?.nguoi_dung_id ?? (key.startsWith('u:') ? key.slice(2) : null);
+      const accountId =
+        profile?.nguoi_dung_id ?? (key.startsWith('u:') ? key.slice(2) : null);
       const account = accountId
-        ? (await c.query(
-            `SELECT n.ho_ten, a.email, COALESCE(NULLIF(a.phone, ''), n.so_dien_thoai) AS so_dien_thoai
+        ? ((
+            await c.query(
+              `SELECT n.ho_ten, a.email, COALESCE(NULLIF(a.phone, ''), n.so_dien_thoai) AS so_dien_thoai
              FROM auth.users a
              LEFT JOIN public.nguoi_dung n ON n.id = a.id
              WHERE a.id::text = $1`,
-            [accountId],
-          )).rows[0] ?? null
+              [accountId],
+            )
+          ).rows[0] ?? null)
         : null;
       return { ho_so: profile, so_thich: prefs, don, tai_khoan: account };
     } finally {
@@ -260,4 +334,3 @@ export class KhachHangQuanTriService {
     }
   }
 }
-

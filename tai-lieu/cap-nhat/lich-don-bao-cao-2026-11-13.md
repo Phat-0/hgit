@@ -52,4 +52,4 @@ cd ..\trang-web
 npm.cmd run build
 ```
 
-Đã kiểm chứng: build frontend/backend, lint backend, 82 unit tests, PostgreSQL PGlite integration và kiểm thử tương tác DOM. Playwright MCP đã mở/chụp website đang chạy với dữ liệu giả trong context riêng, không ghi vào dữ liệu thật. Website đó vẫn chạy bản trước cập nhật. Chưa xác nhận trực quan bản build mới: kiểm duyệt tự động chặn xuất toàn bộ artifact frontend sang máy chủ Playwright MCP khi chưa có đồng ý rõ cho việc chuyển artifact.
+Đã kiểm chứng: build frontend/backend, lint backend, 82 unit tests, PostgreSQL PGlite integration và kiểm thử tương tác DOM. Playwright MCP đã mở/chụp website đang chạy với dữ liệu giả trong context riêng, không ghi vào dữ liệu thật. Website đó vẫn chạy bản trước cập nhật. Chưa xác nhận trực quan bản build mới: kiểm duyệt tự động chặn xuất toàn bộ artifact frontend sang máy chủ Playwright MCP khi chưa có đồng ý rõ cho việc chuyển artifact.

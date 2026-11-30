@@ -27,17 +27,17 @@ const { createRoot } =
 const { default: TroChuyen } = await import("../trang-web/src/dung-chung/tro-chuyen/TroChuyen.tsx");
 const { default: ThongBaoDon } =
   await import("../trang-web/src/quan-tri/thong-bao/ThongBaoDon.tsx");
-const {donChuaHoanThanh,nhoDonCucBo,docDonCucBo,khoaGioHang}=await import('../trang-web/src/khach/thanh-phan/gio-hang.ts');
+const {donChuaHoanThanh,nhoDonCucBo,docDonCucBo,khoaGioHang}=await import('../trang-web/src/khach/gio-hang/gio-hang.ts');
 for(const trang_thai of ['Đã trả phòng','Đã hủy','Hết hạn'])assert.equal(donChuaHoanThanh({ma_dat_phong:'x',trang_thai}),false);
 assert.equal(donChuaHoanThanh({ma_dat_phong:'x',trang_thai:'Chờ xác nhận',het_han_giu_cho:'2020-01-01'}),false);
 assert.equal(donChuaHoanThanh({ma_dat_phong:'x',trang_thai:'Đã xác nhận',het_han_giu_cho:'2020-01-01'}),true);
 nhoDonCucBo({ma_dat_phong:'local',trang_thai:'Chờ xác nhận',het_han_giu_cho:'2099-01-01'});nhoDonCucBo({ma_dat_phong:'local',trang_thai:'Đã xác nhận'});assert.equal(docDonCucBo().length,1);sessionStorage.setItem(khoaGioHang,'{invalid');assert.equal(docDonCucBo().length,0);sessionStorage.removeItem(khoaGioHang);
-const {xepDanhSach}=await import('../trang-web/src/khach/thanh-phan/GioiThieuLuuTru.tsx');
+const {xepDanhSach}=await import('../trang-web/src/khach/trang-chu/GioiThieuLuuTru.tsx');
 const catalogItems=[{id:'a',name:'An',price:100},{id:'b',name:'Bình',price:50}];
 assert.equal(xepDanhSach(catalogItems,'noi-bat',['b'],x=>x.name,x=>x.price)[0].id,'b');
 assert.equal(xepDanhSach(catalogItems,'gia-giam',[],x=>x.name,x=>x.price)[0].id,'a');
 assert.equal(catalogItems[0].id,'a');
-const {mocNhanPhong,mocTraPhong}=await import('../trang-web/src/khach/thanh-phan/moc-gio-khach.ts');
+const {mocNhanPhong,mocTraPhong}=await import('../trang-web/src/khach/dat-phong/moc-gio-khach.ts');
 const cfgHours={gio_tu:'08:00',gio_den:'22:00'};
 const receiveSlots=mocNhanPhong('2026-12-01',cfgHours,Date.parse('2026-12-01T10:12:00+07:00'));
 assert.equal(receiveSlots[0].gio,'10:30');assert.ok(receiveSlots.every(s=>s.gio>='08:00'&&s.gio<'22:00'&&['00','30'].includes(s.gio.slice(3))));
@@ -46,7 +46,7 @@ const returnSlots=mocTraPhong('2026-12-01','20:00','2026-12-01',cfgHours);assert
 const nightSlots=mocTraPhong('2026-12-01','23:30','2026-12-01',{gio_tu:'20:00',gio_den:'06:00'});assert.equal(nightSlots[0].ngay,'2026-12-02');assert.equal(nightSlots.at(-1)?.gio,'06:00');
 assert.equal(mocTraPhong('2026-12-02','01:00','2026-12-02',{gio_tu:'20:00',gio_den:'06:00'}).at(-1)?.gio,'06:00');
 assert.equal(mocNhanPhong('2026-12-01',{gio_tu:'00:00',gio_den:'00:00'},Date.parse('2026-11-01')).length,48);
-const {khoangCachKm}=await import('../trang-web/src/khach/thanh-phan/khoang-cach-chi-nhanh.ts');
+const {khoangCachKm}=await import('../trang-web/src/khach/chan-trang/khoang-cach-chi-nhanh.ts');
 assert.equal(khoangCachKm([10,106],[10,106]),0);assert.ok(Math.abs(khoangCachKm([0,0],[0,1])-111.195)<.01);assert.equal(xepDanhSach(catalogItems,'ten-giam',[],x=>x.name,x=>x.price)[0].id,'b');
 const now = new Date().toISOString();
 const f = {

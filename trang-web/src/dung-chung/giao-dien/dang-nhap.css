@@ -77,3 +77,20 @@
 @media (max-height: 580px) {
   .admin-shell.admin-login-simple { padding-block-start: 65px; }
 }
+
+.admin-shell.admin-login-simple {
+  background: radial-gradient(ellipse at 50% 12%, #58412d 0, #2d211c 48%, #171211 100%);
+}
+.admin-login-simple .admin-form.panel {
+  width: min(370px,100%); padding: 22px 26px 24px;
+  background: #2d221ded; border: 1px solid #bc956650; border-radius: 17px;
+  box-shadow: 0 18px 50px #120a0866; color: #f7e8d0;
+}
+.admin-login-simple .admin-form h2 { margin: 0 0 10px; text-align: center; color:#f7e8d0; font-size: 20px; }
+.admin-login-simple .admin-form label { color: #ead7bd; }
+.admin-login-simple .admin-form label > input:not([type=checkbox]) {
+  min-height: 41px; border-color: #987956; background:#201814; color:#fff1d9;
+}
+.admin-login-simple .admin-form-actions > .full {
+  width: 100%; color: #251a12; background: #e7bd85; border: 0; border-radius: 9px;
+}

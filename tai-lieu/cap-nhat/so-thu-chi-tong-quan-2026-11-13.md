@@ -55,4 +55,4 @@ cd ..\trang-web
 npm.cmd run build
 ```
 
-Script migration có kiểm tra phiên bản, chạy lại sau khi đã đồng bộ sẽ bỏ qua. Khởi động lại backend sau cập nhật. Đã kiểm tra build/lint, 98 unit tests, PostgreSQL PGlite (phiên bản/tiền tồn/chứng từ/RLS) và DOM (kéo chọn vùng, đổi dấu, tổng độc lập, biểu đồ %). Chưa xác nhận trực quan bản mới bằng Playwright; không xuất artifact frontend sang MCP khi chưa được phép.
+Script migration có kiểm tra phiên bản, chạy lại sau khi đã đồng bộ sẽ bỏ qua. Khởi động lại backend sau cập nhật. Đã kiểm tra build/lint, 98 unit tests, PostgreSQL PGlite (phiên bản/tiền tồn/chứng từ/RLS) và DOM (kéo chọn vùng, đổi dấu, tổng độc lập, biểu đồ %). Chưa xác nhận trực quan bản mới bằng Playwright; không xuất artifact frontend sang MCP khi chưa được phép.

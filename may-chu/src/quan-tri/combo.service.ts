@@ -19,7 +19,7 @@ type ImageFile = {
 @Injectable()
 export class ComboService {
   constructor(private readonly admin: QuanTriService) {}
-  private async db(uid?:string) {
+  private async db(uid?: string) {
     const c = new Client({
       connectionString: process.env.DATABASE_URL,
       ssl: { rejectUnauthorized: true },
@@ -27,7 +27,10 @@ export class ComboService {
       query_timeout: 10000,
     });
     await c.connect();
-    if(uid)await c.query("SELECT set_config('app.nguoi_thuc_hien_id',$1,false)",[uid]);
+    if (uid)
+      await c.query("SELECT set_config('app.nguoi_thuc_hien_id',$1,false)", [
+        uid,
+      ]);
     return c;
   }
   private id(id: string) {
@@ -60,11 +63,11 @@ export class ComboService {
     throw e;
   }
   async list(uid: string) {
-    await this.admin.kiemTraTrang(uid,'goi-combo');
+    await this.admin.kiemTraTrang(uid, 'goi-combo');
     const c = await this.db(uid);
     try {
       const combos = await c.query(
-        `SELECT co.*,ARRAY(SELECT homestay_id FROM public.pham_vi_combo WHERE homestay_id IS NOT NULL AND combo_id=co.id ORDER BY homestay_id) AS chi_nhanh_ids,ARRAY(SELECT phong_id FROM public.pham_vi_combo WHERE phong_id IS NOT NULL AND combo_id=co.id ORDER BY phong_id) AS phong_ids FROM public.combo co ORDER BY co.ten_combo,co.id`,
+        `SELECT co.*,(SELECT to_jsonb(g) - 'combo_id' || jsonb_build_object('khung_ap_dung', COALESCE((SELECT jsonb_agg(to_jsonb(k)-'combo_id' ORDER BY k.thu_iso,k.tu_phut) FROM public.combo_khung_ap_dung k WHERE k.combo_id=co.id),'[]'::jsonb)) FROM public.combo_cach_tinh_gia g WHERE g.combo_id=co.id) AS cau_hinh_gia,ARRAY(SELECT homestay_id FROM public.pham_vi_combo WHERE homestay_id IS NOT NULL AND combo_id=co.id ORDER BY homestay_id) AS chi_nhanh_ids,ARRAY(SELECT phong_id FROM public.pham_vi_combo WHERE phong_id IS NOT NULL AND combo_id=co.id ORDER BY phong_id) AS phong_ids FROM public.combo co ORDER BY co.ten_combo,co.id`,
       );
       const branches = await c.query(
         'SELECT id,ten_homestay FROM public.homestay ORDER BY ten_homestay',
@@ -138,7 +141,7 @@ export class ComboService {
     body: unknown,
     files?: ImageFile | ImageFile[],
   ) {
-    await this.admin.kiemTraTrang(uid,'goi-combo');
+    await this.admin.kiemTraTrang(uid, 'goi-combo');
     if (id) this.id(id);
     const x = docCombo(body);
     const incoming = files ? (Array.isArray(files) ? files : [files]) : [];
@@ -236,6 +239,23 @@ export class ComboService {
           'INSERT INTO public.pham_vi_combo(combo_id,phong_id) SELECT $1,unnest($2::uuid[])',
           [comboId, x.rooms],
         );
+      if (x.pricing !== undefined) {
+        await c.query(
+          'DELETE FROM public.combo_cach_tinh_gia WHERE combo_id=$1',
+          [comboId],
+        );
+        if (x.pricing) {
+          const { kind, mode, units, gift, price, ranges } = x.pricing;
+          await c.query(
+            'INSERT INTO public.combo_cach_tinh_gia(combo_id,hinh_thuc_dat,cach_tinh,so_don_vi,so_phut_tang,gia_co_dinh) VALUES($1,$2,$3,$4,$5,$6)',
+            [comboId, kind, mode, units, gift, price],
+          );
+          await c.query(
+            'INSERT INTO public.combo_khung_ap_dung(combo_id,thu_iso,tu_phut,den_phut) SELECT $1,k.thu_iso,k.tu_phut,k.den_phut FROM jsonb_to_recordset($2::jsonb) AS k(thu_iso smallint,tu_phut smallint,den_phut smallint)',
+            [comboId, JSON.stringify(ranges)],
+          );
+        }
+      }
       await c.query('COMMIT');
       committed = true;
       if (removed.length)
@@ -255,7 +275,7 @@ export class ComboService {
     }
   }
   async remove(uid: string, id: string) {
-    await this.admin.kiemTraTrang(uid,'goi-combo');
+    await this.admin.kiemTraTrang(uid, 'goi-combo');
     this.id(id);
     const c = await this.db(uid);
     try {
@@ -271,8 +291,7 @@ export class ComboService {
               ? r.rows[0].anh_combo
               : [r.rows[0].anh_dai_dien],
           );
-        } catch {
-        }
+        } catch {}
       }
       return { id };
     } catch (e) {

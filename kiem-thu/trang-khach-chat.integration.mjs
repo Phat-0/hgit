@@ -448,7 +448,6 @@ assert.notEqual(afterLogout.id, guest.id);
 assert.notEqual(afterLogout.guest_token, guest.guest_token);
 assert.equal((await chat.messages(afterLogout.id, undefined, afterLogout.guest_token)).tin_nhan.length, 0);
 assert.equal((await chat.start({ chi_nhanh_id: branch }, undefined, afterLogout.guest_token)).id, afterLogout.id);
-console.log("PASS Sau đăng xuất cấp hội thoại khách riêng và giữ quyền hội thoại cũ.");
 const { GioiHanTruyCapService } = await import(
   root + "/may-chu/dist/xac-thuc/gioi-han.service.js"
 );

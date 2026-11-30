@@ -22,4 +22,4 @@ ALTER TABLE public.chung_tu_thu_chi ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.nhat_ky_thu_chi ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.so_thu_chi,public.tien_ton_thang,public.chung_tu_thu_chi,public.nhat_ky_thu_chi FROM anon,authenticated;
 INSERT INTO storage.buckets(id,name,public,file_size_limit,allowed_mime_types) VALUES('chung-tu-thu-chi','chung-tu-thu-chi',false,20971520,ARRAY['image/jpeg','image/png','image/webp','application/pdf','text/plain','text/csv','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']) ON CONFLICT(id) DO NOTHING;
-INSERT INTO public.migrations_ung_dung(phien_ban) VALUES('20261113170000_so_thu_chi_thang') ON CONFLICT DO NOTHING;
+INSERT INTO public.migrations_ung_dung(phien_ban) VALUES('20261113170000_so_thu_chi_thang') ON CONFLICT DO NOTHING;

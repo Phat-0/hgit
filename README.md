@@ -22,8 +22,6 @@ cd hgit
 
 ### Tài khoản kiểm thử
 
-tài khoản quản trị kiểm thử onthinhphat@gmail.com mk 123451234
-tài khoản khách vs@gmail.com   mk 123456789123
 
 Tạo tài khoản khách bằng chức năng **Tạo tài khoản** trên web. Dùng hai email kiểm thử khác nhau nếu kiểm tra đặt trùng. Hoàn tất xác nhận email theo thiết lập Supabase.
 
@@ -94,7 +92,21 @@ flutter run --dart-define=API_URL=http://10.0.2.2:3000/api
 
 `10.0.2.2` là địa chỉ máy chủ nhìn từ Android Emulator. Dùng URL HTTPS truy cập được từ điện thoại khi đóng gói bản phát hành. Xem [hướng dẫn ứng dụng](ung-dung-di-dong/README.md).
 
-## 6. Cấu trúc mã nguồn
+## 6. Kiểm thử
+
+Từ thư mục gốc, cài phụ thuộc và build máy chủ trước khi chạy bộ kiểm thử với PostgreSQL nhúng:
+
+```sh
+npm --prefix may-chu run build
+npm --prefix kiem-thu ci
+npm --prefix kiem-thu run test:all
+```
+
+Dùng `npm --prefix kiem-thu run test:logic` hoặc `npm --prefix kiem-thu run test:db` để chạy từng nhóm. Các ca Playwright nằm trong `kiem-thu/kiem-thu-trinh-duyet.mjs` và cần phiên trình duyệt riêng.
+
+Chatbot dùng Gemini qua API. Kho mã có mã tích hợp và [kịch bản kiểm thử tư vấn](kiem-thu/gemini-khach-dat-trung.md). Đồ án không tự huấn luyện mô hình.
+
+## 7. Cấu trúc mã nguồn
 
 | Thư mục | Nội dung |
 |---|---|

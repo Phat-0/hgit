@@ -39,6 +39,7 @@
     "db:don-db": "node --use-system-ca scripts/don-db.mjs"
   },
   "dependencies": {
+    "socket.io": "^4.8.4",
     "@nestjs/common": "^12.0.1",
     "@nestjs/core": "^12.0.1",
     "@nestjs/observe": "^0.1.8",
@@ -46,10 +47,9 @@
     "@supabase/supabase-js": "2.119.0",
     "dotenv": "^17.2.3",
     "pg": "^8.16.3",
-    "qrcode": "^1.5.4",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
-    "socket.io": "^4.8.4"
+    "qrcode": "^1.5.4"
   },
   "devDependencies": {
     "@nestjs/cli": "^12.0.0",
@@ -59,7 +59,6 @@
     "@types/express": "^5.0.0",
     "@types/node": "^24.0.0",
     "@types/pg": "^8.15.5",
-    "@types/qrcode": "^1.5.6",
     "@types/supertest": "^7.0.0",
     "@vitest/coverage-v8": "^4.1.2",
     "oxlint": "^1.58.0",
@@ -68,6 +67,7 @@
     "supertest": "^7.0.0",
     "typescript": "^6.0.2",
     "vite-tsconfig-paths": "^5.1.4",
-    "vitest": "^4.1.2"
+    "vitest": "^4.1.2",
+    "@types/qrcode": "^1.5.6"
   }
 }

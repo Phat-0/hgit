@@ -8,16 +8,27 @@ import 'package:homestay_app/khach/khung_ung_dung.dart';
 
 void main() {
   testWidgets('Nhân viên vào quản trị và chuyển sang giao diện khách', (tester) async {
-    final api = Api(client: MockClient((request) async {
-      final path = request.url.path;
-      final Object payload = path.endsWith('/toi')
-        ? {'duoc_phep': true, 'trang': ['ve-sinh']}
-        : path.endsWith('/so-don')
-          ? {'so_don': 3}
-          : path.endsWith('/ve-sinh') || path.endsWith('/phong-trong-hien-tai') ? [] : {};
-      return http.Response.bytes(utf8.encode(jsonEncode(payload)), 200);
-    }))..token = 'fixture';
-    await tester.pumpWidget(MaterialApp(home: KhungUngDung(api: api, scale: 1, onScale: (_) {})));
+    final api = Api(
+      client: MockClient((request) async {
+        final path = request.url.path;
+        final Object payload = path.endsWith('/toi')
+            ? {
+                'duoc_phep': true,
+                'trang': ['ve-sinh'],
+              }
+            : path.endsWith('/so-don')
+            ? {'so_don': 3}
+            : path.endsWith('/ve-sinh') || path.endsWith('/phong-trong-hien-tai')
+            ? []
+            : {};
+        return http.Response.bytes(utf8.encode(jsonEncode(payload)), 200);
+      }),
+    )..token = 'fixture';
+    await tester.pumpWidget(
+      MaterialApp(
+        home: KhungUngDung(api: api, scale: 1, onScale: (_) {}),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.text('Vệ sinh'), findsNWidgets(2));
     expect(find.text('Nhân viên'), findsNothing);
@@ -36,8 +47,40 @@ void main() {
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
-        final api = Api(client: MockClient((r) async => http.Response.bytes(utf8.encode(jsonEncode(r.url.path.endsWith('trang-chu') ? {'hero': {'tieu_de': 'Một kỳ nghỉ trọn vẹn', 'noi_dung': 'Không gian riêng dành cho bạn.'}} : {'phong': [{'id': 'p1', 'ten_phong': 'Phòng ban công rộng', 'anh': []}], 'combo': [], 'chi_nhanh': []})), 200)));
-        await tester.pumpWidget(MaterialApp(builder: (context, child) => MediaQuery(data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)), child: child!), home: KhungUngDung(api: api, scale: 1, onScale: (_) {})));
+        final api = Api(
+          client: MockClient(
+            (r) async => http.Response.bytes(
+              utf8.encode(
+                jsonEncode(
+                  r.url.path.endsWith('trang-chu')
+                      ? {
+                          'hero': {
+                            'tieu_de': 'Một kỳ nghỉ trọn vẹn',
+                            'noi_dung': 'Không gian riêng dành cho bạn.',
+                          },
+                        }
+                      : {
+                          'phong': [
+                            {'id': 'p1', 'ten_phong': 'Phòng ban công rộng', 'anh': []},
+                          ],
+                          'combo': [],
+                          'chi_nhanh': [],
+                        },
+                ),
+              ),
+              200,
+            ),
+          ),
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
+              child: child!,
+            ),
+            home: KhungUngDung(api: api, scale: 1, onScale: (_) {}),
+          ),
+        );
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         await tester.drag(find.byType(CustomScrollView), const Offset(0, -700));

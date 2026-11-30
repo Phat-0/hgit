@@ -51,4 +51,3 @@ export async function duLieuGiaoDien(page){
  });
  return {branch,room,order,today};
 }
-

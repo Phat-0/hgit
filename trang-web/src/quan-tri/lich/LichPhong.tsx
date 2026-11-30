@@ -1,6 +1,11 @@
-import ThietLapTrangThai,{hienThiMacDinh,tenTrangThai,type ThietLapLich} from './ThietLapTrangThai';
-import '../don-dat-phong/don-chi-tiet-thao-tac.css';
+import ThietLapTrangThai, {
+  hienThiMacDinh,
+  tenTrangThai,
+  type ThietLapLich,
+} from "./ThietLapTrangThai";
+import "../don-dat-phong/don-chi-tiet-thao-tac.css";
 import FormDonDatPhong, { type SeedDon } from "../don-dat-phong/FormDonDatPhong";
+import { TimePicker } from "../../dung-chung/lich/GioNuaTieng";
 import "./lich-phong-dong-bo.css";
 import NhapTien from "../../dung-chung/bieu-mau/NhapTien";
 import "./lich-phong-chi-tiet.css";
@@ -10,14 +15,7 @@ import type { CSSProperties } from "react";
 import { RangePicker } from "../../dung-chung/lich/RangePicker";
 export { RangePicker } from "../../dung-chung/lich/RangePicker";
 import { khoangThoiGianLich } from "../../dung-chung/lich/khung-gio-dat-phong";
-import {
-  Fragment,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 type Room = {
   id: string;
   ma_phong: string;
@@ -29,10 +27,12 @@ type Room = {
   gia_moi_gio: number | string;
   gia_moi_ngay: number | string;
   gia_phu_thu_gio: number | string;
-  trang_thai_van_hanh?: string;trang_thai_hien_thi?:string;
+  trang_thai_van_hanh?: string;
+  trang_thai_hien_thi?: string;
   so_gio_toi_thieu: number;
 };
 type Span = {
+  la_ve_sinh?: boolean;
   id: string;
   ten_don?: string;
   phong_id: string;
@@ -44,7 +44,9 @@ type Span = {
   ghi_chu?: string;
   so_dien_thoai?: string;
   gia_ghi_nhan?: number | string;
-  trang_thai?: string;trang_thai_phong?:string;trang_thai_thanh_toan?:string;
+  trang_thai?: string;
+  trang_thai_phong?: string;
+  trang_thai_thanh_toan?: string;
   hinh_thuc_dat?: string;
   loai_gia?: string;
   gia?: number;
@@ -53,11 +55,33 @@ type Span = {
   ten_khach?: string;
   ma_dat_phong?: string;
 };
-function NoiDungLich({item,lock}:{item:Span;lock:boolean}){const clock=(s:string)=>new Date(s).toLocaleTimeString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',hour:'2-digit',minute:'2-digit',hour12:false});return <span className="lp-span-copy"><strong>{lock?'Khóa · '+tenTrangThai(item.trang_thai_phong||'Bị khóa'):'Đơn'} · {item.ten_don||item.ten_khach||item.ly_do||item.ma_dat_phong||'Lịch phòng'}</strong><small>{clock(item.bat_dau)} → {clock(item.ket_thuc)} · {tenTrangThai(item.trang_thai_thanh_toan||'Chưa thanh toán')}</small></span>}
+function NoiDungLich({ item, lock }: { item: Span; lock: boolean }) {
+  const clock = (s: string) =>
+    new Date(s).toLocaleTimeString("vi-VN", {
+      timeZone: "Asia/Ho_Chi_Minh",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    });
+  return (
+    <span className="lp-span-copy">
+      <strong>
+        {lock ? "Khóa · " + tenTrangThai(item.trang_thai_phong || "Bị khóa") : "Đơn"} ·{" "}
+        {item.ten_don || item.ten_khach || item.ly_do || item.ma_dat_phong || "Lịch phòng"}
+      </strong>
+      <small>
+        {clock(item.bat_dau)} → {clock(item.ket_thuc)} ·{" "}
+        {tenTrangThai(item.trang_thai_thanh_toan || "Chưa thanh toán")}
+      </small>
+    </span>
+  );
+}
 type Calendar = { phong: Room[]; khoa: Span[]; dat_phong: Span[]; gia: Span[] };
 const HOUR = 3600000,
   DAY = 86400000,
   SLOT = 64;
+const BUFFER = HOUR / 2;
+const BUFFER_COLOR = "#94a3b8";
 function local(d: Date) {
   return new Date(d.getTime() + 7 * HOUR).toISOString().slice(0, 16);
 }
@@ -76,16 +100,9 @@ function addDays(s: string, n: number) {
   return dateOnly(new Date(d.getTime() + n * DAY));
 }
 function overlap(x: Span, a: number, b: number) {
-  return (
-    new Date(x.bat_dau).getTime() < b && new Date(x.ket_thuc).getTime() > a
-  );
+  return new Date(x.bat_dau).getTime() < b && new Date(x.ket_thuc).getTime() > a;
 }
-async function call<T>(
-  token: string,
-  path: string,
-  method = "GET",
-  body?: unknown,
-): Promise<T> {
+async function call<T>(token: string, path: string, method = "GET", body?: unknown): Promise<T> {
   const r = await fetch("/api/quan-tri/lich-phong" + path, {
     method,
     headers: {
@@ -108,62 +125,6 @@ async function call<T>(
     );
   return x as T;
 }
-export function TimePicker({
-  value,
-  onChange,
-  minValue,
-}: {
-  value: string;
-  onChange: (v: string) => void;
-  minValue?: string;
-}) {
-  const [open, setOpen] = useState(false);
-  const pickerRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const dismiss = (e: PointerEvent) => {
-      if (pickerRef.current && !pickerRef.current.contains(e.target as Node))
-        setOpen(false);
-    };
-    document.addEventListener("pointerdown", dismiss);
-    return () => document.removeEventListener("pointerdown", dismiss);
-  }, [open]);
-  const options = Array.from(
-    { length: 48 },
-    (_, i) =>
-      String(Math.floor(i / 2)).padStart(2, "0") + ":" + (i % 2 ? "30" : "00"),
-  );
-  return (
-    <div ref={pickerRef} className="lp-time-control">
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
-      >
-        ◷ {value || "Chọn giờ"}
-      </button>
-      {open && (
-        <div className="lp-time-options">
-          {options
-            .filter((t) => !minValue || t > minValue)
-            .map((t) => (
-              <button
-                type="button"
-                key={t}
-                className={t === value ? "active" : ""}
-                onClick={() => {
-                  onChange(t);
-                  setOpen(false);
-                }}
-              >
-                {t}
-              </button>
-            ))}
-        </div>
-      )}
-    </div>
-  );
-}
 export default function LichPhong({ token }: { token: string }) {
   const [bookingDetail, setBookingDetail] = useState<string | null>(null);
   const [mode, setMode] = useState<"ngay" | "chi-tiet">("ngay"),
@@ -184,17 +145,28 @@ export default function LichPhong({ token }: { token: string }) {
     const timeout = window.setTimeout(() => setNotice(""), 3200);
     return () => window.clearTimeout(timeout);
   }, [notice]);
-  const [display,setDisplay]=useState<ThietLapLich>(hienThiMacDinh);
-  const [createMode,setCreateMode]=useState<'khoa'|'don'>('khoa');
-  const [lockRoomState,setLockRoomState]=useState('Bị khóa'),[lockPayment,setLockPayment]=useState('Chưa thanh toán');
-  useEffect(()=>{let live=true;void call<ThietLapLich>(token,'/hien-thi').then(x=>{if(live)setDisplay({...hienThiMacDinh,...x})}).catch(e=>{if(live)setError(e.message)});return()=>{live=false}},[token]);
+  const [display, setDisplay] = useState<ThietLapLich>(hienThiMacDinh);
+  const [createMode, setCreateMode] = useState<"khoa" | "don">("khoa");
+  const [lockRoomState, setLockRoomState] = useState("Bị khóa"),
+    [lockPayment, setLockPayment] = useState("Chưa thanh toán");
+  useEffect(() => {
+    let live = true;
+    void call<ThietLapLich>(token, "/hien-thi")
+      .then((x) => {
+        if (live) setDisplay({ ...hienThiMacDinh, ...x });
+      })
+      .catch((e) => {
+        if (live) setError(e.message);
+      });
+    return () => {
+      live = false;
+    };
+  }, [token]);
   const [showSettings, setShowSettings] = useState(false),
     [expandedRoom, setExpandedRoom] = useState<string | null>(null);
   const [priceRoom, setPriceRoom] = useState<Room | null>(null);
   const [priceRulesVisible, setPriceRulesVisible] = useState(false),
-    [priceScheduleType, setPriceScheduleType] = useState<"dates" | "weekdays">(
-      "dates",
-    );
+    [priceScheduleType, setPriceScheduleType] = useState<"dates" | "weekdays">("dates");
   const [priceScheduled, setPriceScheduled] = useState(false),
     [priceKind, setPriceKind] = useState<"ngay" | "gio" | "qua-dem">("ngay"),
     [priceStart, setPriceStart] = useState(dateOnly(new Date())),
@@ -228,8 +200,7 @@ export default function LichPhong({ token }: { token: string }) {
         }
       })
       .catch((e) => {
-        if (active)
-          setError(e instanceof Error ? e.message : "Không tải được khung giờ");
+        if (active) setError(e instanceof Error ? e.message : "Không tải được khung giờ");
       });
     return () => {
       active = false;
@@ -253,12 +224,7 @@ export default function LichPhong({ token }: { token: string }) {
   async function saveHours() {
     setHoursSaving(true);
     try {
-      const saved = await call<Record<string, string>>(
-        token,
-        "/cau-hinh-gio",
-        "PATCH",
-        hourConfig,
-      );
+      const saved = await call<Record<string, string>>(token, "/cau-hinh-gio", "PATCH", hourConfig);
       setHourConfig(saved);
       setHoursDirty(false);
       setNotice("Đã lưu khung giờ dùng chung cho Lịch và Đơn đặt phòng");
@@ -274,19 +240,21 @@ export default function LichPhong({ token }: { token: string }) {
     if (!showSettings) return;
     const dismiss = (e: PointerEvent) => {
       const target = e.target as Node;
-      if (
-        !settingsRef.current?.contains(target) &&
-        !settingsTriggerRef.current?.contains(target)
-      ) {
+      if (!settingsRef.current?.contains(target) && !settingsTriggerRef.current?.contains(target)) {
         setShowSettings(false);
-
       }
     };
     document.addEventListener("pointerdown", dismiss);
     return () => document.removeEventListener("pointerdown", dismiss);
   }, [showSettings]);
-  const customStatuses=display.trang_thai_phong;
-  function tone(k:string,payment=false){return (payment?display.mau_thanh_toan:display.mau_phong)[k]||(payment?hienThiMacDinh.mau_thanh_toan[k]:hienThiMacDinh.mau_phong[k])||'#d6c5f4';}
+  const customStatuses = display.trang_thai_phong;
+  function tone(k: string, payment = false) {
+    return (
+      (payment ? display.mau_thanh_toan : display.mau_phong)[k] ||
+      (payment ? hienThiMacDinh.mau_thanh_toan[k] : hienThiMacDinh.mau_phong[k]) ||
+      "#d6c5f4"
+    );
+  }
   const [allBranches, setAllBranches] = useState<[string, string][]>([]);
   useEffect(() => {
     void fetch("/api/quan-tri/phong/tuy-chon", {
@@ -309,9 +277,7 @@ export default function LichPhong({ token }: { token: string }) {
     [editingBlock, setEditingBlock] = useState<string | null>(null),
     [roomSearch, setRoomSearch] = useState(""),
     [roomBranch, setRoomBranch] = useState("");
-  const [selected, setSelected] = useState<{ room: Room; date: string } | null>(
-      null,
-    ),
+  const [selected, setSelected] = useState<{ room: Room; date: string } | null>(null),
     [kind, setKind] = useState<"ngay" | "gio" | "qua-dem">("ngay"),
     [from, setFrom] = useState("14:00"),
     [to, setTo] = useState("18:00"),
@@ -328,8 +294,7 @@ export default function LichPhong({ token }: { token: string }) {
             Math.max(
               1,
               Math.round(
-                (new Date(iso(endDay, "00:00")).getTime() -
-                  new Date(iso(day, "00:00")).getTime()) /
+                (new Date(iso(endDay, "00:00")).getTime() - new Date(iso(day, "00:00")).getTime()) /
                   DAY,
               ) + 1,
             ),
@@ -349,8 +314,7 @@ export default function LichPhong({ token }: { token: string }) {
       : 0;
   useEffect(() => {
     if (scrollRef.current)
-      scrollRef.current.scrollLeft =
-        mode === "chi-tiet" ? hourOffset * SLOT : 0;
+      scrollRef.current.scrollLeft = mode === "chi-tiet" ? hourOffset * SLOT : 0;
   }, [mode, day, hourOffset]);
   const load = useCallback(async () => {
     setBusy(true);
@@ -371,6 +335,10 @@ export default function LichPhong({ token }: { token: string }) {
   }, [token, branch, day, days.length]);
   useEffect(() => {
     void load();
+    const refresh = window.setInterval(() => {
+      void load();
+    }, 30000);
+    return () => window.clearInterval(refresh);
   }, [load]);
   const branches = allBranches;
   function select(room: Room, date: string, hour?: number) {
@@ -382,14 +350,14 @@ export default function LichPhong({ token }: { token: string }) {
     const start =
       hour === undefined
         ? now.slice(11, 16)
-        : String(Math.floor(hour)).padStart(2, "0") +
-          ":" +
-          (hour % 1 ? "30" : "00");
+        : String(Math.floor(hour)).padStart(2, "0") + ":" + (hour % 1 ? "30" : "00");
     if (date < dateOnly(new Date())) {
       setError("Không được khóa ngày trong quá khứ");
       return;
     }
-    setCreateMode('khoa');setLockRoomState('Bị khóa');setLockPayment('Chưa thanh toán');
+    setCreateMode("khoa");
+    setLockRoomState("Bị khóa");
+    setLockPayment("Chưa thanh toán");
     setEditingBlock(null);
     setLockEditMode(true);
     setBlockNote("");
@@ -400,19 +368,12 @@ export default function LichPhong({ token }: { token: string }) {
     setRoomSearch("");
     setRoomBranch(room.homestay_id);
     setSelected({ room, date });
-    setBlockPrice(
-      String(mode === "ngay" ? room.gia_moi_ngay : room.gia_moi_gio),
-    );
+    setBlockPrice(String(mode === "ngay" ? room.gia_moi_ngay : room.gia_moi_gio));
     setBlockEnd(date);
     setKind(mode === "ngay" ? "ngay" : "gio");
     setReason("Khóa lịch");
     setFrom(start);
-    setTo(
-      local(new Date(new Date(iso(date, start)).getTime() + HOUR)).slice(
-        11,
-        16,
-      ),
-    );
+    setTo(local(new Date(new Date(iso(date, start)).getTime() + HOUR)).slice(11, 16));
     setError("");
   }
   async function lookupGuest() {
@@ -435,9 +396,7 @@ export default function LichPhong({ token }: { token: string }) {
         setGuestLookup("Số điện thoại chưa có tài khoản đăng nhập.");
       }
     } catch (e) {
-      setGuestLookup(
-        e instanceof Error ? e.message : "Không tìm được khách hàng",
-      );
+      setGuestLookup(e instanceof Error ? e.message : "Không tìm được khách hàng");
     }
   }
   async function submit(e: React.FormEvent) {
@@ -447,34 +406,20 @@ export default function LichPhong({ token }: { token: string }) {
     setError("");
     try {
       if (!reason) throw Error("Vui lòng nhập lý do khóa");
-      if (
-        guestPhone.trim() &&
-        !/^\+?[0-9]{9,15}$/.test(guestPhone.replace(/[\s().-]/g, ""))
-      )
+      if (guestPhone.trim() && !/^\+?[0-9]{9,15}$/.test(guestPhone.replace(/[\s().-]/g, "")))
         throw Error("Số điện thoại cần có 9–15 chữ số; vui lòng kiểm tra lại");
-      if (kind === "gio" && to <= from)
-        throw Error("Giờ kết thúc phải sau giờ bắt đầu");
-      if (selected.date < dateOnly(new Date()))
-        throw Error("Không được khóa ngày trong quá khứ");
+      if (kind === "gio" && to <= from) throw Error("Giờ kết thúc phải sau giờ bắt đầu");
+      if (selected.date < dateOnly(new Date())) throw Error("Không được khóa ngày trong quá khứ");
       const interval = khoangThoiGianLich(
         kind,
         selected.date,
         blockEnd,
-        kind === "ngay"
-          ? hourConfig.ngay_tu
-          : kind === "qua-dem"
-            ? hourConfig.dem_tu
-            : from,
-        kind === "ngay"
-          ? hourConfig.ngay_den
-          : kind === "qua-dem"
-            ? hourConfig.dem_den
-            : to,
+        kind === "ngay" ? hourConfig.ngay_tu : kind === "qua-dem" ? hourConfig.dem_tu : from,
+        kind === "ngay" ? hourConfig.ngay_den : kind === "qua-dem" ? hourConfig.dem_den : to,
       );
       const a = interval.start.toISOString(),
         b = interval.end.toISOString();
-      if (new Date(a) >= new Date(b))
-        throw Error("Giờ kết thúc phải sau giờ bắt đầu");
+      if (new Date(a) >= new Date(b)) throw Error("Giờ kết thúc phải sau giờ bắt đầu");
       await call(
         token,
         editingBlock ? "/khoa/" + editingBlock : "/khoa",
@@ -489,7 +434,9 @@ export default function LichPhong({ token }: { token: string }) {
           ghi_chu: blockNote,
           ten_khach: guestName.trim(),
           so_dien_thoai: guestPhone.trim(),
-          gia_ghi_nhan: Number(blockPrice || 0),trang_thai_phong:lockRoomState,trang_thai_thanh_toan:lockPayment,
+          gia_ghi_nhan: Number(blockPrice || 0),
+          trang_thai_phong: lockRoomState,
+          trang_thai_thanh_toan: lockPayment,
         },
       );
       setNotice(editingBlock ? "Đã cập nhật khóa" : "Đã khóa lịch");
@@ -502,7 +449,8 @@ export default function LichPhong({ token }: { token: string }) {
     }
   }
   function editLock(item: Span) {
-    setLockRoomState(item.trang_thai_phong||'Bị khóa');setLockPayment(item.trang_thai_thanh_toan||'Chưa thanh toán');
+    setLockRoomState(item.trang_thai_phong || "Bị khóa");
+    setLockPayment(item.trang_thai_thanh_toan || "Chưa thanh toán");
     const room = data.phong.find((r) => r.id === item.phong_id);
     if (!room) return;
     const a = local(new Date(item.bat_dau)),
@@ -510,16 +458,8 @@ export default function LichPhong({ token }: { token: string }) {
     setEditingBlock(item.id);
     setLockEditMode(false);
     setSelected({ room, date: a.slice(0, 10) });
-    setBlockEnd(
-      item.loai_khoa === "ngay" ? addDays(b.slice(0, 10), -1) : b.slice(0, 10),
-    );
-    setKind(
-      item.loai_khoa === "qua-dem"
-        ? "qua-dem"
-        : item.loai_khoa === "ngay"
-          ? "ngay"
-          : "gio",
-    );
+    setBlockEnd(item.loai_khoa === "ngay" ? addDays(b.slice(0, 10), -1) : b.slice(0, 10));
+    setKind(item.loai_khoa === "qua-dem" ? "qua-dem" : item.loai_khoa === "ngay" ? "ngay" : "gio");
     setFrom(a.slice(11, 16));
     setTo(b.slice(11, 16));
     setReason(item.ly_do || "");
@@ -532,11 +472,7 @@ export default function LichPhong({ token }: { token: string }) {
     setError("");
   }
   async function removeLock() {
-    if (
-      !editingBlock ||
-      !window.confirm("Bạn chắc chắn muốn hủy lịch khóa này?")
-    )
-      return;
+    if (!editingBlock || !window.confirm("Bạn chắc chắn muốn hủy lịch khóa này?")) return;
     setBusy(true);
     try {
       await call(token, "/khoa/" + editingBlock, "DELETE");
@@ -554,17 +490,9 @@ export default function LichPhong({ token }: { token: string }) {
     setBusy(true);
     setError("");
     try {
-      const keys = [
-        "gia_moi_gio",
-        "gia_moi_dem",
-        "gia_moi_ngay",
-        "gia_phu_thu_gio",
-      ];
+      const keys = ["gia_moi_gio", "gia_moi_dem", "gia_moi_ngay", "gia_phu_thu_gio"];
       const payload = Object.fromEntries(
-        keys.map((k) => [
-          k,
-          Number(editPrices[room.id + ":" + k] ?? room[k as keyof Room] ?? 0),
-        ]),
+        keys.map((k) => [k, Number(editPrices[room.id + ":" + k] ?? room[k as keyof Room] ?? 0)]),
       );
       await call(token, "/phong/" + room.id + "/gia-co-ban", "PATCH", payload);
       setNotice("Đã lưu bảng giá phòng");
@@ -610,17 +538,8 @@ export default function LichPhong({ token }: { token: string }) {
     try {
       const room = priceRoom;
       const key =
-        priceKind === "ngay"
-          ? "gia_moi_ngay"
-          : priceKind === "gio"
-            ? "gia_moi_gio"
-            : "gia_moi_dem";
-      const keys = [
-        "gia_moi_gio",
-        "gia_moi_dem",
-        "gia_moi_ngay",
-        "gia_phu_thu_gio",
-      ] as const;
+        priceKind === "ngay" ? "gia_moi_ngay" : priceKind === "gio" ? "gia_moi_gio" : "gia_moi_dem";
+      const keys = ["gia_moi_gio", "gia_moi_dem", "gia_moi_ngay", "gia_phu_thu_gio"] as const;
       const payload = Object.fromEntries(
         keys.map((k) => [
           k,
@@ -639,9 +558,7 @@ export default function LichPhong({ token }: { token: string }) {
       setPriceRoom({ ...room, ...payload } as Room);
       setData((v) => ({
         ...v,
-        phong: v.phong.map((p) =>
-          p.id === room.id ? { ...p, ...payload } : p,
-        ),
+        phong: v.phong.map((p) => (p.id === room.id ? { ...p, ...payload } : p)),
       }));
       setNotice("Đã lưu giá mặc định thành công");
       setEditPrices((v) => ({
@@ -670,9 +587,7 @@ export default function LichPhong({ token }: { token: string }) {
         gia: Number(priceAmount),
         phu_thu_gio: priceKind === "gio" ? Number(priceExtra) : null,
         ten: priceName.trim(),
-        ...(priceScheduleType === "weekdays"
-          ? { thu_trong_tuan: priceWeekdays }
-          : {}),
+        ...(priceScheduleType === "weekdays" ? { thu_trong_tuan: priceWeekdays } : {}),
       });
       setNotice("Đã lưu giá theo lịch");
       setPriceScheduled(false);
@@ -684,11 +599,7 @@ export default function LichPhong({ token }: { token: string }) {
       setBusy(false);
     }
   }
-  function priceAt(
-    room: Room,
-    kind: "ngay" | "gio" | "qua-dem",
-    timestamp: number,
-  ) {
+  function priceAt(room: Room, kind: "ngay" | "gio" | "qua-dem", timestamp: number) {
     const d = dateOnly(new Date(timestamp)),
       weekday = new Date(iso(d, "12:00")).getUTCDay();
     const match = [...data.gia]
@@ -711,17 +622,9 @@ export default function LichPhong({ token }: { token: string }) {
       ) || 0
     );
   }
-  function priceValue(
-    room: Room,
-    kind: "ngay" | "gio" | "qua-dem",
-    date: string,
-  ) {
+  function priceValue(room: Room, kind: "ngay" | "gio" | "qua-dem", date: string) {
     const t =
-      kind === "ngay"
-        ? hourConfig.ngay_tu
-        : kind === "gio"
-          ? hourConfig.gio_tu
-          : hourConfig.dem_tu;
+      kind === "ngay" ? hourConfig.ngay_tu : kind === "gio" ? hourConfig.gio_tu : hourConfig.dem_tu;
     return priceAt(room, kind, new Date(iso(date, t)).getTime());
   }
   function priceBands(room: Room, kind: "ngay" | "gio" | "qua-dem") {
@@ -732,10 +635,7 @@ export default function LichPhong({ token }: { token: string }) {
     }));
   }
   function withinWindow(t: string, start: string, end: string) {
-    return (
-      start === end ||
-      (start < end ? t >= start && t < end : t >= start || t < end)
-    );
+    return start === end || (start < end ? t >= start && t < end : t >= start || t < end);
   }
   function hourPriceBands(room: Room, kind: "gio" | "qua-dem" = "gio") {
     const bands: { index: number; count: number; price: number | null }[] = [];
@@ -744,17 +644,11 @@ export default function LichPhong({ token }: { token: string }) {
     for (let i = 0; i < days.length * 48; i++) {
       const d = days[Math.floor(i / 48)],
         n = i % 48,
-        t =
-          String(Math.floor(n / 2)).padStart(2, "0") +
-          ":" +
-          (n % 2 ? "30" : "00");
+        t = String(Math.floor(n / 2)).padStart(2, "0") + ":" + (n % 2 ? "30" : "00");
       const active = withinWindow(t, start, end);
-      const price = active
-        ? priceAt(room, kind, new Date(iso(d, t)).getTime())
-        : null;
+      const price = active ? priceAt(room, kind, new Date(iso(d, t)).getTime()) : null;
       const prev = bands[bands.length - 1];
-      if (prev && prev.price === price && prev.index + prev.count === i)
-        prev.count++;
+      if (prev && prev.price === price && prev.index + prev.count === i) prev.count++;
       else bands.push({ index: i, count: 1, price });
     }
     return bands;
@@ -764,12 +658,8 @@ export default function LichPhong({ token }: { token: string }) {
     if (!/^[a-f\d]{6}$/i.test(h)) return "#172033";
     const rgb = [0, 2, 4]
       .map((i) => parseInt(h.slice(i, i + 2), 16) / 255)
-      .map((v) =>
-        v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4),
-      );
-    return rgb[0] * 0.2126 + rgb[1] * 0.7152 + rgb[2] * 0.0722 > 0.179
-      ? "#172033"
-      : "#ffffff";
+      .map((v) => (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)));
+    return rgb[0] * 0.2126 + rgb[1] * 0.7152 + rgb[2] * 0.0722 > 0.179 ? "#172033" : "#ffffff";
   }
   function relatedRooms(room: Room) {
     return data.phong.filter((p) =>
@@ -812,17 +702,58 @@ export default function LichPhong({ token }: { token: string }) {
       year: "numeric",
       timeZone: "Asia/Ho_Chi_Minh",
     });
-  const monthGroups = days.reduce<{ title: string; count: number }[]>(
-    (arr, d) => {
-      const title = monthTitle(d);
-      if (arr.length && arr[arr.length - 1].title === title)
-        arr[arr.length - 1].count++;
-      else arr.push({ title, count: 1 });
-      return arr;
-    },
-    [],
-  );
-  function dailyCells(room:Room){const all=[...data.dat_phong,...data.khoa].filter(x=>x.phong_id===room.id);const at=(date:string)=>{const a=Date.parse(iso(date,'00:00'));return all.filter(x=>overlap(x,a,a+DAY)).sort((x,y)=>Date.parse(x.bat_dau)-Date.parse(y.bat_dau))};const result:{date:string;count:number;item?:Span;items:Span[];key:string}[]=[];for(let i=0;i<days.length;){const items=at(days[i]);let count=1;if(items.length===1)while(i+count<days.length&&at(days[i+count]).length===1&&at(days[i+count])[0].id===items[0].id)count++;result.push({date:days[i],count,item:items[0],items,key:items[0]?.trang_thai_thanh_toan||'Chưa thanh toán'});i+=count;}return result;}
+  const monthGroups = days.reduce<{ title: string; count: number }[]>((arr, d) => {
+    const title = monthTitle(d);
+    if (arr.length && arr[arr.length - 1].title === title) arr[arr.length - 1].count++;
+    else arr.push({ title, count: 1 });
+    return arr;
+  }, []);
+  function dailyCells(room: Room) {
+    const all = [...data.dat_phong, ...data.khoa].filter((x) => x.phong_id === room.id);
+    const at = (date: string) => {
+      const a = Date.parse(iso(date, "00:00"));
+      return all
+        .filter((x) => overlap(x, a, a + DAY))
+        .sort((x, y) => Date.parse(x.bat_dau) - Date.parse(y.bat_dau));
+    };
+    const result: { date: string; count: number; item?: Span; items: Span[]; key: string }[] = [];
+    for (let i = 0; i < days.length;) {
+      const items = at(days[i]);
+      let count = 1;
+      if (items.length === 1)
+        while (
+          i + count < days.length &&
+          at(days[i + count]).length === 1 &&
+          at(days[i + count])[0].id === items[0].id
+        )
+          count++;
+      result.push({
+        date: days[i],
+        count,
+        item: items[0],
+        items,
+        key: items[0]?.trang_thai_thanh_toan || "Chưa thanh toán",
+      });
+      i += count;
+    }
+    return result;
+  }
+  function buffers(room: Room) {
+    const start = Date.parse(iso(day, "00:00"));
+    const end = start + days.length * DAY;
+    return data.dat_phong.filter((item) => item.phong_id === room.id).flatMap((item) => {
+      const from = Date.parse(item.bat_dau);
+      const to = Date.parse(item.ket_thuc);
+      return [
+        { from: from - BUFFER, to: from, side: "trước nhận phòng" },
+        { from: to, to: to + BUFFER, side: "sau trả phòng" },
+      ].flatMap((range) => {
+        const position = viTriDoanLich(range.from, range.to, start, end);
+        return position ? [{ ...position, ...range, id: item.id }] : [];
+      });
+    });
+  }
+
   function segments(room: Room) {
     const start = new Date(iso(day, "00:00")).getTime(),
       end = start + days.length * DAY;
@@ -831,8 +762,8 @@ export default function LichPhong({ token }: { token: string }) {
         .filter((x) => x.phong_id === room.id)
         .map((x) => ({
           ...x,
-          group:x.trang_thai_phong||'Bị khóa',
-          isLock:true,
+          group: x.trang_thai_phong || "Bị khóa",
+          isLock: true,
           label:
             (x.ten_khach || x.ly_do || "Khóa lịch") +
             (x.gia_ghi_nhan != null && Number(x.gia_ghi_nhan) > 0
@@ -845,7 +776,7 @@ export default function LichPhong({ token }: { token: string }) {
         .map((x) => ({
           ...x,
           group: x.trang_thai_thanh_toan || "Chưa thanh toán",
-          isLock:false,
+          isLock: false,
           label: x.ten_don || x.ten_khach || x.ma_dat_phong || "Đặt phòng",
         })),
     ];
@@ -854,7 +785,7 @@ export default function LichPhong({ token }: { token: string }) {
       .map((x) => ({
         id: x.id,
         group: x.group,
-        isLock:x.isLock,
+        isLock: x.isLock,
         label: x.label,
         ...viTriDoanLich(
           new Date(x.bat_dau).getTime(),
@@ -871,10 +802,7 @@ export default function LichPhong({ token }: { token: string }) {
     <section className="lp-page">
       <div className="lp-toolbar">
         <div className="lp-modes">
-          <button
-            className={mode === "ngay" ? "active" : ""}
-            onClick={() => setMode("ngay")}
-          >
+          <button className={mode === "ngay" ? "active" : ""} onClick={() => setMode("ngay")}>
             Lịch theo ngày
           </button>
           <button
@@ -917,7 +845,8 @@ export default function LichPhong({ token }: { token: string }) {
                 <button type="button" onClick={() => setShowHours((v) => !v)}>
                   ◷ Điều chỉnh giờ
                 </button>
-              </div></div>
+              </div>
+            </div>
             {showHours && (
               <div className="lp-hours-settings">
                 {[
@@ -954,12 +883,11 @@ export default function LichPhong({ token }: { token: string }) {
                   {hoursSaving ? "Đang lưu..." : "Lưu khung giờ"}
                 </button>
                 <small>
-                  Khung giờ dùng chung cho Lịch và Đơn đặt phòng; không thay đổi
-                  các đơn đã lưu.
+                  Khung giờ dùng chung cho Lịch và Đơn đặt phòng; không thay đổi các đơn đã lưu.
                 </small>
               </div>
             )}
-            <ThietLapTrangThai token={token} value={display} onSaved={setDisplay}/>
+            <ThietLapTrangThai token={token} value={display} onSaved={setDisplay} />
           </div>
         )}
       </div>
@@ -971,25 +899,21 @@ export default function LichPhong({ token }: { token: string }) {
       )}
       <div className="lp-scroll" ref={scrollRef}>
         <table
-          className="lp-grid"
+          className={"lp-grid" + (mode === "ngay" ? " lp-grid-days" : "")}
           style={
             {
               width: 205 + days.length * (mode === "ngay" ? 110 : 48 * SLOT),
               minWidth: 0,
-              "--lich-width":
-                205 + days.length * (mode === "ngay" ? 110 : 48 * SLOT) + "px",
+              "--lich-width": 205 + days.length * (mode === "ngay" ? 110 : 48 * SLOT) + "px",
               "--lich-slots": days.length * 48,
             } as CSSProperties
           }
         >
           <colgroup>
             <col style={{ width: 205 }} />
-            {Array.from(
-              { length: days.length * (mode === "ngay" ? 1 : 48) },
-              (_, i) => (
-                <col key={i} style={{ width: mode === "ngay" ? 110 : SLOT }} />
-              ),
-            )}
+            {Array.from({ length: days.length * (mode === "ngay" ? 1 : 48) }, (_, i) => (
+              <col key={i} style={{ width: mode === "ngay" ? 110 : SLOT }} />
+            ))}
           </colgroup>
           <thead>
             <tr className="lp-month-head">
@@ -1009,10 +933,7 @@ export default function LichPhong({ token }: { token: string }) {
                   <th
                     key={d}
                     colSpan={48}
-                    className={
-                      "lp-day-group" +
-                      (d === dateOnly(new Date()) ? " lp-today" : "")
-                    }
+                    className={"lp-day-group" + (d === dateOnly(new Date()) ? " lp-today" : "")}
                   >
                     <span className="lp-sticky-day-label">{shortDay(d)}</span>
                   </th>
@@ -1025,10 +946,7 @@ export default function LichPhong({ token }: { token: string }) {
                 ? days.map((d) => (
                     <th
                       key={d}
-                      className={
-                        "lp-day-group" +
-                        (d === dateOnly(new Date()) ? " lp-today" : "")
-                      }
+                      className={"lp-day-group" + (d === dateOnly(new Date()) ? " lp-today" : "")}
                     >
                       <span className="lp-sticky-day-label">{shortDay(d)}</span>
                     </th>
@@ -1036,8 +954,7 @@ export default function LichPhong({ token }: { token: string }) {
                 : days.flatMap((d) =>
                     hours.map((h) => (
                       <th key={d + h} className="lp-hour">
-                        {String(Math.floor(h)).padStart(2, "0")}:
-                        {h % 1 ? "30" : "00"}
+                        {String(Math.floor(h)).padStart(2, "0")}:{h % 1 ? "30" : "00"}
                       </th>
                     )),
                   )}
@@ -1051,9 +968,7 @@ export default function LichPhong({ token }: { token: string }) {
                     <button
                       type="button"
                       className="lp-room-name"
-                      onClick={() =>
-                        setExpandedRoom((v) => (v === room.id ? null : room.id))
-                      }
+                      onClick={() => setExpandedRoom((v) => (v === room.id ? null : room.id))}
                       title="Thu gọn / mở rộng bảng giá"
                     >
                       {room.ten_phong || room.ma_phong}{" "}
@@ -1062,12 +977,64 @@ export default function LichPhong({ token }: { token: string }) {
                   </th>
                   {mode === "ngay" ? (
                     dailyCells(room).map((cell) => (
-                      <td
-                        key={cell.date}
-                        colSpan={cell.count}
-                        className="lp-day-slot"
-                      >
-                        <div className="lp-day-stack">{cell.items.length?cell.items.map(item=><button type="button" className="lp-day-click" key={item.id} title={new Date(item.bat_dau).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})+' → '+new Date(item.ket_thuc).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})} onClick={()=>{const lock=data.khoa.find(k=>k.id===item.id);if(lock)editLock(lock);else setBookingDetail(item.id)}}><span className="lp-booking-pill lp-event-card" style={{background:tone(data.khoa.some(k=>k.id===item.id)?item.trang_thai_phong||'Bị khóa':item.trang_thai_thanh_toan||'Chưa thanh toán',!data.khoa.some(k=>k.id===item.id)),color:contrastText(tone(data.khoa.some(k=>k.id===item.id)?item.trang_thai_phong||'Bị khóa':item.trang_thai_thanh_toan||'Chưa thanh toán',!data.khoa.some(k=>k.id===item.id)))}}><NoiDungLich item={item} lock={data.khoa.some(k=>k.id===item.id)}/></span></button>):<button className="lp-day-click" title="Tạo đơn hoặc khóa lịch" onClick={()=>select(room,cell.date)}/>}</div>
+                      <td key={cell.date} colSpan={cell.count} className="lp-day-slot">
+                        <div className="lp-day-stack">
+                          {cell.items.length ? (
+                            cell.items.map((item) => (
+                              <button
+                                type="button"
+                                className="lp-day-click"
+                                key={item.id}
+                                title={
+                                  new Date(item.bat_dau).toLocaleString("vi-VN", {
+                                    timeZone: "Asia/Ho_Chi_Minh",
+                                  }) +
+                                  " → " +
+                                  new Date(item.ket_thuc).toLocaleString("vi-VN", {
+                                    timeZone: "Asia/Ho_Chi_Minh",
+                                  })
+                                }
+                                onClick={() => {
+                                  const lock = data.khoa.find((k) => k.id === item.id);
+                                  if (lock) {
+                                    if (!lock.la_ve_sinh) editLock(lock);
+                                  } else setBookingDetail(item.id);
+                                }}
+                              >
+                                <span
+                                  className="lp-booking-pill lp-event-card"
+                                  style={{
+                                    background: tone(
+                                      data.khoa.some((k) => k.id === item.id)
+                                        ? item.trang_thai_phong || "Bị khóa"
+                                        : item.trang_thai_thanh_toan || "Chưa thanh toán",
+                                      !data.khoa.some((k) => k.id === item.id),
+                                    ),
+                                    color: contrastText(
+                                      tone(
+                                        data.khoa.some((k) => k.id === item.id)
+                                          ? item.trang_thai_phong || "Bị khóa"
+                                          : item.trang_thai_thanh_toan || "Chưa thanh toán",
+                                        !data.khoa.some((k) => k.id === item.id),
+                                      ),
+                                    ),
+                                  }}
+                                >
+                                  <NoiDungLich
+                                    item={item}
+                                    lock={data.khoa.some((k) => k.id === item.id)}
+                                  />
+                                </span>
+                              </button>
+                            ))
+                          ) : (
+                            <button
+                              className="lp-day-click"
+                              title="Tạo đơn hoặc khóa lịch"
+                              onClick={() => select(room, cell.date)}
+                            />
+                          )}
+                        </div>
                       </td>
                     ))
                   ) : (
@@ -1091,16 +1058,31 @@ export default function LichPhong({ token }: { token: string }) {
                             )),
                           )}
                         </div>
+                        {buffers(room).map((x) => (
+                          <button
+                            key={x.id + x.side}
+                            type="button"
+                            className="lp-span lp-event-card lp-buffer-band"
+                            style={{
+                              left: x.left + "%",
+                              width: x.width + "%",
+                              background: BUFFER_COLOR,
+                            }}
+                            title={`Đệm 30 phút ${x.side} · ${local(new Date(x.from))} → ${local(new Date(x.to))}`}
+                            aria-label={`Đệm 30 phút ${x.side}`}
+                            onClick={() => setBookingDetail(x.id)}
+                          />
+                        ))}
                         {segments(room).map((x) => (
                           <button
                             key={x.id}
                             type="button"
-                            className="lp-span lp-event-card"
+                            className={"lp-span lp-event-card" + (x.isLock ? "" : " lp-buffer-band")}
                             style={{
                               left: x.left + "%",
                               width: x.width + "%",
-                              background: tone(x.group,!x.isLock),
-                              color:contrastText(tone(x.group,!x.isLock)),
+                              background: tone(x.group, !x.isLock),
+                              color: contrastText(tone(x.group, !x.isLock)),
                             }}
                             title={
                               x.label +
@@ -1111,11 +1093,15 @@ export default function LichPhong({ token }: { token: string }) {
                             }
                             onClick={() => {
                               const lock = data.khoa.find((k) => k.id === x.id);
+                              if (lock?.la_ve_sinh) return;
                               if (lock) editLock(lock);
                               else setBookingDetail(x.id);
                             }}
                           >
-                            <NoiDungLich item={[...data.khoa,...data.dat_phong].find(i=>i.id===x.id)!} lock={data.khoa.some(i=>i.id===x.id)}/>
+                            <NoiDungLich
+                              item={[...data.khoa, ...data.dat_phong].find((i) => i.id === x.id)!}
+                              lock={data.khoa.some((i) => i.id === x.id)}
+                            />
                           </button>
                         ))}
                       </div>
@@ -1148,26 +1134,21 @@ export default function LichPhong({ token }: { token: string }) {
                             count: b.count,
                             price: b.price,
                           }))
-                        : hourPriceBands(room, k as "gio" | "qua-dem").map(
-                            (b) => ({
-                              id: String(b.index),
-                              count: b.count,
-                              price: b.price,
-                            }),
-                          )
+                        : hourPriceBands(room, k as "gio" | "qua-dem").map((b) => ({
+                            id: String(b.index),
+                            count: b.count,
+                            price: b.price,
+                          }))
                       ).map((b) => (
                         <td
                           key={b.id}
                           className={
-                            "lp-price-band-cell" +
-                            (b.price === null ? " lp-price-inactive" : "")
+                            "lp-price-band-cell" + (b.price === null ? " lp-price-inactive" : "")
                           }
                           colSpan={b.count}
                         >
                           {b.price !== null && (
-                            <span className="lp-floating-price">
-                              {money(b.price)}
-                            </span>
+                            <span className="lp-floating-price">{money(b.price)}</span>
                           )}
                         </td>
                       ))}
@@ -1204,11 +1185,7 @@ export default function LichPhong({ token }: { token: string }) {
                                   (h % 1 ? "30" : "00")
                                 }
                               >
-                                {availableInterval(
-                                  room,
-                                  start,
-                                  start + 30 * 60000,
-                                )}
+                                {availableInterval(room, start, start + 30 * 60000)}
                               </td>
                             );
                           }),
@@ -1220,9 +1197,7 @@ export default function LichPhong({ token }: { token: string }) {
             {!data.phong.length && (
               <tr>
                 <td
-                  colSpan={
-                    mode === "ngay" ? days.length + 1 : days.length * 48 + 1
-                  }
+                  colSpan={mode === "ngay" ? days.length + 1 : days.length * 48 + 1}
                   className="lp-empty"
                 >
                   {busy
@@ -1294,11 +1269,7 @@ export default function LichPhong({ token }: { token: string }) {
                 {priceKind === "gio"
                   ? "Giá áp dụng cho số giờ tối thiểu đã thiết lập (đ)"
                   : "Giá áp dụng (đ)"}
-                <NhapTien
-                  required
-                  value={priceAmount}
-                  onValueChange={setPriceAmount}
-                />
+                <NhapTien required value={priceAmount} onValueChange={setPriceAmount} />
               </label>
               {priceKind === "gio" && (
                 <label>
@@ -1317,20 +1288,13 @@ export default function LichPhong({ token }: { token: string }) {
                   >
                     {busy ? "Đang lưu..." : "Lưu"}
                   </button>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => setPriceScheduled(true)}
-                  >
+                  <button type="button" disabled={busy} onClick={() => setPriceScheduled(true)}>
                     Tạo lịch
                   </button>
                 </div>
               )}
               {priceScheduled && (
-                <form
-                  onSubmit={(e) => void saveScheduled(e)}
-                  className="lp-price-schedule-form"
-                >
+                <form onSubmit={(e) => void saveScheduled(e)} className="lp-price-schedule-form">
                   <strong>Tạo lịch</strong>
                   <label>
                     Tên lịch giá
@@ -1345,11 +1309,7 @@ export default function LichPhong({ token }: { token: string }) {
                     Hình thức áp dụng
                     <select
                       value={priceScheduleType}
-                      onChange={(e) =>
-                        setPriceScheduleType(
-                          e.target.value as "dates" | "weekdays",
-                        )
-                      }
+                      onChange={(e) => setPriceScheduleType(e.target.value as "dates" | "weekdays")}
                     >
                       <option value="dates">Theo khoảng ngày</option>
                       <option value="weekdays">Theo thứ trong tuần</option>
@@ -1386,9 +1346,7 @@ export default function LichPhong({ token }: { token: string }) {
                               checked={priceWeekdays.includes(Number(n))}
                               onChange={(e) =>
                                 setPriceWeekdays((v) =>
-                                  e.target.checked
-                                    ? [...v, Number(n)]
-                                    : v.filter((x) => x !== n),
+                                  e.target.checked ? [...v, Number(n)] : v.filter((x) => x !== n),
                                 )
                               }
                             />
@@ -1400,20 +1358,13 @@ export default function LichPhong({ token }: { token: string }) {
                   )}
                   {error && <p className="cn-error">{error}</p>}
                   <div className="lp-dialog-actions">
-                    <button
-                      type="button"
-                      onClick={() => setPriceScheduled(false)}
-                    >
+                    <button type="button" onClick={() => setPriceScheduled(false)}>
                       Quay lại
                     </button>
                     <button
                       type="submit"
                       className="cn-primary"
-                      disabled={
-                        busy ||
-                        (priceScheduleType === "weekdays" &&
-                          !priceWeekdays.length)
-                      }
+                      disabled={busy || (priceScheduleType === "weekdays" && !priceWeekdays.length)}
                     >
                       Lưu lịch giá
                     </button>
@@ -1429,8 +1380,7 @@ export default function LichPhong({ token }: { token: string }) {
                       <span>
                         <strong>{rule.ten || rule.loai_gia}</strong> ·{" "}
                         {local(new Date(rule.bat_dau)).slice(0, 10)} –{" "}
-                        {local(new Date(rule.ket_thuc)).slice(0, 10)} ·{" "}
-                        {money(rule.gia || 0)}
+                        {local(new Date(rule.ket_thuc)).slice(0, 10)} · {money(rule.gia || 0)}
                         {rule.thu_trong_tuan?.length
                           ? " · Thứ " + rule.thu_trong_tuan.join(", ")
                           : ""}
@@ -1446,11 +1396,7 @@ export default function LichPhong({ token }: { token: string }) {
                                 await call(token, "/gia/" + rule.id, "DELETE");
                                 await load();
                               } catch (e) {
-                                setError(
-                                  e instanceof Error
-                                    ? e.message
-                                    : "Không xóa được",
-                                );
+                                setError(e instanceof Error ? e.message : "Không xóa được");
                               } finally {
                                 setBusy(false);
                               }
@@ -1474,28 +1420,69 @@ export default function LichPhong({ token }: { token: string }) {
             if (e.target === e.currentTarget) setSelected(null);
           }}
         >
-          <div
-            className={
-              "lp-dialog" +
-              (lockEditMode && editingBlock ? " lp-dialog-wide" : "")
-            }
-          >
+          <div className={"lp-dialog" + (lockEditMode && editingBlock ? " lp-dialog-wide" : "")}>
             <div className="lp-dialog-head">
               <div>
-                <span className="lp-dialog-eyebrow">
-                  QUẢN LÝ TÌNH TRẠNG PHÒNG
-                </span>
+                <span className="lp-dialog-eyebrow">QUẢN LÝ TÌNH TRẠNG PHÒNG</span>
                 <strong>
-                  {editingBlock ? "Chỉnh sửa lịch khóa" : "Khóa nhanh"} ·{" "}
-                  {selected.room.ten_phong}
+                  {editingBlock
+                    ? "Chỉnh sửa lịch khóa"
+                    : createMode === "don"
+                      ? "Tạo đơn đặt phòng"
+                      : "Khóa lịch"}{" "}
+                  · {selected.room.ten_phong}
                 </strong>
               </div>
               <button onClick={() => setSelected(null)} aria-label="Đóng">
                 ×
               </button>
             </div>
-            {!editingBlock&&<div className="lp-create-switch"><button className={createMode==='don'?'active':''} disabled={(selected.room.trang_thai_hien_thi||selected.room.trang_thai_van_hanh||'Trống')!=='Trống'} title={(selected.room.trang_thai_hien_thi||selected.room.trang_thai_van_hanh||'Trống')!=='Trống'?'Chỉ đặt được khi phòng trống':'Tạo đơn đặt phòng'} onClick={()=>setCreateMode('don')}>Tạo đơn đặt phòng</button><button className={createMode==='khoa'?'active':''} onClick={()=>setCreateMode('khoa')}>Khóa lịch</button></div>}
-            {!editingBlock&&createMode==='don'?<FormDonDatPhong embedded token={token} seed={{phong_id:selected.room.id,date:selected.date,kind:mode==='ngay'?'ngay':'gio',time:mode==='chi-tiet'?from:undefined}} onClose={()=>setSelected(null)} onSaved={load}/>: (            editingBlock && !lockEditMode ? (
+            {!editingBlock && (
+              <div className="lp-create-switch" aria-label="Thao tác lịch">
+                <button
+                  type="button"
+                  aria-pressed={createMode === "don"}
+                  className={createMode === "don" ? "active" : ""}
+                  disabled={
+                    (selected.room.trang_thai_hien_thi ||
+                      selected.room.trang_thai_van_hanh ||
+                      "Trống") !== "Trống"
+                  }
+                  title={
+                    (selected.room.trang_thai_hien_thi ||
+                      selected.room.trang_thai_van_hanh ||
+                      "Trống") !== "Trống"
+                      ? "Chỉ đặt được khi phòng trống"
+                      : "Tạo đơn đặt phòng"
+                  }
+                  onClick={() => setCreateMode("don")}
+                >
+                  Tạo đơn đặt phòng
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={createMode === "khoa"}
+                  className={createMode === "khoa" ? "active" : ""}
+                  onClick={() => setCreateMode("khoa")}
+                >
+                  Khóa lịch
+                </button>
+              </div>
+            )}
+            {!editingBlock && createMode === "don" ? (
+              <FormDonDatPhong
+                embedded
+                token={token}
+                seed={{
+                  phong_id: selected.room.id,
+                  date: selected.date,
+                  kind: mode === "ngay" ? "ngay" : "gio",
+                  time: mode === "chi-tiet" ? from : undefined,
+                }}
+                onClose={() => setSelected(null)}
+                onSaved={load}
+              />
+            ) : editingBlock && !lockEditMode ? (
               <div className="lp-lock-details">
                 <div>
                   <span>Phòng</span>
@@ -1506,28 +1493,21 @@ export default function LichPhong({ token }: { token: string }) {
                 <div>
                   <span>Loại khóa</span>
                   <strong>
-                    {kind === "ngay"
-                      ? "Theo ngày"
-                      : kind === "gio"
-                        ? "Theo giờ"
-                        : "Qua đêm"}
+                    {kind === "ngay" ? "Theo ngày" : kind === "gio" ? "Theo giờ" : "Qua đêm"}
                   </strong>
                 </div>
                 <div>
                   <span>Thời gian</span>
                   <strong>
-                    {viewedLock
-                      ? local(new Date(viewedLock.bat_dau))
-                      : selected.date + " " + from}{" "}
-                    →{" "}
-                    {viewedLock
-                      ? local(new Date(viewedLock.ket_thuc))
-                      : blockEnd + " " + to}
+                    {viewedLock ? local(new Date(viewedLock.bat_dau)) : selected.date + " " + from}{" "}
+                    → {viewedLock ? local(new Date(viewedLock.ket_thuc)) : blockEnd + " " + to}
                   </strong>
                 </div>
                 <div>
                   <span>Phòng / Thanh toán</span>
-                  <strong>{tenTrangThai(lockRoomState)} · {tenTrangThai(lockPayment)}</strong>
+                  <strong>
+                    {tenTrangThai(lockRoomState)} · {tenTrangThai(lockPayment)}
+                  </strong>
                 </div>
                 <div>
                   <span>Tên khách</span>
@@ -1557,11 +1537,7 @@ export default function LichPhong({ token }: { token: string }) {
                   >
                     Chỉnh sửa
                   </button>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => void removeLock()}
-                  >
+                  <button type="button" disabled={busy} onClick={() => void removeLock()}>
                     Xóa lịch khóa
                   </button>
                 </div>
@@ -1572,10 +1548,7 @@ export default function LichPhong({ token }: { token: string }) {
                   <div className="lp-dialog-field">
                     <span>Chuyển phòng</span>
                     <div>
-                      <select
-                        value={roomBranch}
-                        onChange={(e) => setRoomBranch(e.target.value)}
-                      >
+                      <select value={roomBranch} onChange={(e) => setRoomBranch(e.target.value)}>
                         <option value="">Tất cả chi nhánh</option>
                         {allBranches.map(([id, name]) => (
                           <option key={id} value={id}>
@@ -1591,11 +1564,8 @@ export default function LichPhong({ token }: { token: string }) {
                       <select
                         value={selected.room.id}
                         onChange={(e) => {
-                          const room = data.phong.find(
-                            (r) => r.id === e.target.value,
-                          );
-                          if (room)
-                            setSelected((v) => (v ? { ...v, room } : v));
+                          const room = data.phong.find((r) => r.id === e.target.value);
+                          if (room) setSelected((v) => (v ? { ...v, room } : v));
                         }}
                       >
                         {data.phong
@@ -1624,7 +1594,7 @@ export default function LichPhong({ token }: { token: string }) {
                       setKind(k);
                       if (k === "qua-dem") {
                         setFrom(hourConfig.dem_tu);
-                        setTo(hourConfig.dem_den||'08:00');
+                        setTo(hourConfig.dem_den || "08:00");
                         setReason("Khóa lịch");
                       } else if (k === "gio") {
                         setFrom(hourConfig.gio_tu);
@@ -1637,9 +1607,7 @@ export default function LichPhong({ token }: { token: string }) {
                       }
                     }}
                   >
-                    {mode === "ngay" && (
-                      <option value="ngay">Khóa cố định theo ngày</option>
-                    )}
+                    {mode === "ngay" && <option value="ngay">Khóa cố định theo ngày</option>}
                     <option value="gio">Theo giờ</option>
                     <option value="qua-dem">Qua đêm</option>
                   </select>
@@ -1668,10 +1636,7 @@ export default function LichPhong({ token }: { token: string }) {
                           if (to <= v)
                             setTo(
                               local(
-                                new Date(
-                                  new Date(iso(selected.date, v)).getTime() +
-                                    HOUR,
-                                ),
+                                new Date(new Date(iso(selected.date, v)).getTime() + HOUR),
                               ).slice(11, 16),
                             );
                         }}
@@ -1705,9 +1670,7 @@ export default function LichPhong({ token }: { token: string }) {
                       onBlur={() => void lookupGuest()}
                       placeholder="Số điện thoại"
                     />
-                    {guestLookup && (
-                      <small className="lp-guest-lookup">{guestLookup}</small>
-                    )}
+                    {guestLookup && <small className="lp-guest-lookup">{guestLookup}</small>}
                     {foundGuest && (
                       <div className="lp-guest-suggestion">
                         <span>
@@ -1724,9 +1687,7 @@ export default function LichPhong({ token }: { token: string }) {
                             Dùng tên này
                           </button>
                         )}
-                        {guestName.trim() === foundGuest && (
-                          <span>Đã trùng tên nhập</span>
-                        )}
+                        {guestName.trim() === foundGuest && <span>Đã trùng tên nhập</span>}
                       </div>
                     )}
                   </div>
@@ -1735,7 +1696,35 @@ export default function LichPhong({ token }: { token: string }) {
                   <span>Giá ghi nhận (đ)</span>
                   <NhapTien value={blockPrice} onValueChange={setBlockPrice} />
                 </div>
-                <label>Trạng thái phòng<select value={lockRoomState} onChange={e=>setLockRoomState(e.target.value)}>{display.trang_thai_phong.map(n=><option key={n} value={n}>{tenTrangThai(n)}</option>)}</select></label><label>Thanh toán trên lịch<select value={lockPayment} onChange={e=>setLockPayment(e.target.value)}>{display.trang_thai_thanh_toan.map(n=><option key={n} value={n}>{tenTrangThai(n)}</option>)}</select></label><label>Lý do khóa<input maxLength={500} required value={reason} onChange={e=>setReason(e.target.value)}/></label>
+                <label>
+                  Trạng thái phòng
+                  <select value={lockRoomState} onChange={(e) => setLockRoomState(e.target.value)}>
+                    {display.trang_thai_phong.map((n) => (
+                      <option key={n} value={n}>
+                        {tenTrangThai(n)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Thanh toán trên lịch
+                  <select value={lockPayment} onChange={(e) => setLockPayment(e.target.value)}>
+                    {display.trang_thai_thanh_toan.map((n) => (
+                      <option key={n} value={n}>
+                        {tenTrangThai(n)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Lý do khóa
+                  <input
+                    maxLength={500}
+                    required
+                    value={reason}
+                    onChange={(e) => setReason(e.target.value)}
+                  />
+                </label>
                 <label>
                   Ghi chú
                   <textarea
@@ -1752,36 +1741,20 @@ export default function LichPhong({ token }: { token: string }) {
                 )}
                 {error && <p className="cn-error">{error}</p>}
                 <div className="lp-dialog-actions">
-                  <button
-                    type="button"
-                    className="lp-cancel"
-                    onClick={() => setSelected(null)}
-                  >
+                  <button type="button" className="lp-cancel" onClick={() => setSelected(null)}>
                     Hủy
                   </button>
                   {editingBlock && (
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => void removeLock()}
-                    >
+                    <button type="button" disabled={busy} onClick={() => void removeLock()}>
                       Hủy lịch khóa
                     </button>
                   )}
-                  <button
-                    className="cn-primary"
-                    disabled={busy || !reason}
-                    type="submit"
-                  >
-                    {busy
-                      ? "Đang lưu..."
-                      : editingBlock
-                        ? "Lưu thay đổi"
-                        : "Xác nhận khóa"}
+                  <button className="cn-primary" disabled={busy || !reason} type="submit">
+                    {busy ? "Đang lưu..." : editingBlock ? "Lưu thay đổi" : "Xác nhận khóa"}
                   </button>
                 </div>
               </form>
-            ))}
+            )}
           </div>
         </div>
       )}

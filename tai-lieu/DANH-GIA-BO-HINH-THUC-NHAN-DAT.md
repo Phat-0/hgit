@@ -32,4 +32,4 @@ Không DROP cột hoặc đổi trạng thái mở bán trong lần sửa giao d
 4. Có migration riêng DROP ba cột bằng RESTRICT, không CASCADE. Không đụng đến
    `dat_phong.hinh_thuc_dat`, số giờ tối thiểu, giá hay thời gian trên đơn.
 
-Cần xác nhận thay đổi nghiệp vụ ở bước 2 trước khi chuẩn bị và áp dụng việc xóa.
+Cần xác nhận thay đổi nghiệp vụ ở bước 2 trước khi chuẩn bị và áp dụng việc xóa.

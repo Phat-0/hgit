@@ -19,4 +19,4 @@ CREATE INDEX IF NOT EXISTS dat_phong_ngay_tao_idx ON public.dat_phong(ngay_tao D
 CREATE TABLE IF NOT EXISTS public.migrations_ung_dung(phien_ban text PRIMARY KEY,ngay_chay timestamptz NOT NULL DEFAULT now());
 ALTER TABLE public.migrations_ung_dung ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.migrations_ung_dung FROM anon,authenticated;
-INSERT INTO public.migrations_ung_dung(phien_ban) VALUES('20261113092348_tong_quan_danh_gia_quyen_lich') ON CONFLICT DO NOTHING;
+INSERT INTO public.migrations_ung_dung(phien_ban) VALUES('20261113092348_tong_quan_danh_gia_quyen_lich') ON CONFLICT DO NOTHING;

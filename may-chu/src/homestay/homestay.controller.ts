@@ -18,4 +18,4 @@ export class HomestayController {
     if (!uuid.test(id)) throw new BadRequestException('Mã Homestay không hợp lệ');
     return this.service.danhSachPhong(id);
   }
-}
+}

@@ -50,4 +50,4 @@ export class TienIchChatController {
   @Post('thong-bao-don/:id/da-doc') read(@Req() r: R, @Param('id') id: string) {
     return this.service.readNotification(r.nguoiDung.id, id);
   }
-}
+}

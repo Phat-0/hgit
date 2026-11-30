@@ -16,16 +16,14 @@ export function TimePicker({
   useEffect(() => {
     if (!open) return;
     const dismiss = (e: PointerEvent) => {
-      if (pickerRef.current && !pickerRef.current.contains(e.target as Node))
-        setOpen(false);
+      if (pickerRef.current && !pickerRef.current.contains(e.target as Node)) setOpen(false);
     };
     document.addEventListener("pointerdown", dismiss);
     return () => document.removeEventListener("pointerdown", dismiss);
   }, [open]);
   const options = Array.from(
     { length: 48 },
-    (_, i) =>
-      String(Math.floor(i / 2)).padStart(2, "0") + ":" + (i % 2 ? "30" : "00"),
+    (_, i) => String(Math.floor(i / 2)).padStart(2, "0") + ":" + (i % 2 ? "30" : "00"),
   );
   return (
     <div ref={pickerRef} className="lp-time-control" style={{ position: "relative" }}>
@@ -38,7 +36,23 @@ export function TimePicker({
         ◷ {value || "Chọn giờ"}
       </button>
       {open && (
-        <div className="lp-time-options" style={{ position: "absolute", zIndex: 13000, top: "100%", left: 0, display: "grid", gridTemplateColumns: "repeat(3, max-content)", maxHeight: 230, overflow: "auto", background: "#fff", border: "1px solid #dccae9", borderRadius: 9, padding: 5 }}>
+        <div
+          className="lp-time-options"
+          style={{
+            position: "absolute",
+            zIndex: 13000,
+            top: "100%",
+            left: 0,
+            display: "grid",
+            gridTemplateColumns: "repeat(3, max-content)",
+            maxHeight: 230,
+            overflow: "auto",
+            background: "#fff",
+            border: "1px solid #dccae9",
+            borderRadius: 9,
+            padding: 5,
+          }}
+        >
           {options
             .filter((t) => !minValue || t > minValue)
             .map((t) => (

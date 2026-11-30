@@ -4,21 +4,21 @@ import {
   Injectable,
   NotFoundException,
   ServiceUnavailableException,
-} from '@nestjs/common';
-import { Client } from 'pg';
-import { createClient } from '@supabase/supabase-js';
-import { randomUUID } from 'node:crypto';
-import { QuanTriService } from './quan-tri.service.js';
-import { docTepChat, type ChatFile } from '../khach-hang/chat-tep.js';
+} from "@nestjs/common";
+import { Client } from "pg";
+import { createClient } from "@supabase/supabase-js";
+import { randomUUID } from "node:crypto";
+import { QuanTriService } from "./quan-tri.service.js";
+import { docTepChat, type ChatFile } from "../khach-hang/chat-tep.js";
 const phone = (s: unknown) => {
-  const v = String(s || '').replace(/[ .()+-]/g, '');
+  const v = String(s || "").replace(/[ .()+-]/g, "");
   return /^0\d{9}$/.test(v)
-    ? '+84' + v.slice(1)
+    ? "+84" + v.slice(1)
     : /^84\d{9}$/.test(v)
-      ? '+' + v
+      ? "+" + v
       : /^\d{9,15}$/.test(v)
-        ? '+' + v
-        : '';
+        ? "+" + v
+        : "";
 };
 @Injectable()
 export class TepVaChatDonService {
@@ -34,24 +34,18 @@ export class TepVaChatDonService {
     return c;
   }
   private id(v: string) {
-    if (
-      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
-        v,
-      )
-    )
-      throw new BadRequestException('Mã đơn hoặc ảnh không hợp lệ');
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v))
+      throw new BadRequestException("Mã đơn hoặc ảnh không hợp lệ");
   }
   private storage() {
     if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY)
-      throw new ServiceUnavailableException('Chưa cấu hình kho ảnh đơn');
-    return createClient(
-      process.env.SUPABASE_URL,
-      process.env.SUPABASE_SERVICE_ROLE_KEY,
-      { auth: { persistSession: false, autoRefreshToken: false } },
-    ).storage.from('anh-don');
+      throw new ServiceUnavailableException("Chưa cấu hình kho ảnh đơn");
+    return createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    }).storage.from("anh-don");
   }
   private async allow(uid: string, id: string) {
-    await this.admin.kiemTraTrang(uid, 'lich|dat-phong');
+    await this.admin.kiemTraTrang(uid, "lich|dat-phong");
     this.id(id);
   }
   async images(uid: string, id: string) {
@@ -59,7 +53,7 @@ export class TepVaChatDonService {
     const c = await this.db();
     try {
       const r = await c.query(
-        'SELECT id,ten_tep,duong_dan,ngay_tao FROM public.anh_don_dat_phong WHERE dat_phong_id=$1 ORDER BY ngay_tao,id',
+        "SELECT id,ten_tep,duong_dan,ngay_tao FROM public.anh_don_dat_phong WHERE dat_phong_id=$1 ORDER BY ngay_tao,id",
         [id],
       );
       if (!r.rows.length) return [];
@@ -67,8 +61,7 @@ export class TepVaChatDonService {
       return await Promise.all(
         r.rows.map(async (x) => {
           const signed = await storage.createSignedUrl(x.duong_dan, 300);
-          if (signed.error)
-            throw new ServiceUnavailableException('Không mở được ảnh đơn');
+          if (signed.error) throw new ServiceUnavailableException("Không mở được ảnh đơn");
           return {
             id: x.id,
             ten_tep: x.ten_tep,
@@ -85,50 +78,42 @@ export class TepVaChatDonService {
     await this.allow(uid, id);
     const checked = docTepChat(file);
     if (!checked.image || file.size > 5242880)
-      throw new BadRequestException('Chỉ nhận JPG/PNG/WebP tối đa 5 MB');
+      throw new BadRequestException("Chỉ nhận JPG/PNG/WebP tối đa 5 MB");
     const c = await this.db();
-    let uploaded = '',
+    let uploaded = "",
       commitAttempted = false;
     try {
-      await c.query('BEGIN');
-      if (
-        !(
-          await c.query(
-            'SELECT id FROM public.dat_phong WHERE id=$1 FOR UPDATE',
-            [id],
-          )
-        ).rowCount
-      )
-        throw new NotFoundException('Không tìm thấy đơn');
+      await c.query("BEGIN");
+      if (!(await c.query("SELECT id FROM public.dat_phong WHERE id=$1 FOR UPDATE", [id])).rowCount)
+        throw new NotFoundException("Không tìm thấy đơn");
       if (
         Number(
           (
             await c.query(
-              'SELECT count(*) AS n FROM public.anh_don_dat_phong WHERE dat_phong_id=$1',
+              "SELECT count(*) AS n FROM public.anh_don_dat_phong WHERE dat_phong_id=$1",
               [id],
             )
           ).rows[0].n,
         ) >= 20
       )
-        throw new BadRequestException('Mỗi đơn tối đa 20 ảnh');
-      const path = id + '/' + randomUUID() + '.' + checked.ext;
+        throw new BadRequestException("Mỗi đơn tối đa 20 ảnh");
+      const path = id + "/" + randomUUID() + "." + checked.ext;
       const storage = this.storage();
       const result = await storage.upload(path, file.buffer, {
         contentType: file.mimetype,
         upsert: false,
       });
-      if (result.error)
-        throw new ServiceUnavailableException('Không tải được ảnh đơn');
+      if (result.error) throw new ServiceUnavailableException("Không tải được ảnh đơn");
       uploaded = path;
       const r = await c.query(
-        'INSERT INTO public.anh_don_dat_phong(dat_phong_id,duong_dan,ten_tep,mime,dung_luong,nguoi_tai_id) VALUES($1,$2,$3,$4,$5,$6) RETURNING id',
+        "INSERT INTO public.anh_don_dat_phong(dat_phong_id,duong_dan,ten_tep,mime,dung_luong,nguoi_tai_id) VALUES($1,$2,$3,$4,$5,$6) RETURNING id",
         [id, path, checked.name, file.mimetype, file.size, uid],
       );
       commitAttempted = true;
-      await c.query('COMMIT');
+      await c.query("COMMIT");
       return r.rows[0];
     } catch (e) {
-      await c.query('ROLLBACK');
+      await c.query("ROLLBACK");
       if (uploaded && !commitAttempted)
         await this.storage()
           .remove([uploaded])
@@ -143,22 +128,19 @@ export class TepVaChatDonService {
     this.id(image);
     const c = await this.db();
     try {
-      await c.query('BEGIN');
+      await c.query("BEGIN");
       const r = await c.query(
-        'SELECT duong_dan FROM public.anh_don_dat_phong WHERE id=$1 AND dat_phong_id=$2 FOR UPDATE',
+        "SELECT duong_dan FROM public.anh_don_dat_phong WHERE id=$1 AND dat_phong_id=$2 FOR UPDATE",
         [image, id],
       );
-      if (!r.rowCount) throw new NotFoundException('Ảnh không thuộc đơn này');
+      if (!r.rowCount) throw new NotFoundException("Ảnh không thuộc đơn này");
       const deleted = await this.storage().remove([r.rows[0].duong_dan]);
-      if (deleted.error)
-        throw new ServiceUnavailableException('Không xóa được ảnh');
-      await c.query('DELETE FROM public.anh_don_dat_phong WHERE id=$1', [
-        image,
-      ]);
-      await c.query('COMMIT');
+      if (deleted.error) throw new ServiceUnavailableException("Không xóa được ảnh");
+      await c.query("DELETE FROM public.anh_don_dat_phong WHERE id=$1", [image]);
+      await c.query("COMMIT");
       return { ok: true };
     } catch (e) {
-      await c.query('ROLLBACK');
+      await c.query("ROLLBACK");
       throw e;
     } finally {
       await c.end();
@@ -166,31 +148,27 @@ export class TepVaChatDonService {
   }
   async conversation(uid: string, id: string) {
     await this.allow(uid, id);
-    await this.admin.kiemTraTrang(uid, 'tin-nhan');
+    await this.admin.kiemTraTrang(uid, "tin-nhan");
     const c = await this.db();
     try {
-      await c.query('BEGIN');
-      const r = await c.query(
-        'SELECT * FROM public.dat_phong WHERE id=$1 FOR UPDATE',
-        [id],
-      );
-      if (!r.rowCount) throw new NotFoundException('Không tìm thấy đơn');
+      await c.query("BEGIN");
+      const r = await c.query("SELECT * FROM public.dat_phong WHERE id=$1 FOR UPDATE", [id]);
+      if (!r.rowCount) throw new NotFoundException("Không tìm thấy đơn");
       const d = r.rows[0],
         number = phone(d.so_dien_thoai_dat);
       let owner: string | null = null;
       if (d.nguoi_dung_id && number) {
         const account = await c.query(
-          'SELECT id,phone FROM auth.users WHERE id=$1 AND phone_confirmed_at IS NOT NULL',
+          "SELECT id,phone FROM auth.users WHERE id=$1 AND phone_confirmed_at IS NOT NULL",
           [d.nguoi_dung_id],
         );
-        if (account.rows[0] && phone(account.rows[0].phone) === number)
-          owner = account.rows[0].id;
+        if (account.rows[0] && phone(account.rows[0].phone) === number) owner = account.rows[0].id;
       }
-      await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [
-        'chat-don:' + (number || id) + ':' + d.homestay_id,
+      await c.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [
+        "chat-don:" + (number || id) + ":" + d.homestay_id,
       ]);
       const mapped = await c.query(
-        'SELECT t.* FROM public.dat_phong d JOIN public.cuoc_tro_chuyen t ON t.id=d.cuoc_tro_chuyen_id WHERE d.id=$1',
+        "SELECT t.* FROM public.dat_phong d JOIN public.cuoc_tro_chuyen t ON t.id=d.cuoc_tro_chuyen_id WHERE d.id=$1",
         [id],
       );
       let thread = mapped.rows[0];
@@ -200,11 +178,10 @@ export class TepVaChatDonService {
         (!d.nguoi_dung_id || d.nguoi_dung_id === thread.khach_hang_id)
       ) {
         const a = await c.query(
-          'SELECT id,phone FROM auth.users WHERE id=$1 AND phone_confirmed_at IS NOT NULL',
+          "SELECT id,phone FROM auth.users WHERE id=$1 AND phone_confirmed_at IS NOT NULL",
           [thread.khach_hang_id],
         );
-        if (a.rows[0] && phone(a.rows[0].phone) === number)
-          owner = thread.khach_hang_id;
+        if (a.rows[0] && phone(a.rows[0].phone) === number) owner = thread.khach_hang_id;
       }
       if (
         thread &&
@@ -227,34 +204,32 @@ export class TepVaChatDonService {
           )
         ).rows[0];
       await c.query(
-        'UPDATE public.dat_phong SET cuoc_tro_chuyen_id=$2,hoi_thoai_cap_nhat_luc=now() WHERE id=$1',
+        "UPDATE public.dat_phong SET cuoc_tro_chuyen_id=$2,hoi_thoai_cap_nhat_luc=now() WHERE id=$1",
         [id, thread.id],
       );
       if (owner) {
         const bound = await c.query(
-          'UPDATE public.cuoc_tro_chuyen SET khach_hang_id=$2 WHERE id=$1 AND (khach_hang_id IS NULL OR khach_hang_id=$2) RETURNING id',
+          "UPDATE public.cuoc_tro_chuyen SET khach_hang_id=$2 WHERE id=$1 AND (khach_hang_id IS NULL OR khach_hang_id=$2) RETURNING id",
           [thread.id, owner],
         );
         if (!bound.rowCount)
-          throw new ConflictException(
-            'Hội thoại đã được liên kết với tài khoản khác',
-          );
+          throw new ConflictException("Hội thoại đã được liên kết với tài khoản khác");
         await c.query(
-          'INSERT INTO public.thanh_vien_tro_chuyen(cuoc_tro_chuyen_id,nguoi_dung_id) VALUES($1,$2) ON CONFLICT DO NOTHING',
+          "INSERT INTO public.thanh_vien_tro_chuyen(cuoc_tro_chuyen_id,nguoi_dung_id) VALUES($1,$2) ON CONFLICT DO NOTHING",
           [thread.id, owner],
         );
       }
-      await c.query('COMMIT');
+      await c.query("COMMIT");
       return {
         id: thread.id,
         ten_hien_thi: d.ten_don,
         cho_lien_ket: !owner && !thread.khach_hang_id,
       };
     } catch (e) {
-      await c.query('ROLLBACK');
+      await c.query("ROLLBACK");
       throw e;
     } finally {
       await c.end();
     }
   }
-}
+}

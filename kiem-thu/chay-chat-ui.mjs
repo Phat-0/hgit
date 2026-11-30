@@ -42,4 +42,4 @@ try {
   execFileSync(process.execPath, [out], { stdio: "inherit", timeout: 60000 });
 } finally {
   rmSync(temp, { recursive: true, force: true });
-}
+}

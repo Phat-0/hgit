@@ -15,4 +15,4 @@ VALUES(1,'{"hero": {"hien": true, "tieu_de": "Đổi không gian. Chạm cảm h
 -- Ảnh marketing công khai; tải lên chỉ qua backend quản trị, không cấp policy ghi cho anon.
 INSERT INTO storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
 VALUES('anh-trang-chu','anh-trang-chu',true,5242880,ARRAY['image/jpeg','image/png','image/webp']) ON CONFLICT(id) DO NOTHING;
-INSERT INTO public.migrations_ung_dung(phien_ban) VALUES('20261112-quan-ly-trang-chu') ON CONFLICT DO NOTHING;
+INSERT INTO public.migrations_ung_dung(phien_ban) VALUES('20261112-quan-ly-trang-chu') ON CONFLICT DO NOTHING;

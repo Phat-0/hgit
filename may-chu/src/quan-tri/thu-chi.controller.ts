@@ -86,4 +86,4 @@ export class ThuChiController {
   ) {
     return this.service.removeFile(r.nguoiDung.id, id, file);
   }
-}
+}

@@ -32,6 +32,17 @@ export function docGioPhuThu(
     throw new BadRequestException('Khoảng lưu trú không hợp lệ');
   return { early, late, coreStart, coreEnd };
 }
+export function tinhTienGioNgoaiCombo(comboEnd: Date, checkout: Date, rate: unknown) {
+  const hours = Math.max(0, (+checkout - +comboEnd) / 3600000);
+  if (!hours) return 0;
+  const hourlyRate = Number(rate);
+  const value = Math.round(hours * hourlyRate);
+  if (rate == null || !Number.isSafeInteger(hourlyRate) || hourlyRate < 0 ||
+      !Number.isSafeInteger(value) || value > 1e12)
+    throw new BadRequestException('Giá phụ thu chưa hợp lệ');
+  return value;
+}
+
 export function tinhTienPhuThu(early: number, late: number, rate: unknown) {
   if (!early && !late) return 0;
   const value = Math.ceil(early + late) * Number(rate);

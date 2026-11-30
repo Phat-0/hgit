@@ -97,4 +97,4 @@ WHERE g.hieu_luc;
 -- Giữ nguyên exclusion constraints và trigger khóa phòng chống đặt trùng.
 -- goi_gia/quy_tac_gia cũ còn nguyên để bảo toàn lịch sử/FK ngoài repo.
 -- Runtime mới không đọc chúng. Không DROP CASCADE hay xóa dữ liệu.
-COMMIT;
+COMMIT;

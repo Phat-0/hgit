@@ -15,4 +15,4 @@ Lỗi đã tái hiện và sửa:
 
 Kiểm tra bổ sung: build frontend, test:ui (sidebar quản trị, khách không sidebar, file input hidden, icon/title, nút gửi, bong bóng không hiện trong inbox). Hàm Playwright kiểm tra hình học nằm tại kiem-thu/chat-bo-cuc.playwright.mjs.
 
-Giới hạn: đây là kiểm tra bố cục với dữ liệu mẫu, không xác nhận toàn bộ dữ liệu thật hay tất cả trạng thái sửa/xóa/tải tệp. Danh sách rỗng không đại diện mọi giá trị dài trong dữ liệu sản xuất. Cài đặt/Báo cáo vẫn giữ phạm vi tính năng hiện có.
+Giới hạn: đây là kiểm tra bố cục với dữ liệu mẫu, không xác nhận toàn bộ dữ liệu thật hay tất cả trạng thái sửa/xóa/tải tệp. Danh sách rỗng không đại diện mọi giá trị dài trong dữ liệu sản xuất. Cài đặt/Báo cáo vẫn giữ phạm vi tính năng hiện có.

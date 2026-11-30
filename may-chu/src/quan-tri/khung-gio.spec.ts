@@ -34,4 +34,4 @@ describe('Khung giờ đặt phòng dùng chung',()=>{
   expect(()=>kiemTraThoiGianDat('Theo giờ',date('2026-11-08T23:00:00'),date('2026-11-09T09:00:00'),config,2)).toThrow();
   expect(()=>kiemTraThoiGianDat('Theo giờ',date('2026-11-08T08:00:00'),date('2026-11-09T08:00:00'),{...config,gio_den:'20:00'},2)).not.toThrow();
  });
-});
+});

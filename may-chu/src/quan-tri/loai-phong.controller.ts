@@ -11,4 +11,4 @@ export class LoaiPhongController{
  @Post() create(@Req() r:Auth,@Body() b:unknown){return this.service.create(r.nguoiDung.id,b);}
  @Put(':id') update(@Req() r:Auth,@Param('id') id:string,@Body() b:unknown){return this.service.update(r.nguoiDung.id,id,b);}
  @Delete(':id') remove(@Req() r:Auth,@Param('id') id:string){return this.service.remove(r.nguoiDung.id,id);}
-}
+}

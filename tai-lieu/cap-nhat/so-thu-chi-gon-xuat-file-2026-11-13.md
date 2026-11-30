@@ -42,4 +42,4 @@ cd ..\trang-web
 npm.cmd run build
 ```
 
-Khởi động lại backend để nhận API có tên chứng từ trong dữ liệu xuất. Không có migration schema mới ở lần này; dữ liệu mẫu đã được thêm trực tiếp qua MCP và lưu script để đối chiếu.
+Khởi động lại backend để nhận API có tên chứng từ trong dữ liệu xuất. Không có migration schema mới ở lần này; dữ liệu mẫu đã được thêm trực tiếp qua MCP và lưu script để đối chiếu.

@@ -68,19 +68,13 @@ export default function ThongKeThuChi({
   onDirtyChange: (dirty: boolean) => void;
 }) {
   useLuaChonNoi();
-  const [tu, setTu] = useState(
-      initial?.tu_ngay || ngayVN().slice(0, 7) + "-01",
-    ),
-    [den, setDen] = useState(
-      initial?.den_ngay || ngayCuoiThang(ngayVN().slice(0, 7)),
-    );
+  const [tu, setTu] = useState(initial?.tu_ngay || ngayVN().slice(0, 7) + "-01"),
+    [den, setDen] = useState(initial?.den_ngay || ngayCuoiThang(ngayVN().slice(0, 7)));
   const [sampleMode, setSampleMode] = useState(false);
   const sampleYear = Number(ngayVN().slice(0, 4));
   const [chartDialogOpen, setChartDialogOpen] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
-  const [draftDates, setDraftDates] = useState<
-    Record<string, { tu: string; den: string }[]>
-  >({});
+  const [draftDates, setDraftDates] = useState<Record<string, { tu: string; den: string }[]>>({});
   const [primaryEnabled, setPrimaryEnabled] = useState(false);
   const [primaryGraph, setPrimaryGraph] = useState<KhungBieuDo | null>(null);
   useEffect(() => {
@@ -128,9 +122,7 @@ export default function ThongKeThuChi({
     [draftType, setDraftType] = useState<"bar" | "pie">("bar"),
     [creatingChart, setCreatingChart] = useState(false),
     [primaryType, setPrimaryType] = useState<"bar" | "pie">("bar");
-  const [commonRanges, setCommonRanges] = useState<
-    { tu: string; den: string }[]
-  >([]);
+  const [commonRanges, setCommonRanges] = useState<{ tu: string; den: string }[]>([]);
   const [cards, setCards] = useState<KhungBieuDo[]>([]);
   const [columns, setColumns] = useState<CotThongKe[]>(() =>
     ["thu", "chi", "so_du", "dat", "huy"].map((m) => newColumn(m, tu, den)),
@@ -157,8 +149,7 @@ export default function ThongKeThuChi({
     e.dataTransfer.setData("application/x-thong-ke-column", id);
     const ghost = document.createElement("canvas");
     ghost.width = ghost.height = 1;
-    ghost.style.cssText =
-      "position:fixed;left:-1000px;top:0;pointer-events:none";
+    ghost.style.cssText = "position:fixed;left:-1000px;top:0;pointer-events:none";
     document.body.append(ghost);
     dragGhost.current?.remove();
     dragGhost.current = ghost;
@@ -233,10 +224,8 @@ export default function ThongKeThuChi({
     };
   }, []);
 
-  useBamNgoai(
-    !!editing,
-    ".tk-column-editor,.tk-column-list,.tk-add-column,.lp-range-portal",
-    () => setEditing(null),
+  useBamNgoai(!!editing, ".tk-column-editor,.tk-column-list,.tk-add-column,.lp-range-portal", () =>
+    setEditing(null),
   );
   const mark = () => {
     setSaved(false);
@@ -246,9 +235,7 @@ export default function ThongKeThuChi({
     ...(commonRanges.length ? commonRanges : [{ tu, den }]),
     ...columns
       .filter((c) => c.lichRieng && (c.tu || c.den))
-      .flatMap((c) =>
-        c.khoang?.length ? c.khoang : [{ tu: c.tu, den: c.den }],
-      ),
+      .flatMap((c) => (c.khoang?.length ? c.khoang : [{ tu: c.tu, den: c.den }])),
   ];
   const from = allRanges.map((r) => r.tu).sort()[0],
     to = allRanges
@@ -257,10 +244,7 @@ export default function ThongKeThuChi({
       .at(-1)!;
   const valid =
     allRanges.every(
-      (r) =>
-        /^\d{4}-\d{2}-\d{2}$/.test(r.tu) &&
-        /^\d{4}-\d{2}-\d{2}$/.test(r.den) &&
-        r.tu <= r.den,
+      (r) => /^\d{4}-\d{2}-\d{2}$/.test(r.tu) && /^\d{4}-\d{2}-\d{2}$/.test(r.den) && r.tu <= r.den,
     ) && Date.parse(to) - Date.parse(from) <= 366 * 86400000;
   useEffect(() => {
     let live = true;
@@ -275,16 +259,13 @@ export default function ThongKeThuChi({
     }
     if (!valid) {
       setLoading(false);
-      setError(
-        "Lịch phải hợp lệ; khoảng dữ liệu chung và riêng tối đa 367 ngày.",
-      );
+      setError("Lịch phải hợp lệ; khoảng dữ liệu chung và riêng tối đa 367 ngày.");
       return;
     }
     setLoading(true);
     void quanTriApi<DuLieuThongKe>(
       token,
-      "thu-chi/thong-ke?" +
-        new URLSearchParams({ tu_ngay: from, den_ngay: to }),
+      "thu-chi/thong-ke?" + new URLSearchParams({ tu_ngay: from, den_ngay: to }),
     )
       .then((d) => {
         if (live) {
@@ -343,8 +324,7 @@ export default function ThongKeThuChi({
         .sort((a, b) => {
           if (sortRows === "az" || sortRows === "za")
             return (
-              (sortRows === "za" ? -1 : 1) *
-              a.ten.localeCompare(b.ten, "vi", { numeric: true })
+              (sortRows === "za" ? -1 : 1) * a.ten.localeCompare(b.ten, "vi", { numeric: true })
             );
           if (sortRows === "asc" || sortRows === "desc") {
             const raw = columns.find((c) => !c.an);
@@ -352,13 +332,10 @@ export default function ThongKeThuChi({
               raw && !raw.lichRieng && commonRanges.length
                 ? { ...raw, lichRieng: true, khoang: commonRanges }
                 : raw;
-            const dates = col
-              ? nhomNgay(col, tu, den).flatMap((b) => b.ngay)
-              : [];
+            const dates = col ? nhomNgay(col, tu, den).flatMap((b) => b.ngay) : [];
             const diff =
               data && col
-                ? (tinhGiaTri(data, a, col, dates) || 0) -
-                  (tinhGiaTri(data, b, col, dates) || 0)
+                ? (tinhGiaTri(data, a, col, dates) || 0) - (tinhGiaTri(data, b, col, dates) || 0)
                 : 0;
             return (sortRows === "desc" ? -1 : 1) * diff;
           }
@@ -369,17 +346,7 @@ export default function ThongKeThuChi({
             a.ten.localeCompare(b.ten, "vi", { numeric: true })
           );
         }),
-    [
-      scopes,
-      chosenScopes,
-      rowOrder,
-      sortRows,
-      columns,
-      data,
-      tu,
-      den,
-      commonRanges,
-    ],
+    [scopes, chosenScopes, rowOrder, sortRows, columns, data, tu, den, commonRanges],
   );
   const allExpanded = useMemo(
     () =>
@@ -396,8 +363,7 @@ export default function ThongKeThuChi({
             : [
                 {
                   key: "empty",
-                  ten:
-                    c.lichRieng && !c.tu ? "Chọn lịch riêng" : "Chưa chọn thứ",
+                  ten: c.lichRieng && !c.tu ? "Chọn lịch riêng" : "Chưa chọn thứ",
                   ngay: [] as string[],
                 },
               ],
@@ -405,10 +371,7 @@ export default function ThongKeThuChi({
       }),
     [columns, tu, den, commonRanges],
   );
-  const expanded = useMemo(
-    () => allExpanded.filter((g) => !g.config.an),
-    [allExpanded],
-  );
+  const expanded = useMemo(() => allExpanded.filter((g) => !g.config.an), [allExpanded]);
   const leaves = useMemo(
     () =>
       expanded.flatMap((g) =>
@@ -437,9 +400,7 @@ export default function ThongKeThuChi({
     setChartKeys(key ? [key] : leaves.map((l) => l.key));
   }
   const chartLeaves = chartOptions.filter(
-    (l) =>
-      chartKeys.includes(l.key) &&
-      l.b.ngay.some((d) => d >= chartTu && d <= chartDen),
+    (l) => chartKeys.includes(l.key) && l.b.ngay.some((d) => d >= chartTu && d <= chartDen),
   );
   function specFromSelection(
     type: "bar" | "pie",
@@ -447,9 +408,7 @@ export default function ThongKeThuChi({
     rowKeys = selectedRows,
     valueKeys = chartKeys,
   ): KhungBieuDo {
-    const pickedLeaves = chartOptions.filter(
-        (l) => valueKeys.includes(l.key) && l.b.ngay.length,
-      ),
+    const pickedLeaves = chartOptions.filter((l) => valueKeys.includes(l.key) && l.b.ngay.length),
       pickedRows = scopes.filter((p) => rowKeys.includes(p.key));
     return {
       id,
@@ -504,9 +463,7 @@ export default function ThongKeThuChi({
     const cols = spec.columns.map((c) => {
       const r =
         draftDates[c.id] ||
-        gopNgayThanhKhoang(
-          spec.bins.filter((b) => b.columnId === c.id).flatMap((b) => b.ngay),
-        );
+        gopNgayThanhKhoang(spec.bins.filter((b) => b.columnId === c.id).flatMap((b) => b.ngay));
       return {
         ...c,
         lichRieng: true,
@@ -522,9 +479,7 @@ export default function ThongKeThuChi({
     spec = {
       ...spec,
       columns: cols,
-      bins: cols.flatMap((c) =>
-        nhomNgay(c, "", "").map((b) => ({ columnId: c.id, ...b })),
-      ),
+      bins: cols.flatMap((c) => nhomNgay(c, "", "").map((b) => ({ columnId: c.id, ...b }))),
       ranges: gopNgayThanhKhoang(
         cols
           .filter((c) => draftType === "bar" || c.id === spec.metricId)
@@ -583,9 +538,7 @@ export default function ThongKeThuChi({
     setTu(a);
     setDen(b);
     setCommonRanges([]);
-    setColumns(
-      ["thu", "chi", "so_du", "dat", "huy"].map((m) => newColumn(m, a, b)),
-    );
+    setColumns(["thu", "chi", "so_du", "dat", "huy"].map((m) => newColumn(m, a, b)));
     setChosenScopes(["tong"]);
     setSelectedRows([]);
     setChartKeys([]);
@@ -595,9 +548,7 @@ export default function ThongKeThuChi({
     mark();
   }
   function toggleScope(key: string) {
-    setChosenScopes((old) =>
-      old.includes(key) ? old.filter((k) => k !== key) : [...old, key],
-    );
+    setChosenScopes((old) => (old.includes(key) ? old.filter((k) => k !== key) : [...old, key]));
     setSelectedRows((old) => old.filter((k) => k !== key));
     mark();
   }
@@ -605,9 +556,7 @@ export default function ThongKeThuChi({
     if (fromSheet || !chartKeys.length) fromTable();
     else setChart(true);
     rowAnchor.current = key;
-    setSelectedRows((old) =>
-      old.includes(key) ? old.filter((k) => k !== key) : [...old, key],
-    );
+    setSelectedRows((old) => (old.includes(key) ? old.filter((k) => k !== key) : [...old, key]));
     mark();
   }
   function patch(id: string, x: Partial<CotThongKe>) {
@@ -647,9 +596,7 @@ export default function ThongKeThuChi({
           period(l.c, tu, den) +
           (l.c.loaiDat.length ? " · " + l.c.loaiDat.join(", ") : ""),
       );
-      bottom.push(
-        l.b.ten + " · " + (CHI_SO.find((m) => m[0] === l.c.chiSo)?.[2] || ""),
-      );
+      bottom.push(l.b.ten + " · " + (CHI_SO.find((m) => m[0] === l.c.chiSo)?.[2] || ""));
       if (l.c.khungGio) {
         top.push("Khung giờ phổ biến · " + period(l.c, tu, den));
         bottom.push(l.b.ten + " · loại đặt giờ");
@@ -662,15 +609,12 @@ export default function ThongKeThuChi({
         p.ten,
         ...leaves.flatMap((l) => {
           const { n, k } = cellText(p, l.c, l.b.ngay);
-          return l.c.khungGio
-            ? [n === null ? "" : n, chuKhungGio(k)]
-            : [n === null ? "" : n];
+          return l.c.khungGio ? [n === null ? "" : n, chuKhungGio(k)] : [n === null ? "" : n];
         }),
       ]),
     ];
     const name = (sampleMode ? "mau-" : "") + "thong-ke-" + tu + "-" + den;
-    if (format === "csv")
-      taiTep(name + ".csv", csvThuChi(table), "text/csv;charset=utf-8");
+    if (format === "csv") taiTep(name + ".csv", csvThuChi(table), "text/csv;charset=utf-8");
     else if (format === "xlsx")
       taiTep(
         name + ".xlsx",
@@ -680,10 +624,7 @@ export default function ThongKeThuChi({
             name: "Quy tac",
             rows: [
               ["Chỉ tiêu", "Cách tính"],
-              [
-                "Thu/chi",
-                "Từ sổ đã lưu; trung bình ngày/tuần gồm ngày/tuần không phát sinh.",
-              ],
+              ["Thu/chi", "Từ sổ đã lưu; trung bình ngày/tuần gồm ngày/tuần không phát sinh."],
               [
                 "Đơn",
                 "Ngày tạo đơn theo giờ Việt Nam; đặt/giá/thời gian chỉ tính đơn đã xác nhận/nhận/trả. Hủy tính trạng thái đã hủy.",
@@ -769,11 +710,7 @@ export default function ThongKeThuChi({
           </span>
         </header>
         <div className="tk-toolbar">
-          <button
-            type="button"
-            aria-label="Thiết lập biểu đồ"
-            onClick={() => openChartSetup()}
-          >
+          <button type="button" aria-label="Thiết lập biểu đồ" onClick={() => openChartSetup()}>
             Giá trị biểu đồ
           </button>
           <RangePicker
@@ -782,9 +719,7 @@ export default function ThongKeThuChi({
             start={tu}
             end={den}
             ranges={commonRanges.length ? commonRanges : [{ tu, den }]}
-            placeholder={
-              commonRanges.length ? chuCacKhoang(commonRanges) : undefined
-            }
+            placeholder={commonRanges.length ? chuCacKhoang(commonRanges) : undefined}
             onRangesChange={(ranges) => {
               if (!ranges.length) return;
               setCommonRanges(ranges);
@@ -808,9 +743,7 @@ export default function ThongKeThuChi({
             {sampleMode ? "Dữ liệu thật" : "10 dòng mẫu T10–T11"}
           </button>
           <details className="stc-check-picker tk-scope-picker">
-            <summary aria-label="Đối tượng thống kê">
-              Đối tượng ({chosenScopes.length})
-            </summary>
+            <summary aria-label="Đối tượng thống kê">Đối tượng ({chosenScopes.length})</summary>
             <div
               className="tk-object-layout"
               role="group"
@@ -826,21 +759,17 @@ export default function ThongKeThuChi({
               <details>
                 <summary>Phòng</summary>
                 <div>
-                  {scopes
-                    .filter((p) => p.loai === "tong_phong")
-                    .map(scopeInput)}
+                  {scopes.filter((p) => p.loai === "tong_phong").map(scopeInput)}
                   {data?.chi_nhanh.map((b) => (
                     <section className="tk-room-branch tk-room-all" key={b.id}>
                       <h5 title={b.ten_homestay}>{b.ten_homestay}</h5>
                       <div>
                         {scopes
-                          .filter(
-                            (p) => p.loai === "phong" && p.branch === b.id,
-                          )
+                          .filter((p) => p.loai === "phong" && p.branch === b.id)
                           .map(scopeInput)}
-                        {!scopes.some(
-                          (p) => p.loai === "phong" && p.branch === b.id,
-                        ) && <small>Chưa có phòng.</small>}
+                        {!scopes.some((p) => p.loai === "phong" && p.branch === b.id) && (
+                          <small>Chưa có phòng.</small>
+                        )}
                       </div>
                     </section>
                   ))}
@@ -862,9 +791,7 @@ export default function ThongKeThuChi({
                         disabled={columns.length >= 20}
                         onClick={(e) => {
                           addColumn(m[0], group.id);
-                          e.currentTarget
-                            .closest(".tk-add-column")
-                            ?.removeAttribute("open");
+                          e.currentTarget.closest(".tk-add-column")?.removeAttribute("open");
                         }}
                       >
                         {m[1]}
@@ -907,14 +834,7 @@ export default function ThongKeThuChi({
               <select
                 aria-label="Xuất bảng thống kê"
                 value=""
-                disabled={
-                  !data ||
-                  loading ||
-                  !!error ||
-                  tooLarge ||
-                  !rows.length ||
-                  !leaves.length
-                }
+                disabled={!data || loading || !!error || tooLarge || !rows.length || !leaves.length}
                 onChange={(e) => exportFile(e.target.value)}
               >
                 <option value="" disabled>
@@ -962,10 +882,7 @@ export default function ThongKeThuChi({
                     >
                       <button
                         type="button"
-                        title={
-                          tenCot(c) +
-                          " · Bấm để ẩn/hiện; nhấp đúp để sửa; kéo để đổi thứ tự"
-                        }
+                        title={tenCot(c) + " · Bấm để ẩn/hiện; nhấp đúp để sửa; kéo để đổi thứ tự"}
                         aria-pressed={!c.an}
                         onClick={() => patch(c.id, { an: !c.an })}
                         onDoubleClick={() => setEditing(c.id)}
@@ -1037,9 +954,7 @@ export default function ThongKeThuChi({
                   })
                 }
               >
-                {current.chiSo !== "thoi_gian" && (
-                  <option value="">Tất cả loại đặt</option>
-                )}
+                {current.chiSo !== "thoi_gian" && <option value="">Tất cả loại đặt</option>}
                 {kinds.map((k) => (
                   <option key={k} value={k}>
                     {k}
@@ -1055,9 +970,7 @@ export default function ThongKeThuChi({
                 patch(current.id, {
                   cachTinh: e.target.value,
                   chia:
-                    e.target.value !== "tong" && current.chia === "ngay"
-                      ? "chung"
-                      : current.chia,
+                    e.target.value !== "tong" && current.chia === "ngay" ? "chung" : current.chia,
                 })
               }
             >
@@ -1079,9 +992,7 @@ export default function ThongKeThuChi({
               }}
             >
               <option value="chung">Chung</option>
-              {current.cachTinh === "tong" && (
-                <option value="ngay">Theo ngày</option>
-              )}
+              {current.cachTinh === "tong" && <option value="ngay">Theo ngày</option>}
               <option value="tuan">Theo tuần</option>
               <option value="thang">Theo tháng</option>
             </select>
@@ -1130,9 +1041,7 @@ export default function ThongKeThuChi({
                   type="checkbox"
                   aria-label="Hiện khung giờ phổ biến"
                   checked={!!current.khungGio}
-                  onChange={(e) =>
-                    patch(current.id, { khungGio: e.target.checked })
-                  }
+                  onChange={(e) => patch(current.id, { khungGio: e.target.checked })}
                 />
                 Lượt theo khung giờ
               </label>
@@ -1143,9 +1052,7 @@ export default function ThongKeThuChi({
           </div>
         )}
         {tooLarge && (
-          <p role="alert">
-            Tối đa 500 cột con và 50.000 ô; hãy thu hẹp lịch hoặc bớt cột/hàng.
-          </p>
+          <p role="alert">Tối đa 500 cột con và 50.000 ô; hãy thu hẹp lịch hoặc bớt cột/hàng.</p>
         )}
         {data && !error && !tooLarge && (
           <div className="tk-sheet-scroll">
@@ -1156,15 +1063,10 @@ export default function ThongKeThuChi({
                     <input
                       type="checkbox"
                       aria-label="Chọn tất cả hàng thống kê"
-                      checked={
-                        !!rows.length &&
-                        rows.every((p) => selectedRows.includes(p.key))
-                      }
+                      checked={!!rows.length && rows.every((p) => selectedRows.includes(p.key))}
                       onChange={(e) => {
                         if (e.target.checked) fromTable();
-                        setSelectedRows(
-                          e.target.checked ? rows.map((p) => p.key) : [],
-                        );
+                        setSelectedRows(e.target.checked ? rows.map((p) => p.key) : []);
                         mark();
                       }}
                     />
@@ -1191,8 +1093,7 @@ export default function ThongKeThuChi({
                       colSpan={g.bins.length}
                       rowSpan={
                         hasSubheaders &&
-                        (g.config.chia === "chung" ||
-                          !g.bins.some((b) => b.ngay.length))
+                        (g.config.chia === "chung" || !g.bins.some((b) => b.ngay.length))
                           ? 2
                           : 1
                       }
@@ -1207,9 +1108,7 @@ export default function ThongKeThuChi({
                         <small>
                           {period(g.config, tu, den)} ·{" "}
                           {CHI_SO.find((m) => m[0] === g.config.chiSo)?.[2]}
-                          {g.config.loaiDat.length
-                            ? " · " + g.config.loaiDat.join(", ")
-                            : ""}
+                          {g.config.loaiDat.length ? " · " + g.config.loaiDat.join(", ") : ""}
                           {g.config.khungGio ? " · Khung giờ phổ biến" : ""}
                         </small>
                       </button>
@@ -1219,16 +1118,10 @@ export default function ThongKeThuChi({
                 {hasSubheaders && (
                   <tr>
                     {expanded
-                      .filter(
-                        (g) =>
-                          g.config.chia !== "chung" &&
-                          g.bins.some((b) => b.ngay.length),
-                      )
+                      .filter((g) => g.config.chia !== "chung" && g.bins.some((b) => b.ngay.length))
                       .flatMap((g) =>
                         g.bins.map((b) => (
-                          <th key={g.config.id + ":" + b.key}>
-                            {b.ngay.length ? b.ten : ""}
-                          </th>
+                          <th key={g.config.id + ":" + b.key}>{b.ngay.length ? b.ten : ""}</th>
                         )),
                       )}
                   </tr>
@@ -1249,15 +1142,12 @@ export default function ThongKeThuChi({
                         return;
                       e.preventDefault();
                       fromTable(
-                        (e.target as HTMLElement).closest<HTMLElement>(
-                          "[data-value-key]",
-                        )?.dataset.valueKey,
+                        (e.target as HTMLElement).closest<HTMLElement>("[data-value-key]")?.dataset
+                          .valueKey,
                       );
                       const index = rows.findIndex((r) => r.key === p.key);
                       if (e.shiftKey && rowAnchor.current) {
-                        const ai = rows.findIndex(
-                          (r) => r.key === rowAnchor.current,
-                        );
+                        const ai = rows.findIndex((r) => r.key === rowAnchor.current);
                         const range = rows
                           .slice(
                             Math.min(ai < 0 ? index : ai, index),
@@ -1279,9 +1169,7 @@ export default function ThongKeThuChi({
                           add,
                         };
                         setSelectedRows((old) =>
-                          add
-                            ? [...old, p.key]
-                            : old.filter((k) => k !== p.key),
+                          add ? [...old, p.key] : old.filter((k) => k !== p.key),
                         );
                       }
                       mark();
@@ -1300,10 +1188,7 @@ export default function ThongKeThuChi({
                               ...new Set([
                                 ...s.base,
                                 ...rows
-                                  .slice(
-                                    Math.min(s.start, i),
-                                    Math.max(s.start, i) + 1,
-                                  )
+                                  .slice(Math.min(s.start, i), Math.max(s.start, i) + 1)
                                   .map((r) => r.key),
                               ]),
                             ]
@@ -1326,9 +1211,7 @@ export default function ThongKeThuChi({
                         onChange={() => {}}
                         onClick={(e) => {
                           if (e.shiftKey && rowAnchor.current) {
-                            const ai = rows.findIndex(
-                                (r) => r.key === rowAnchor.current,
-                              ),
+                            const ai = rows.findIndex((r) => r.key === rowAnchor.current),
                               bi = rows.findIndex((r) => r.key === p.key);
                             setSelectedRows(
                               rows
@@ -1389,9 +1272,7 @@ export default function ThongKeThuChi({
                 ))}
                 {!rows.length && (
                   <tr>
-                    <td colSpan={2 + leaves.length}>
-                      Chọn đối tượng để hiển thị bảng.
-                    </td>
+                    <td colSpan={2 + leaves.length}>Chọn đối tượng để hiển thị bảng.</td>
                   </tr>
                 )}
               </tbody>
@@ -1421,9 +1302,7 @@ export default function ThongKeThuChi({
         !tooLarge &&
         (primaryGraph || (chartRows.length > 0 && chartLeaves.length > 0)) && (
           <BieuDoBoSung
-            spec={
-              primaryGraph || specFromSelection(primaryType, "primary-chart")
-            }
+            spec={primaryGraph || specFromSelection(primaryType, "primary-chart")}
             demo={sampleMode}
             onChange={(spec) => {
               setPrimaryGraph(spec);
@@ -1477,9 +1356,7 @@ export default function ThongKeThuChi({
                 <select
                   aria-label="Kiểu biểu đồ"
                   value={draftType}
-                  onChange={(e) =>
-                    setDraftType(e.target.value as "bar" | "pie")
-                  }
+                  onChange={(e) => setDraftType(e.target.value as "bar" | "pie")}
                 >
                   <option value="bar">Cột</option>
                   <option value="pie">Tròn</option>
@@ -1499,9 +1376,7 @@ export default function ThongKeThuChi({
                     <div>
                       <h4>Chi nhánh</h4>
                       {(creatingChart ? scopes : rows)
-                        .filter(
-                          (p) => p.loai === "tong" || p.loai === "chi_nhanh",
-                        )
+                        .filter((p) => p.loai === "tong" || p.loai === "chi_nhanh")
                         .map((p) => (
                           <label key={p.key}>
                             <input
@@ -1544,9 +1419,7 @@ export default function ThongKeThuChi({
                           <h5>{b.ten_homestay}</h5>
                           <div>
                             {(creatingChart ? scopes : rows)
-                              .filter(
-                                (p) => p.loai === "phong" && p.branch === b.id,
-                              )
+                              .filter((p) => p.loai === "phong" && p.branch === b.id)
                               .map((p) => (
                                 <label key={p.key}>
                                   <input
@@ -1598,25 +1471,18 @@ export default function ThongKeThuChi({
                                       setDraftKeys((old) =>
                                         e.target.checked
                                           ? [...new Set([...old, ...keys])]
-                                          : old.filter(
-                                              (k) => !keys.includes(k),
-                                            ),
+                                          : old.filter((k) => !keys.includes(k)),
                                       );
                                       if (e.target.checked && !ranges.length)
                                         setDraftDates((old) => ({
                                           ...old,
-                                          [c.id]: gopNgayThanhKhoang(
-                                            opts.flatMap((l) => l.b.ngay),
-                                          ),
+                                          [c.id]: gopNgayThanhKhoang(opts.flatMap((l) => l.b.ngay)),
                                         }));
                                     }}
                                   />
                                   {CHI_SO.find((m) => m[0] === c.chiSo)?.[1]}
                                 </label>
-                                <span
-                                  className="tk-dialog-ranges"
-                                  title={chuCacKhoang(ranges)}
-                                >
+                                <span className="tk-dialog-ranges" title={chuCacKhoang(ranges)}>
                                   {chosen
                                     ? ranges.length > 3
                                       ? `${chuKhoangNgay({
@@ -1644,13 +1510,9 @@ export default function ThongKeThuChi({
                                       [c.id]: next,
                                     }));
                                     if (next.length)
-                                      setDraftKeys((old) => [
-                                        ...new Set([...old, ...keys]),
-                                      ]);
+                                      setDraftKeys((old) => [...new Set([...old, ...keys])]);
                                     else
-                                      setDraftKeys((old) =>
-                                        old.filter((k) => !keys.includes(k)),
-                                      );
+                                      setDraftKeys((old) => old.filter((k) => !keys.includes(k)));
                                   }}
                                 />
                               </div>

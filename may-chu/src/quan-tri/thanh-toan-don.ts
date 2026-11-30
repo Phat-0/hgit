@@ -16,4 +16,4 @@ export function soTienDaGhiNhan(state: string, value: unknown, total: number) {
       'Số tiền đã thanh toán phải khớp trạng thái: chưa thanh toán = 0; cọc lớn hơn 0 và nhỏ hơn tổng; đã thanh toán bằng tổng',
     );
   return amount;
-}
+}

@@ -6,4 +6,4 @@ ALTER TABLE public.cau_tra_loi_mau ADD COLUMN IF NOT EXISTS thu_tu integer NOT N
 DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM public.migrations_ung_dung WHERE phien_ban='20261112-thu-tu-mau-ten-khach') THEN
  WITH ordered AS(SELECT id,(row_number() OVER(ORDER BY nhom,tieu_de,id)-1)::integer AS n FROM public.cau_tra_loi_mau) UPDATE public.cau_tra_loi_mau m SET thu_tu=o.n FROM ordered o WHERE o.id=m.id;
  END IF; END $$;
-INSERT INTO public.migrations_ung_dung(phien_ban) VALUES('20261112-thu-tu-mau-ten-khach') ON CONFLICT DO NOTHING;
+INSERT INTO public.migrations_ung_dung(phien_ban) VALUES('20261112-thu-tu-mau-ten-khach') ON CONFLICT DO NOTHING;

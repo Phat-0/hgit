@@ -8,4 +8,3 @@ CREATE TABLE public.tai_khoan_nhan_tien (
 ALTER TABLE public.tai_khoan_nhan_tien ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.tai_khoan_nhan_tien FROM anon, authenticated;
 COMMIT;
-

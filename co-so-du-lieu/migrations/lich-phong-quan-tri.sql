@@ -26,4 +26,4 @@ ALTER TABLE public.gia_lich_phong ADD COLUMN IF NOT EXISTS thu_trong_tuan intege
 ALTER TABLE public.gia_lich_phong ADD COLUMN IF NOT EXISTS ngay_tao timestamptz NOT NULL DEFAULT now();
 CREATE INDEX IF NOT EXISTS idx_gia_lich_phong_phong_khoang ON public.gia_lich_phong(phong_id,bat_dau,ket_thuc);
 ALTER TABLE public.gia_lich_phong ENABLE ROW LEVEL SECURITY;
--- Không tạo policy công khai: chỉ truy cập từ backend quản trị bằng kết nối PostgreSQL có quyền.
+-- Không tạo policy công khai: chỉ truy cập từ backend quản trị bằng kết nối PostgreSQL có quyền.

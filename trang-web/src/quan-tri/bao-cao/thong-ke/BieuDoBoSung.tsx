@@ -3,12 +3,7 @@ import BieuDoThongKe from "./BieuDoThongKe";
 import { NhieuKhoangNgay } from "../../../dung-chung/lich/NhieuKhoangNgay";
 import { quanTriApi } from "../bao-cao-api";
 import { CHI_SO, type DuLieuThongKe } from "./thong-ke-thu-chi";
-import {
-  diemBoSung,
-  gopNgayThanhKhoang,
-  phamViBiTrung,
-  type KhungBieuDo,
-} from "./bieu-do-bo-sung";
+import { diemBoSung, gopNgayThanhKhoang, phamViBiTrung, type KhungBieuDo } from "./bieu-do-bo-sung";
 export default function BieuDoBoSung({
   spec,
   onChange,
@@ -40,11 +35,7 @@ export default function BieuDoBoSung({
   useEffect(() => {
     let live = true;
     setError("");
-    if (
-      !start ||
-      !end ||
-      Date.parse(end) - Date.parse(start) > 366 * 86400000
-    ) {
+    if (!start || !end || Date.parse(end) - Date.parse(start) > 366 * 86400000) {
       setSource(null);
       setLoading(false);
       setError("Chọn lịch tối đa 367 ngày.");
@@ -59,8 +50,7 @@ export default function BieuDoBoSung({
     setLoading(true);
     void quanTriApi<DuLieuThongKe>(
       token,
-      "thu-chi/thong-ke?" +
-        new URLSearchParams({ tu_ngay: start, den_ngay: end }),
+      "thu-chi/thong-ke?" + new URLSearchParams({ tu_ngay: start, den_ngay: end }),
     )
       .then((d) => {
         if (live) setSource(d);
@@ -75,8 +65,7 @@ export default function BieuDoBoSung({
       live = false;
     };
   }, [token, data, dataStart, dataEnd, start, end, demo]);
-  const active =
-    spec.columns.find((c) => c.id === spec.metricId) || spec.columns[0];
+  const active = spec.columns.find((c) => c.id === spec.metricId) || spec.columns[0];
   const points = source ? diemBoSung(spec, source) : [];
   const invalidPie =
     spec.type === "pie" &&
@@ -84,12 +73,9 @@ export default function BieuDoBoSung({
       active.cachTinh !== "tong" ||
       ["so_du", "thoi_gian"].includes(active.chiSo) ||
       phamViBiTrung(spec.scopes));
-  const units = [...new Set(points.map((p) => p.unit||""))];
+  const units = [...new Set(points.map((p) => p.unit || ""))];
   return (
-    <section
-      className={"tk-extra-chart tk-extra-" + spec.type}
-      data-chart-card={spec.id}
-    >
+    <section className={"tk-extra-chart tk-extra-" + spec.type} data-chart-card={spec.id}>
       <header>
         <h3>{spec.type === "pie" ? "Biểu đồ tròn" : "Biểu đồ cột"}</h3>
         {onRemove && (
@@ -115,9 +101,7 @@ export default function BieuDoBoSung({
                 ranges: spec.customCalendar
                   ? spec.ranges
                   : gopNgayThanhKhoang(
-                      spec.bins
-                        .filter((b) => b.columnId === e.target.value)
-                        .flatMap((b) => b.ngay),
+                      spec.bins.filter((b) => b.columnId === e.target.value).flatMap((b) => b.ngay),
                     ),
               })
             }
@@ -141,11 +125,8 @@ export default function BieuDoBoSung({
           value={spec.group}
           onChange={(e) => onChange({ ...spec, group: e.target.value })}
         >
-          {spec.type === "bar" && (
-            <option value="cau_hinh">Theo thiết lập cột</option>
-          )}
-          {(spec.type === "pie" ||
-            spec.columns.every((c) => c.cachTinh === "tong")) && (
+          {spec.type === "bar" && <option value="cau_hinh">Theo thiết lập cột</option>}
+          {(spec.type === "pie" || spec.columns.every((c) => c.cachTinh === "tong")) && (
             <option value="ngay">Theo ngày</option>
           )}
           <option value="tuan">Theo tuần</option>
@@ -153,9 +134,7 @@ export default function BieuDoBoSung({
         </select>
         <NhieuKhoangNgay
           ranges={spec.ranges}
-          onChange={(ranges) =>
-            onChange({ ...spec, ranges, customCalendar: true })
-          }
+          onChange={(ranges) => onChange({ ...spec, ranges, customCalendar: true })}
         />
       </div>
       {loading && <p role="status">Đang tải dữ liệu biểu đồ…</p>}

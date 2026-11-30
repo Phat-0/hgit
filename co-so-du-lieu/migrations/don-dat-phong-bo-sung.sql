@@ -10,4 +10,4 @@ CREATE TABLE IF NOT EXISTS public.anh_don_dat_phong (
 );
 CREATE INDEX IF NOT EXISTS idx_anh_don_dat_phong_dat_phong ON public.anh_don_dat_phong(dat_phong_id);
 ALTER TABLE public.anh_don_dat_phong ENABLE ROW LEVEL SECURITY;
--- Ảnh được truy cập qua API có phân quyền; không tạo policy đọc công khai.
+-- Ảnh được truy cập qua API có phân quyền; không tạo policy đọc công khai.

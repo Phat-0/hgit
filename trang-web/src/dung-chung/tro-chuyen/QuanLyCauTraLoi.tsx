@@ -47,10 +47,12 @@ export default function QuanLyCauTraLoi({
   token,
   onClose,
   initialId,
+  formOnly = false,
 }: {
   token: string;
   onClose: () => void;
   initialId?: string;
+  formOnly?: boolean;
 }) {
   const [rows, setRows] = useState<Mau[]>([]),
     [branches, setBranches] = useState<{ id: string; ten_homestay: string }[]>(
@@ -102,7 +104,8 @@ export default function QuanLyCauTraLoi({
       });
       setForm({ ...blank });
       setEdit("");
-      await load();
+      if (formOnly) onClose();
+      else await load();
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -131,7 +134,7 @@ export default function QuanLyCauTraLoi({
     }
   }
   return createPortal(
-    <div className="nv-backdrop">
+    <div className="nv-backdrop" onClick={e=>{if(e.target===e.currentTarget&&!busy)onClose()}}>
       <section
         className="nv-dialog chat-template-dialog"
         role="dialog"
@@ -139,7 +142,7 @@ export default function QuanLyCauTraLoi({
         aria-label="Quản lý câu trả lời mẫu"
       >
         <header>
-          <h2>Câu trả lời soạn sẵn</h2>
+          <h2>{formOnly ? initialId ? "Sửa câu trả lời" : "Tạo câu trả lời" : "Câu trả lời soạn sẵn"}</h2>
           <button
             aria-label="Đóng quản lý câu trả lời"
             disabled={busy}
@@ -153,8 +156,8 @@ export default function QuanLyCauTraLoi({
             {error}
           </p>
         )}
-        <div className="chat-template-grid">
-          <div>
+        <div className="chat-template-grid" style={formOnly ? {gridTemplateColumns:"minmax(0, 1fr)"} : undefined}>
+          {!formOnly && <div>
             <input
               aria-label="Tìm mẫu quản lý"
               placeholder="Tìm tên hoặc nội dung…"
@@ -198,9 +201,9 @@ export default function QuanLyCauTraLoi({
                   </article>
                 ))}
             </div>
-          </div>
+          </div>}
           <form onSubmit={save}>
-            <h3>{edit ? "Sửa mẫu" : "Tạo mẫu"}</h3>
+            {!formOnly && <h3>{edit ? "Sửa mẫu" : "Tạo mẫu"}</h3>}
             <label>
               Tên mẫu
               <input
@@ -250,7 +253,7 @@ export default function QuanLyCauTraLoi({
               Cho phép sử dụng
             </label>
             <footer>
-              <button
+              {!formOnly && <button
                 type="button"
                 disabled={busy}
                 onClick={() => {
@@ -259,8 +262,8 @@ export default function QuanLyCauTraLoi({
                 }}
               >
                 Tạo mẫu khác
-              </button>
-              <button disabled={busy}>{busy ? "Đang lưu…" : "Lưu mẫu"}</button>
+              </button>}
+              <button disabled={busy || (!!initialId && !edit)}>{busy ? "Đang lưu…" : "Lưu mẫu"}</button>
             </footer>
           </form>
         </div>

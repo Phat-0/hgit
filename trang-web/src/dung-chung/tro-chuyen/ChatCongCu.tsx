@@ -43,10 +43,17 @@ export default function ChatCongCu({
     [reload, setReload] = useState(0);
   useEffect(() => {
     const close = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose(); };
+    const outside = (event: PointerEvent) => {
+      if (event.target instanceof Element && !event.target.closest('.chat-tools-panel, [data-chat-tool-trigger], .nv-backdrop')) onClose();
+    };
+    document.addEventListener('pointerdown', outside);
     window.addEventListener('keydown', close);
-    return () => window.removeEventListener('keydown', close);
+    return () => {
+      document.removeEventListener('pointerdown', outside);
+      window.removeEventListener('keydown', close);
+    };
   }, [onClose]);
-  const [action, setAction] = useState<"send" | "edit" | "delete" | "sort">(
+  const [action, setAction] = useState<"send" | "edit" | "delete">(
       "send",
     ),
     [editId, setEditId] = useState<string | undefined>(),
@@ -149,7 +156,7 @@ export default function ChatCongCu({
       setDragId("");
     }
   }
-  const icon = (kind: "add" | "edit" | "delete" | "sort") => (
+  const icon = (kind: "add" | "edit" | "delete") => (
     <svg
       width="17"
       height="17"
@@ -177,7 +184,7 @@ export default function ChatCongCu({
     </svg>
   );
   return (
-    <div className="chat-tools-panel" role="region" aria-label="Công cụ trò chuyện">
+    <div className={"chat-tools-panel"+(mode==="mau"?" chat-template-tools":"")} role="region" aria-label="Công cụ trò chuyện">
       <header>
         <strong>
           {
@@ -189,6 +196,20 @@ export default function ChatCongCu({
             }[mode]
           }
         </strong>
+      <input className="chat-tools-search"
+        autoFocus
+        aria-label="Tìm trong công cụ chat"
+        maxLength={100}
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder={
+          mode === "tim"
+            ? "Nhập ít nhất 2 ký tự…"
+            : mode === "mau"
+              ? "Tìm nội dung, nhóm…"
+              : "Tìm tên tệp…"
+        }
+      />
         {admin && mode === "mau" && (
           <div className="chat-reply-actions">
             <button
@@ -222,35 +243,12 @@ export default function ChatCongCu({
             >
               {icon("delete")}
             </button>
-            <button
-              disabled={busy}
-              title="Sắp xếp mẫu"
-              aria-label="Sắp xếp mẫu"
-              aria-pressed={action === "sort"}
-              onClick={() => setAction((v) => (v === "sort" ? "send" : "sort"))}
-            >
-              {icon("sort")}
-            </button>
           </div>
         )}
         <button aria-label="Đóng công cụ chat" onClick={onClose}>
           <BieuTuong ten="close" />
         </button>
       </header>
-      <input
-        autoFocus
-        aria-label="Tìm trong công cụ chat"
-        maxLength={100}
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        placeholder={
-          mode === "tim"
-            ? "Nhập ít nhất 2 ký tự…"
-            : mode === "mau"
-              ? "Tìm nội dung, nhóm…"
-              : "Tìm tên tệp…"
-        }
-      />
       {error && (
         <p role="alert" className="chat-error">
           {error}
@@ -262,12 +260,11 @@ export default function ChatCongCu({
             ? "Chọn ô cần sửa."
             : action === "delete"
               ? "Chọn ô cần xóa."
-              : action === "sort"
-                ? "Kéo thả ô hoặc dùng phím mũi tên để đổi thứ tự."
-                : "Bấm ô để gửi ngay."}
+              : admin ? "Bấm để gửi, kéo thả để đổi thứ tự." : "Bấm để gửi ngay."}
         </p>
       )}
       <div
+        style={mode === "mau" ? { gridTemplateColumns: "minmax(0, 1fr)" } : undefined}
         className={
           "chat-tool-results " +
           (mode === "anh"
@@ -282,28 +279,27 @@ export default function ChatCongCu({
               <button
                 className={
                   "chat-reply " +
-                  (action === "sort" ? "sort-mode " : "") +
                   (dragId === m.id ? "drag-source" : "")
                 }
                 key={m.id}
                 disabled={busy}
-                draggable={admin && action === "sort"}
+                draggable={admin && action === "send" && !query.trim()}
                 onDragStart={(e) => {
                   setDragId(m.id);
                   e.dataTransfer.setData("text/plain", m.id);
                 }}
                 onDragOver={(e) => {
-                  if (action === "sort") e.preventDefault();
+                  if (admin && action === "send" && !query.trim()) e.preventDefault();
                 }}
                 onDrop={(e) => {
-                  if (action !== "sort") return;
+                  if (!admin || action !== "send" || query.trim()) return;
                   e.preventDefault();
                   e.stopPropagation();
                   void reorder(e.dataTransfer.getData("text/plain"), m.id);
                 }}
                 onDragEnd={() => setDragId("")}
                 onKeyDown={(e) => {
-                  if (action !== "sort" || !e.key.startsWith("Arrow")) return;
+                  if (!admin || action !== "send" || query.trim() || !e.altKey || !e.key.startsWith("Arrow")) return;
                   e.preventDefault();
                   const i = filtered.findIndex((v) => v.id === m.id),
                     n = i + (["ArrowLeft", "ArrowUp"].includes(e.key) ? -1 : 1);
@@ -311,9 +307,6 @@ export default function ChatCongCu({
                 }}
                 onClick={() => void select(m)}
               >
-                {action === "sort" && (
-                  <b className="chat-reply-number">{filtered.indexOf(m) + 1}</b>
-                )}
                 <small>{m.nhom}</small>
                 <strong>{m.tieu_de}</strong>
                 <span>{m.noi_dung_da_dien}</span>
@@ -322,9 +315,7 @@ export default function ChatCongCu({
                     ? "Bấm để sửa"
                     : action === "delete"
                       ? "Bấm để xóa"
-                      : action === "sort"
-                        ? "Kéo để sắp xếp"
-                        : m.du_gui_ngay
+                      : m.du_gui_ngay
                           ? "Bấm để gửi ngay"
                           : "Bấm để kiểm tra phần còn thiếu"}
                 </small>
@@ -361,21 +352,11 @@ export default function ChatCongCu({
           Tải thêm
         </button>
       )}
-      {mode !== "tim" && (
-        <button
-          disabled={busy}
-          onClick={() => {
-            setOffset(0);
-            setReload((v) => v + 1);
-          }}
-        >
-          Làm mới
-        </button>
-      )}
       {manage && token && (
         <QuanLyCauTraLoi
           token={token}
           initialId={editId}
+          formOnly
           onClose={() => {
             setManage(false);
             setReload((v) => v + 1);

@@ -725,6 +725,7 @@ ALTER TABLE public.anh_don_dat_phong ADD CONSTRAINT anh_don_dat_phong_dung_luong
 ALTER TABLE public.anh_don_dat_phong ADD CONSTRAINT anh_don_dat_phong_duong_dan_key UNIQUE (duong_dan);
 
 ALTER TABLE public.anh_don_dat_phong ADD CONSTRAINT anh_don_dat_phong_pkey PRIMARY KEY (id);
+
 ALTER TABLE public.cau_hinh_bieu_do_thu_chi ADD CONSTRAINT cau_hinh_bieu_do_thu_chi_doi_tuong_check CHECK (((jsonb_typeof(doi_tuong) = 'array'::text) AND (jsonb_array_length(doi_tuong) <= 20)));
 
 ALTER TABLE public.cau_hinh_bieu_do_thu_chi ADD CONSTRAINT cau_hinh_bieu_do_thu_chi_pkey PRIMARY KEY (nguoi_dung_id);
@@ -928,6 +929,7 @@ ALTER TABLE public.ho_so_khach_hang ADD CONSTRAINT ho_so_khach_hang_nguoi_dung_i
 ALTER TABLE public.ho_so_khach_hang ADD CONSTRAINT ho_so_khach_hang_pkey PRIMARY KEY (id);
 
 ALTER TABLE public.ho_so_khach_hang ADD CONSTRAINT ho_so_khach_hang_so_khach_uu_tien_check CHECK (((so_khach_uu_tien IS NULL) OR (so_khach_uu_tien > 0)));
+
 ALTER TABLE public.homestay ADD CONSTRAINT homestay_kinh_do_check CHECK (((kinh_do >= ('-180'::integer)::numeric) AND (kinh_do <= (180)::numeric)));
 
 ALTER TABLE public.homestay ADD CONSTRAINT homestay_pkey PRIMARY KEY (id);
@@ -1139,6 +1141,7 @@ ALTER TABLE public.chatbot_kien_thuc ADD CONSTRAINT chatbot_kien_thuc_nguoi_sua_
 ALTER TABLE public.chatbot_tac_vu ADD CONSTRAINT chatbot_tac_vu_cuoc_tro_chuyen_id_fkey FOREIGN KEY (cuoc_tro_chuyen_id) REFERENCES public.cuoc_tro_chuyen(id);
 
 ALTER TABLE public.chatbot_tac_vu ADD CONSTRAINT chatbot_tac_vu_tin_nhan_id_fkey FOREIGN KEY (tin_nhan_id) REFERENCES public.tin_nhan(id);
+
 ALTER TABLE public.chi_tiet_dat_phong ADD CONSTRAINT chi_tiet_dat_phong_combo_id_fkey FOREIGN KEY (combo_id) REFERENCES public.combo(id) ON DELETE RESTRICT;
 
 ALTER TABLE public.chi_tiet_dat_phong ADD CONSTRAINT chi_tiet_dat_phong_dat_phong_id_fkey FOREIGN KEY (dat_phong_id) REFERENCES public.dat_phong(id) ON DELETE RESTRICT;
@@ -1330,6 +1333,7 @@ CREATE UNIQUE INDEX khoa_pham_vi_nghiep_vu_idx ON public.khoa_chong_lap_yeu_cau 
 CREATE INDEX idx_lich_su_dang_nhap ON public.lich_su_dang_nhap USING btree (nguoi_dung_id, ngay_tao DESC);
 
 CREATE INDEX idx_phan_quyen_co_so ON public.nguoi_dung_vai_tro USING btree (homestay_id, nguoi_dung_id) WHERE (ngay_thu_hoi IS NULL);
+
 CREATE UNIQUE INDEX uq_vai_tro_theo_co_so ON public.nguoi_dung_vai_tro USING btree (nguoi_dung_id, vai_tro_id, homestay_id) WHERE ((homestay_id IS NOT NULL) AND (ngay_thu_hoi IS NULL));
 
 CREATE UNIQUE INDEX uq_vai_tro_toan_he_thong ON public.nguoi_dung_vai_tro USING btree (nguoi_dung_id, vai_tro_id) WHERE ((homestay_id IS NULL) AND (ngay_thu_hoi IS NULL));
@@ -1625,6 +1629,7 @@ GRANT SELECT ON TABLE public.cau_hinh_hien_thi_lich TO service_role;
 GRANT TRIGGER ON TABLE public.cau_hinh_hien_thi_lich TO service_role;
 GRANT TRUNCATE ON TABLE public.cau_hinh_hien_thi_lich TO service_role;
 GRANT UPDATE ON TABLE public.cau_hinh_hien_thi_lich TO service_role;
+
 REVOKE ALL ON TABLE public.cau_hinh_trang_chu FROM PUBLIC, anon, authenticated, service_role;
 
 GRANT DELETE ON TABLE public.cau_hinh_trang_chu TO service_role;
@@ -2129,6 +2134,7 @@ GRANT SELECT ON TABLE public.nhat_ky_he_thong TO service_role;
 GRANT TRIGGER ON TABLE public.nhat_ky_he_thong TO service_role;
 GRANT TRUNCATE ON TABLE public.nhat_ky_he_thong TO service_role;
 GRANT UPDATE ON TABLE public.nhat_ky_he_thong TO service_role;
+
 REVOKE ALL ON TABLE public.pham_vi_combo FROM PUBLIC, anon, authenticated, service_role;
 
 GRANT DELETE ON TABLE public.pham_vi_combo TO service_role;

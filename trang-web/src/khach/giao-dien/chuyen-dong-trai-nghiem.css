@@ -1,13 +1,7 @@
 main.kh-site.kh-cms-custom {
   background-color: var(--kh-bg, #2b1e17) !important;
   background-image:
-    linear-gradient(
-      115deg,
-      #c38f4c0b,
-      transparent 35%,
-      #e7c18c08 65%,
-      transparent
-    ),
+    linear-gradient(115deg, #c38f4c0b, transparent 35%, #e7c18c08 65%, transparent),
     linear-gradient(180deg, #34251d33, #160f0c33) !important;
 }
 main.kh-site.kh-page-home .kh-cms-hero {
@@ -17,12 +11,10 @@ main.kh-site.kh-page-home .kh-cms-hero {
 main.kh-site.kh-page-home .kh-cms-hero::before {
   inset: -8%;
   border-radius: 0;
-  background-image:
-    linear-gradient(90deg, #100b0870, #100b0808), var(--kh-top-image) !important;
+  background-image: linear-gradient(90deg, #100b0870, #100b0808), var(--kh-top-image) !important;
   background-size: cover !important;
   background-position: center;
-  transform: translate3d(0, var(--hero-shift, 0px), 0)
-    scale(var(--hero-zoom, 1.04));
+  transform: translate3d(0, var(--hero-shift, 0px), 0) scale(var(--hero-zoom, 1.04));
   pointer-events: none;
 }
 main.kh-site .kh-cms-hero > .kh-gallery {
@@ -140,6 +132,13 @@ main.kh-site .kh-wheel-number:hover {
 main.kh-site .kh-showcase:not([hidden]) .kh-tab-content {
   animation: kh-tab-enter 0.45s cubic-bezier(0.22, 0.61, 0.36, 1) both;
 }
+@media (prefers-reduced-motion: no-preference) {
+  main.kh-site .kh-showcase:not([hidden]) .kh-showcase-cards > .kh-feature-card {
+    animation-name: kh-tab-enter;
+    animation-duration: 0.4s;
+    animation-timing-function: ease-out;
+  }
+}
 main.kh-site .kh-feature-card {
   transition:
     box-shadow 0.3s,
@@ -228,10 +227,19 @@ main.kh-site .kh-footer-socials a:hover {
     translate: none;
     transition: none;
   }
-  :root:not([data-motion-mode="full"]) main.kh-site .kh-headline-mask > span, :root:not([data-motion-mode="full"]) main.kh-site .kh-tab-content, :root:not([data-motion-mode="full"]) main.kh-site.kh-cms-custom .kh-gallery img[data-motion-play] {
+  :root:not([data-motion-mode="full"]) main.kh-site .kh-headline-mask > span,
+  :root:not([data-motion-mode="full"]) main.kh-site .kh-tab-content,
+  :root:not([data-motion-mode="full"])
+    main.kh-site.kh-cms-custom
+    .kh-gallery
+    img[data-motion-play] {
     animation: none !important;
   }
-  :root:not([data-motion-mode="full"]) main.kh-site .kh-kind-indicator, :root:not([data-motion-mode="full"]) main.kh-site .kh-feature-card, :root:not([data-motion-mode="full"]) main.kh-site .kh-feature-card img, :root:not([data-motion-mode="full"]) main.kh-site .kh-review-track > article, :root:not([data-motion-mode="full"]) main.kh-site .kh-footer-location {
+  :root:not([data-motion-mode="full"]) main.kh-site .kh-kind-indicator,
+  :root:not([data-motion-mode="full"]) main.kh-site .kh-feature-card,
+  :root:not([data-motion-mode="full"]) main.kh-site .kh-feature-card img,
+  :root:not([data-motion-mode="full"]) main.kh-site .kh-review-track > article,
+  :root:not([data-motion-mode="full"]) main.kh-site .kh-footer-location {
     transition: none !important;
     translate: none;
     scale: 1;
@@ -255,8 +263,7 @@ main.kh-site .kh-feature-card:hover img {
 main.kh-site.kh-page-home .kh-cms-hero::before {
   display: block !important;
   opacity: 1 !important;
-  transform: translate3d(0, var(--hero-shift, 0px), 0)
-    scale(var(--hero-zoom, 1.04)) !important;
+  transform: translate3d(0, var(--hero-shift, 0px), 0) scale(var(--hero-zoom, 1.04)) !important;
 }
 @media (prefers-reduced-motion: reduce) {
   :root:not([data-motion-mode="full"]) main.kh-site.kh-page-home .kh-cms-hero::before {

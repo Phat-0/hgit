@@ -15,7 +15,7 @@ export type KhoiTrangChu = {
   anh: string;
   anh_nen?: string;
   album?: string[];
-  bo_anh?: ({url:string}|{phong_id:string;anh_id:string})[];
+  bo_anh?: ({ url: string } | { phong_id: string; anh_id: string })[];
   tieu_de_lien_ket?: string;
   tieu_de_ket_noi?: string;
   noi_dung_ket_noi?: string;
@@ -37,7 +37,31 @@ export type KhoiTrangChu = {
   email?: string;
 };
 export type CauHinhTrangChu = {
-  giao_dien?: {nhan_dat_don?:string;toc_do_mo_dat_don?:number;tieu_de_thong_ke?:string;tieu_de_danh_gia?:string;hien_thong_ke?:boolean;hien_hoat_anh?:boolean;ten_web:string;khau_hieu:string;tieu_de_phong:string;tieu_de_combo?:string;mau_nen:string;anh_nen_chung?:string;font_chu?:string;phong_noi_bat?:string[];combo_noi_bat?:string[];hien_danh_gia?:boolean;hien_ban_do?:boolean;mau_nhan:string;so_cot:number;anh_ben_trai:boolean};
+  giao_dien?: {
+    nhan_dat_don?: string;
+    toc_do_mo_dat_don?: number;
+    tieu_de_thong_ke?: string;
+    tieu_de_danh_gia?: string;
+    hien_thong_ke?: boolean;
+    hien_hoat_anh?: boolean;
+    ten_web: string;
+    khau_hieu: string;
+    tieu_de_phong: string;
+    tieu_de_combo?: string;
+    mau_nen: string;
+    hien_nen_logo?: boolean;
+    mau_nen_logo?: string;
+    anh_nen_chung?: string;
+    font_chu?: string;
+    chu_nhan_dau_trang?: string;
+    phong_noi_bat?: string[];
+    combo_noi_bat?: string[];
+    hien_danh_gia?: boolean;
+    hien_ban_do?: boolean;
+    mau_nhan: string;
+    so_cot: number;
+    anh_ben_trai: boolean;
+  };
   hero: KhoiTrangChu;
   gioi_thieu: KhoiTrangChu;
   the: KhoiTrangChu[];
@@ -88,9 +112,15 @@ export class TrangChuService {
     if (
       Object.keys(x).some(
         (k) =>
-          !['hero', 'gioi_thieu', 'the', 'hien_phong', 'chan_trang','giao_dien','hien_combo'].includes(
-            k,
-          ),
+          ![
+            'hero',
+            'gioi_thieu',
+            'the',
+            'hien_phong',
+            'chan_trang',
+            'giao_dien',
+            'hien_combo',
+          ].includes(k),
       ) ||
       (x.hien_combo !== undefined && typeof x.hien_combo !== 'boolean') ||
       typeof x.hien_phong !== 'boolean' ||
@@ -101,18 +131,63 @@ export class TrangChuService {
         'Cấu hình hoặc số thẻ không hợp lệ (tối đa 8)',
       );
     const imageUrl = (value: unknown): string => {
-      if (typeof value !== 'string' || value.length > 2048) throw new BadRequestException('Ảnh không hợp lệ');
-      const prefix=(process.env.SUPABASE_URL || '').replace(/\/$/, '')+'/storage/v1/object/public/anh-trang-chu/';
-      if(value && (!value.startsWith('https://') || !value.startsWith(prefix) || !/^\w[\w/-]*\.(jpg|png|webp)$/.test(value.slice(prefix.length)))) throw new BadRequestException('Chỉ dùng ảnh tải lên thư viện Trang chủ');
+      if (typeof value !== 'string' || value.length > 2048)
+        throw new BadRequestException('Ảnh không hợp lệ');
+      const prefix =
+        (process.env.SUPABASE_URL || '').replace(/\/$/, '') +
+        '/storage/v1/object/public/anh-trang-chu/';
+      if (
+        value &&
+        (!value.startsWith('https://') ||
+          !value.startsWith(prefix) ||
+          !/^\w[\w/-]*\.(jpg|png|webp)$/.test(value.slice(prefix.length)))
+      )
+        throw new BadRequestException(
+          'Chỉ dùng ảnh tải lên thư viện Trang chủ',
+        );
       return value;
     };
-    const block = (v: unknown, role: 'hero'|'footer'|'other'='other'): KhoiTrangChu => {
+    const block = (
+      v: unknown,
+      role: 'hero' | 'footer' | 'other' = 'other',
+    ): KhoiTrangChu => {
       if (!v || typeof v !== 'object' || Array.isArray(v))
         throw new BadRequestException('Khối nội dung không hợp lệ');
       const b = v as Record<string, unknown>;
       if (
         Object.keys(b).some(
-          (k) => !['hien', 'tieu_de', 'noi_dung', 'anh', ...(role==='hero'?['anh_nen','album','bo_anh']:[]), ...(role==='footer'?['anh_nen','dia_chi','dien_thoai','email','tieu_de_lien_ket','tieu_de_ket_noi','noi_dung_ket_noi','nhan_nut','zalo','website','facebook','instagram','tiktok','chinh_sach','bao_mat','faq','ban_quyen','loi_ich_1','loi_ich_2','loi_ich_3']:[])].includes(k),
+          (k) =>
+            ![
+              'hien',
+              'tieu_de',
+              'noi_dung',
+              'anh',
+              ...(role === 'hero' ? ['anh_nen', 'album', 'bo_anh'] : []),
+              ...(role === 'footer'
+                ? [
+                    'anh_nen',
+                    'dia_chi',
+                    'dien_thoai',
+                    'email',
+                    'tieu_de_lien_ket',
+                    'tieu_de_ket_noi',
+                    'noi_dung_ket_noi',
+                    'nhan_nut',
+                    'zalo',
+                    'website',
+                    'facebook',
+                    'instagram',
+                    'tiktok',
+                    'chinh_sach',
+                    'bao_mat',
+                    'faq',
+                    'ban_quyen',
+                    'loi_ich_1',
+                    'loi_ich_2',
+                    'loi_ich_3',
+                  ]
+                : []),
+            ].includes(k),
         ) ||
         typeof b.hien !== 'boolean' ||
         typeof b.tieu_de !== 'string' ||
@@ -128,25 +203,105 @@ export class TrangChuService {
         throw new BadRequestException('Khối đang hiển thị cần tiêu đề');
       imageUrl(b.anh);
       const extra: Partial<KhoiTrangChu> = {};
-      if(role==='hero') {
-        if(b.anh_nen!==undefined)extra.anh_nen=imageUrl(b.anh_nen);
-        if(b.bo_anh!==undefined){
-          if(!Array.isArray(b.bo_anh)||b.bo_anh.length>12)throw new BadRequestException('Bộ ảnh tối đa 12 ảnh');
-          const uuid=(v:unknown)=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v);
-          extra.bo_anh=b.bo_anh.map(item=>{if(!item||typeof item!=='object'||Array.isArray(item))throw new BadRequestException('Ảnh không hợp lệ');const v=item as Record<string,unknown>;if(Object.keys(v).length===1&&typeof v.url==='string'&&v.url)return {url:imageUrl(v.url)};if(Object.keys(v).length===2&&uuid(v.phong_id)&&uuid(v.anh_id))return {phong_id:v.phong_id as string,anh_id:v.anh_id as string};throw new BadRequestException('Chọn đúng phòng và ảnh phòng');});
+      if (role === 'hero') {
+        if (b.anh_nen !== undefined) extra.anh_nen = imageUrl(b.anh_nen);
+        if (b.bo_anh !== undefined) {
+          if (!Array.isArray(b.bo_anh) || b.bo_anh.length > 12)
+            throw new BadRequestException('Bộ ảnh tối đa 12 ảnh');
+          const uuid = (v: unknown) =>
+            typeof v === 'string' &&
+            /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+              v,
+            );
+          extra.bo_anh = b.bo_anh.map((item) => {
+            if (!item || typeof item !== 'object' || Array.isArray(item))
+              throw new BadRequestException('Ảnh không hợp lệ');
+            const v = item as Record<string, unknown>;
+            if (
+              Object.keys(v).length === 1 &&
+              typeof v.url === 'string' &&
+              v.url
+            )
+              return { url: imageUrl(v.url) };
+            if (
+              Object.keys(v).length === 2 &&
+              uuid(v.phong_id) &&
+              uuid(v.anh_id)
+            )
+              return {
+                phong_id: v.phong_id as string,
+                anh_id: v.anh_id as string,
+              };
+            throw new BadRequestException('Chọn đúng phòng và ảnh phòng');
+          });
         }
-        if(b.album!==undefined) {
-          if(!Array.isArray(b.album)||b.album.length>8)throw new BadRequestException('Bộ ảnh nổi tối đa 8 ảnh');
-          extra.album=[...new Set(b.album.map(imageUrl))].filter(Boolean);
+        if (b.album !== undefined) {
+          if (!Array.isArray(b.album) || b.album.length > 8)
+            throw new BadRequestException('Bộ ảnh nổi tối đa 8 ảnh');
+          extra.album = [...new Set(b.album.map(imageUrl))].filter(Boolean);
         }
       }
-      if(role==='footer') {
-        if(b.anh_nen!==undefined)extra.anh_nen=imageUrl(b.anh_nen);
-        for(const key of ['tieu_de_lien_ket', 'tieu_de_ket_noi', 'noi_dung_ket_noi', 'nhan_nut', 'zalo', 'website', 'facebook', 'instagram', 'tiktok', 'chinh_sach', 'bao_mat', 'faq', 'ban_quyen', 'loi_ich_1', 'loi_ich_2', 'loi_ich_3'] as const) if(b[key]!==undefined){if(typeof b[key]!=='string'||(b[key] as string).length>500)throw new BadRequestException('Thông tin footer tối đa 500 ký tự');extra[key]=(b[key] as string).trim();}
-        for(const key of ['zalo','website','facebook','instagram','tiktok','chinh_sach','bao_mat','faq'] as const)if(extra[key]){try{const url=new URL(extra[key]!);if(url.protocol!=='https:'||url.username||url.password)throw Error();}catch{throw new BadRequestException('Liên kết footer phải là HTTPS hợp lệ');}}
-        for(const key of ['dia_chi','dien_thoai','email'] as const)if(b[key]!==undefined){if(typeof b[key]!=='string'||(b[key] as string).length>500)throw new BadRequestException('Thông tin liên hệ không hợp lệ');extra[key]=(b[key] as string).trim();}
-        if(extra.dien_thoai&&!/^[+\d ().-]{3,30}$/.test(extra.dien_thoai))throw new BadRequestException('Số liên hệ không hợp lệ');
-        if(extra.email&&!/^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(extra.email))throw new BadRequestException('Email liên hệ không hợp lệ');
+      if (role === 'footer') {
+        if (b.anh_nen !== undefined) extra.anh_nen = imageUrl(b.anh_nen);
+        for (const key of [
+          'tieu_de_lien_ket',
+          'tieu_de_ket_noi',
+          'noi_dung_ket_noi',
+          'nhan_nut',
+          'zalo',
+          'website',
+          'facebook',
+          'instagram',
+          'tiktok',
+          'chinh_sach',
+          'bao_mat',
+          'faq',
+          'ban_quyen',
+          'loi_ich_1',
+          'loi_ich_2',
+          'loi_ich_3',
+        ] as const)
+          if (b[key] !== undefined) {
+            if (typeof b[key] !== 'string' || (b[key] as string).length > 500)
+              throw new BadRequestException(
+                'Thông tin footer tối đa 500 ký tự',
+              );
+            extra[key] = (b[key] as string).trim();
+          }
+        for (const key of [
+          'zalo',
+          'website',
+          'facebook',
+          'instagram',
+          'tiktok',
+          'chinh_sach',
+          'bao_mat',
+          'faq',
+        ] as const)
+          if (extra[key]) {
+            try {
+              const url = new URL(extra[key]!);
+              if (url.protocol !== 'https:' || url.username || url.password)
+                throw Error();
+            } catch {
+              throw new BadRequestException(
+                'Liên kết footer phải là HTTPS hợp lệ',
+              );
+            }
+          }
+        for (const key of ['dia_chi', 'dien_thoai', 'email'] as const)
+          if (b[key] !== undefined) {
+            if (typeof b[key] !== 'string' || (b[key] as string).length > 500)
+              throw new BadRequestException('Thông tin liên hệ không hợp lệ');
+            extra[key] = (b[key] as string).trim();
+          }
+        if (extra.dien_thoai && !/^[+\d ().-]{3,30}$/.test(extra.dien_thoai))
+          throw new BadRequestException('Số liên hệ không hợp lệ');
+        if (
+          extra.email &&
+          !/^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(extra.email)
+        )
+          throw new BadRequestException('Email liên hệ không hợp lệ');
       }
       return {
         ...extra,
@@ -156,29 +311,134 @@ export class TrangChuService {
         anh: b.anh,
       };
     };
-    const ui=x.giao_dien as Record<string,unknown>|undefined;
-    if(ui&&(typeof ui!=='object'||Array.isArray(ui)||Object.keys(ui).some(k=>!['nhan_dat_don','toc_do_mo_dat_don','tieu_de_thong_ke','tieu_de_danh_gia','hien_thong_ke','hien_hoat_anh','ten_web','khau_hieu','tieu_de_phong','mau_nen','mau_nhan','so_cot','anh_ben_trai','tieu_de_combo','anh_nen_chung','font_chu','phong_noi_bat','combo_noi_bat','hien_danh_gia','hien_ban_do'].includes(k))||['ten_web','khau_hieu','tieu_de_phong'].some(k=>typeof ui[k]!=='string'||!(ui[k] as string).trim()||(ui[k] as string).length>150)||(ui.tieu_de_combo!==undefined&&(typeof ui.tieu_de_combo!=='string'||ui.tieu_de_combo.length>150))||!/^#[0-9a-f]{6}$/i.test(String(ui.mau_nen))||!/^#[0-9a-f]{6}$/i.test(String(ui.mau_nhan))||![2,3,4].includes(Number(ui.so_cot))||typeof ui.anh_ben_trai!=='boolean'))throw new BadRequestException('Thiết lập giao diện trang chủ không hợp lệ');
-    if(ui?.anh_nen_chung!==undefined)imageUrl(ui.anh_nen_chung);
-    if(ui){
-      for(const k of ['nhan_dat_don','tieu_de_thong_ke','tieu_de_danh_gia'])if(ui[k]!==undefined&&(typeof ui[k]!=='string'||!(ui[k] as string).trim()||(ui[k] as string).length>150))throw new BadRequestException('Nhãn trang chủ tối đa 150 ký tự');
-      for(const k of ['hien_thong_ke','hien_hoat_anh'])if(ui[k]!==undefined&&typeof ui[k]!=='boolean')throw new BadRequestException('Thiết lập hoạt ảnh không hợp lệ');
-      if(ui.toc_do_mo_dat_don!==undefined&&(!Number.isInteger(ui.toc_do_mo_dat_don)||Number(ui.toc_do_mo_dat_don)<300||Number(ui.toc_do_mo_dat_don)>1600))throw new BadRequestException('Tốc độ mở từ 300 đến 1600 ms');
-      if(ui.font_chu!==undefined&&!['georgia','system','palatino','tahoma'].includes(String(ui.font_chu)))throw new BadRequestException('Font chữ không hợp lệ');
-      for(const key of ['phong_noi_bat','combo_noi_bat'])if(ui[key]!==undefined&&(!Array.isArray(ui[key])||(ui[key] as unknown[]).length>20||(ui[key] as unknown[]).some(v=>typeof v!=='string'||!(/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i).test(v))))throw new BadRequestException('Danh sách nổi bật không hợp lệ');
-      for(const key of ['hien_danh_gia','hien_ban_do'])if(ui[key]!==undefined&&typeof ui[key]!=='boolean')throw new BadRequestException('Thiết lập hiển thị không hợp lệ');
+    const ui = x.giao_dien as Record<string, unknown> | undefined;
+    if (
+      ui &&
+      (typeof ui !== 'object' ||
+        Array.isArray(ui) ||
+        Object.keys(ui).some(
+          (k) =>
+            ![
+              'nhan_dat_don',
+              'toc_do_mo_dat_don',
+              'tieu_de_thong_ke',
+              'tieu_de_danh_gia',
+              'hien_thong_ke',
+              'hien_hoat_anh',
+              'ten_web',
+              'khau_hieu',
+              'tieu_de_phong',
+              'mau_nen',
+              'mau_nhan',
+              'hien_nen_logo',
+              'mau_nen_logo',
+              'so_cot',
+              'anh_ben_trai',
+              'tieu_de_combo',
+              'anh_nen_chung',
+              'font_chu',
+              'chu_nhan_dau_trang',
+              'phong_noi_bat',
+              'combo_noi_bat',
+              'hien_danh_gia',
+              'hien_ban_do',
+            ].includes(k),
+        ) ||
+        ['ten_web', 'khau_hieu', 'tieu_de_phong'].some(
+          (k) =>
+            typeof ui[k] !== 'string' ||
+            !(ui[k] as string).trim() ||
+            (ui[k] as string).length > 150,
+        ) ||
+        (ui.tieu_de_combo !== undefined &&
+          (typeof ui.tieu_de_combo !== 'string' ||
+            ui.tieu_de_combo.length > 150)) ||
+        !/^#[0-9a-f]{6}$/i.test(String(ui.mau_nen)) ||
+        !/^#[0-9a-f]{6}$/i.test(String(ui.mau_nhan)) ||
+        ![2, 3, 4].includes(Number(ui.so_cot)) ||
+        typeof ui.anh_ben_trai !== 'boolean')
+    )
+      throw new BadRequestException(
+        'Thiết lập giao diện trang chủ không hợp lệ',
+      );
+    if (ui?.anh_nen_chung !== undefined) imageUrl(ui.anh_nen_chung);
+    if (ui) {
+      if (
+        ui.mau_nen_logo !== undefined &&
+        (typeof ui.mau_nen_logo !== 'string' ||
+          !/^#[0-9a-f]{6}$/i.test(ui.mau_nen_logo))
+      )
+        throw new BadRequestException('Màu nền logo không hợp lệ');
+      if (
+        ui.hien_nen_logo !== undefined &&
+        typeof ui.hien_nen_logo !== 'boolean'
+      )
+        throw new BadRequestException('Thiết lập nền logo không hợp lệ');
+      for (const k of ['nhan_dat_don', 'tieu_de_thong_ke', 'tieu_de_danh_gia'])
+        if (
+          ui[k] !== undefined &&
+          (typeof ui[k] !== 'string' ||
+            !(ui[k] as string).trim() ||
+            (ui[k] as string).length > 150)
+        )
+          throw new BadRequestException('Nhãn trang chủ tối đa 150 ký tự');
+      for (const k of ['hien_thong_ke', 'hien_hoat_anh'])
+        if (ui[k] !== undefined && typeof ui[k] !== 'boolean')
+          throw new BadRequestException('Thiết lập hoạt ảnh không hợp lệ');
+      if (
+        ui.toc_do_mo_dat_don !== undefined &&
+        (!Number.isInteger(ui.toc_do_mo_dat_don) ||
+          Number(ui.toc_do_mo_dat_don) < 300 ||
+          Number(ui.toc_do_mo_dat_don) > 1600)
+      )
+        throw new BadRequestException('Tốc độ mở từ 300 đến 1600 ms');
+      if (
+        ui.chu_nhan_dau_trang !== undefined &&
+        (typeof ui.chu_nhan_dau_trang !== 'string' ||
+          ui.chu_nhan_dau_trang.length > 80)
+      )
+        throw new BadRequestException('Chữ nhấn tối đa 80 ký tự');
+      if (
+        ui.font_chu !== undefined &&
+        !['georgia', 'system', 'palatino', 'tahoma'].includes(
+          String(ui.font_chu),
+        )
+      )
+        throw new BadRequestException('Font chữ không hợp lệ');
+      for (const key of ['phong_noi_bat', 'combo_noi_bat'])
+        if (
+          ui[key] !== undefined &&
+          (!Array.isArray(ui[key]) ||
+            (ui[key] as unknown[]).length > 20 ||
+            (ui[key] as unknown[]).some(
+              (v) =>
+                typeof v !== 'string' ||
+                !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+                  v,
+                ),
+            ))
+        )
+          throw new BadRequestException('Danh sách nổi bật không hợp lệ');
+      for (const key of ['hien_danh_gia', 'hien_ban_do'])
+        if (ui[key] !== undefined && typeof ui[key] !== 'boolean')
+          throw new BadRequestException('Thiết lập hiển thị không hợp lệ');
     }
     return {
-      ...(ui?{giao_dien:ui as NonNullable<CauHinhTrangChu['giao_dien']>}:{}),
-      hero: block(x.hero,'hero'),
+      ...(ui
+        ? { giao_dien: ui as NonNullable<CauHinhTrangChu['giao_dien']> }
+        : {}),
+      hero: block(x.hero, 'hero'),
       gioi_thieu: block(x.gioi_thieu),
-      the: x.the.map(v=>block(v)),
+      the: x.the.map((v) => block(v)),
       hien_phong: x.hien_phong,
-      chan_trang: block(x.chan_trang,'footer'),
-      ...(x.hien_combo===undefined?{}:{hien_combo:x.hien_combo as boolean}),
+      chan_trang: block(x.chan_trang, 'footer'),
+      ...(x.hien_combo === undefined
+        ? {}
+        : { hien_combo: x.hien_combo as boolean }),
     };
   }
   async read(uid?: string) {
-    if (uid) await this.admin.kiemTraTrang(uid,'trang-chu');
+    if (uid) await this.admin.kiemTraTrang(uid, 'trang-chu');
     const c = await this.db();
     try {
       const r = await c.query(
@@ -203,7 +463,7 @@ export class TrangChuService {
     }
   }
   async save(uid: string, body: unknown) {
-    await this.admin.kiemTraTrang(uid,'trang-chu');
+    await this.admin.kiemTraTrang(uid, 'trang-chu');
     if (!body || typeof body !== 'object' || Array.isArray(body))
       throw new BadRequestException('Dữ liệu không hợp lệ');
     const b = body as Record<string, unknown>;
@@ -248,7 +508,7 @@ export class TrangChuService {
     uid: string,
     file?: { buffer: Buffer; size: number; mimetype: string },
   ) {
-    await this.admin.kiemTraTrang(uid,'trang-chu');
+    await this.admin.kiemTraTrang(uid, 'trang-chu');
     if (!file || file.size > 5242880 || !file.size)
       throw new BadRequestException('Chọn ảnh tối đa 5 MB');
     const b = file.buffer;

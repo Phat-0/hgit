@@ -18,6 +18,9 @@ dependencies:
   http_parser: ^4.1.2
   file_picker: ^10.3.10
   url_launcher: ^6.3.2
+  flutter_map: ^8.2.2
+  latlong2: ^0.9.1
+  socket_io_client: ^3.1.6
 dev_dependencies:
   flutter_test:
     sdk: flutter

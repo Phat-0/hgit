@@ -29,4 +29,4 @@ export class VaiTroController {
   ) {
     return this.service.save(r.nguoiDung.id, id, b);
   }
-}
+}

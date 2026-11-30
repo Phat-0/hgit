@@ -32,6 +32,14 @@ type Combo = {
   ten_combo: string;
   gia_combo: number | string;
   so_gio_bao_gom: number | null;
+  cau_hinh_gia?: {
+    hinh_thuc_dat: string;
+    cach_tinh: string;
+    so_don_vi: number;
+    so_phut_tang: number;
+    gia_co_dinh: number | null;
+    khung_ap_dung: { thu_iso: number; tu_phut: number; den_phut: number }[];
+  };
   mo_ta: string | null;
   trang_thai: string;
   anh_dai_dien: string | null;
@@ -53,12 +61,9 @@ type Draft = {
   phong_ids: string[];
   trang_thai: string;
 };
-const money = (n: number | string) =>
-  Number(n || 0).toLocaleString("vi-VN") + " ₫";
+const money = (n: number | string) => Number(n || 0).toLocaleString("vi-VN") + " ₫";
 const localTime = (iso: string | null) =>
-  iso
-    ? new Date(new Date(iso).getTime() + 7 * 3600000).toISOString().slice(0, 16)
-    : "";
+  iso ? new Date(new Date(iso).getTime() + 7 * 3600000).toISOString().slice(0, 16) : "";
 const displayTime = (iso: string | null) =>
   iso
     ? new Date(iso).toLocaleString("vi-VN", {
@@ -76,9 +81,7 @@ const blank = (): Draft => ({
   so_gio_bao_gom: "",
   mo_ta: "",
   bat_dau: localTime(new Date().toISOString()),
-  ket_thuc:
-    localTime(new Date(Date.now() + 30 * 86400000).toISOString()).slice(0, 10) +
-    "T23:59",
+  ket_thuc: localTime(new Date(Date.now() + 30 * 86400000).toISOString()).slice(0, 10) + "T23:59",
   pham_vi: "toan_he_thong",
   chi_nhanh_ids: [],
   phong_ids: [],
@@ -86,12 +89,7 @@ const blank = (): Draft => ({
 });
 const toggle = (values: string[], id: string) =>
   values.includes(id) ? values.filter((x) => x !== id) : [...values, id];
-async function request<T>(
-  token: string,
-  path = "",
-  method = "GET",
-  body?: FormData,
-): Promise<T> {
+async function request<T>(token: string, path = "", method = "GET", body?: FormData): Promise<T> {
   const r = await fetch("/api/quan-tri/combo" + path, {
     method,
     headers: { Authorization: "Bearer " + token },
@@ -100,9 +98,7 @@ async function request<T>(
   const j = await r.json().catch(() => ({}));
   if (!r.ok)
     throw Error(
-      Array.isArray(j.message)
-        ? j.message.join("; ")
-        : j.message || "Không thực hiện được yêu cầu",
+      Array.isArray(j.message) ? j.message.join("; ") : j.message || "Không thực hiện được yêu cầu",
     );
   return j;
 }
@@ -153,9 +149,7 @@ export default function GoiGiaCombo({ token }: { token: string }) {
     [loading, setLoading] = useState(true),
     [error, setError] = useState(""),
     [notice, setNotice] = useState("");
-  const [modal, setModal] = useState<
-      "create" | "edit" | "delete" | "view" | null
-    >(null),
+  const [modal, setModal] = useState<"create" | "edit" | "delete" | "view" | null>(null),
     [editing, setEditing] = useState<Combo | null>(null),
     [draft, setDraft] = useState<Draft>(blank),
     [files, setFiles] = useState<File[]>([]),
@@ -165,6 +159,10 @@ export default function GoiGiaCombo({ token }: { token: string }) {
     [busy, setBusy] = useState(false),
     [formError, setFormError] = useState(""),
     [hourly, setHourly] = useState(false),
+    [kind, setKind] = useState("Theo giờ"),
+    [mode, setMode] = useState("gia_co_dinh"),
+    [gift, setGift] = useState(0),
+    [windows, setWindows] = useState<{ thu_iso: number; tu_phut: number; den_phut: number }[]>([]),
     [roomBranch, setRoomBranch] = useState(""),
     [roomType, setRoomType] = useState("");
   const [now, setNow] = useState(Date.now());
@@ -207,8 +205,7 @@ export default function GoiGiaCombo({ token }: { token: string }) {
     document.body.style.overflow = "hidden";
     dialog.current?.querySelector<HTMLElement>("button,input")?.focus();
     const key = (e: KeyboardEvent) => {
-      if (document.querySelector(".lp-range-portal,.anh-phong-noi,.cg-portal"))
-        return;
+      if (document.querySelector(".lp-range-portal,.anh-phong-noi,.cg-portal")) return;
       if (e.key === "Escape" && !busy) setModal(null);
       if (e.key === "Tab" && dialog.current) {
         const els = Array.from(
@@ -236,54 +233,32 @@ export default function GoiGiaCombo({ token }: { token: string }) {
   }, [modal, busy]);
   const branchIds = (c: Combo) =>
     c.pham_vi === "phong"
-      ? [
-          ...new Set(
-            rooms
-              .filter((r) => c.phong_ids.includes(r.id))
-              .map((r) => r.homestay_id),
-          ),
-        ]
+      ? [...new Set(rooms.filter((r) => c.phong_ids.includes(r.id)).map((r) => r.homestay_id))]
       : c.chi_nhanh_ids;
   const filtered = useMemo(
     () =>
       combos.filter(
         (c) =>
           (!category ||
-            (category === "gio" ? !!c.so_gio_bao_gom : !c.so_gio_bao_gom)) &&
+            (category === "gio"
+              ? !!(c.cau_hinh_gia || c.so_gio_bao_gom)
+              : !(c.cau_hinh_gia || c.so_gio_bao_gom))) &&
           (!branch ||
             c.pham_vi === "toan_he_thong" ||
             (c.pham_vi === "phong"
-              ? rooms.some(
-                  (r) => r.homestay_id === branch && c.phong_ids.includes(r.id),
-                )
+              ? rooms.some((r) => r.homestay_id === branch && c.phong_ids.includes(r.id))
               : c.chi_nhanh_ids.includes(branch))) &&
           (!dateFiltered ||
-            ((!c.bat_dau ||
-              new Date(c.bat_dau) <
-                new Date(filterEnd + "T23:59:59.999+07:00")) &&
-              (!c.ket_thuc ||
-                new Date(c.ket_thuc) >
-                  new Date(filterStart + "T00:00:00+07:00")))) &&
-          c.ten_combo
-            .toLocaleLowerCase("vi")
-            .includes(query.trim().toLocaleLowerCase("vi")),
+            ((!c.bat_dau || new Date(c.bat_dau) < new Date(filterEnd + "T23:59:59.999+07:00")) &&
+              (!c.ket_thuc || new Date(c.ket_thuc) > new Date(filterStart + "T00:00:00+07:00")))) &&
+          c.ten_combo.toLocaleLowerCase("vi").includes(query.trim().toLocaleLowerCase("vi")),
       ),
-    [
-      combos,
-      branch,
-      filterStart,
-      filterEnd,
-      dateFiltered,
-      query,
-      rooms,
-      category,
-    ],
+    [combos, branch, filterStart, filterEnd, dateFiltered, query, rooms, category],
   );
   const today = localTime(new Date().toISOString()).slice(0, 10);
   const availableRooms = rooms.filter(
     (r) =>
-      (!roomBranch || r.homestay_id === roomBranch) &&
-      (!roomType || r.loai_phong_id === roomType),
+      (!roomBranch || r.homestay_id === roomBranch) && (!roomType || r.loai_phong_id === roomType),
   );
   const active = combos.find((c) => c.id === selected);
   const ongoing = (c: Combo) =>
@@ -298,10 +273,7 @@ export default function GoiGiaCombo({ token }: { token: string }) {
         rect = el.getBoundingClientRect(),
         old = positions.current.get(id);
       next.set(id, rect);
-      if (
-        old &&
-        !window.matchMedia("(prefers-reduced-motion: reduce)").matches
-      ) {
+      if (old && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
         const dx = old.left - rect.left,
           dy = old.top - rect.top;
         if (dx || dy || old.width !== rect.width)
@@ -325,7 +297,7 @@ export default function GoiGiaCombo({ token }: { token: string }) {
         ? {
             ten_combo: c.ten_combo,
             gia_combo: String(c.gia_combo),
-            so_gio_bao_gom: String(c.so_gio_bao_gom || ""),
+            so_gio_bao_gom: String(c.cau_hinh_gia?.so_don_vi || c.so_gio_bao_gom || ""),
             mo_ta: c.mo_ta || "",
             bat_dau: localTime(c.bat_dau),
             ket_thuc: localTime(c.ket_thuc),
@@ -336,7 +308,11 @@ export default function GoiGiaCombo({ token }: { token: string }) {
           }
         : blank(),
     );
-    setHourly(!!c?.so_gio_bao_gom);
+    setHourly(!!(c?.cau_hinh_gia || c?.so_gio_bao_gom));
+    setKind(c?.cau_hinh_gia?.hinh_thuc_dat || "Theo giờ");
+    setMode(c?.cau_hinh_gia?.cach_tinh || "gia_co_dinh");
+    setGift(c?.cau_hinh_gia?.so_phut_tang || 0);
+    setWindows(c?.cau_hinh_gia?.khung_ap_dung || []);
     setRoomBranch("");
     setRoomType("");
     setFiles([]);
@@ -359,11 +335,7 @@ export default function GoiGiaCombo({ token }: { token: string }) {
     }
     const start = new Date(draft.bat_dau + ":00+07:00"),
       end = new Date(draft.ket_thuc + ":00+07:00");
-    if (
-      !Number.isFinite(start.getTime()) ||
-      !Number.isFinite(end.getTime()) ||
-      start >= end
-    ) {
+    if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || start >= end) {
       setFormError("Thời gian kết thúc phải sau thời gian bắt đầu.");
       return;
     }
@@ -376,8 +348,18 @@ export default function GoiGiaCombo({ token }: { token: string }) {
         JSON.stringify({
           ...draft,
           giu_anh: keptImages.map((image) => image.key),
-          gia_combo: Number(draft.gia_combo),
-          so_gio_bao_gom: hourly ? Number(draft.so_gio_bao_gom) : null,
+          gia_combo: hourly && mode === "gia_phong" ? 0 : Number(draft.gia_combo),
+          so_gio_bao_gom: null,
+          cau_hinh_gia: hourly
+            ? {
+                hinh_thuc_dat: kind,
+                cach_tinh: mode,
+                so_don_vi: Number(draft.so_gio_bao_gom),
+                so_phut_tang: mode === "gia_phong" ? gift : 0,
+                gia_co_dinh: mode === "gia_co_dinh" ? Number(draft.gia_combo) : null,
+                khung_ap_dung: windows,
+              }
+            : null,
           bat_dau: start.toISOString(),
           ket_thuc: end.toISOString(),
         }),
@@ -419,10 +401,7 @@ export default function GoiGiaCombo({ token }: { token: string }) {
     window.innerWidth <= 600 ? 1 : window.innerWidth <= 1000 ? 2 : 4,
   );
   useEffect(() => {
-    const size = () =>
-      setColumns(
-        window.innerWidth <= 600 ? 1 : window.innerWidth <= 1000 ? 2 : 4,
-      );
+    const size = () => setColumns(window.innerWidth <= 600 ? 1 : window.innerWidth <= 1000 ? 2 : 4);
     window.addEventListener("resize", size);
     return () => window.removeEventListener("resize", size);
   }, []);
@@ -431,9 +410,7 @@ export default function GoiGiaCombo({ token }: { token: string }) {
       <section id="combo-detail" className="cm-detail cm-detail-centered">
         <div className="cm-detail-images">
           {(active.anh?.length
-            ? active.anh
-                .map((image) => image.url)
-                .filter((url): url is string => !!url)
+            ? active.anh.map((image) => image.url).filter((url): url is string => !!url)
             : active.anh_dai_dien
               ? [active.anh_dai_dien]
               : []
@@ -457,9 +434,7 @@ export default function GoiGiaCombo({ token }: { token: string }) {
           )}
         </div>
         <div className="cm-detail-toolbar">
-          <span
-            className={"cm-status " + (ongoing(active) ? "running" : "stopped")}
-          >
+          <span className={"cm-status " + (ongoing(active) ? "running" : "stopped")}>
             {ongoing(active)
               ? "Đang chạy"
               : active.trang_thai === "Tạm ngưng"
@@ -534,8 +509,7 @@ export default function GoiGiaCombo({ token }: { token: string }) {
                     .filter((r) => active.phong_ids.includes(r.id))
                     .map(
                       (r) =>
-                        (branches.find((b) => b.id === r.homestay_id)
-                          ?.ten_homestay || "") +
+                        (branches.find((b) => b.id === r.homestay_id)?.ten_homestay || "") +
                         " · " +
                         r.ten_phong +
                         " (" +
@@ -593,19 +567,6 @@ export default function GoiGiaCombo({ token }: { token: string }) {
               </option>
             ))}
           </select>
-          {(query || branch || dateFiltered || category) && (
-            <button
-              className="cm-clear"
-              onClick={() => {
-                setQuery("");
-                setBranch("");
-                setDateFiltered(false);
-                setCategory("");
-              }}
-            >
-              Bỏ lọc
-            </button>
-          )}
         </div>
         <div className="cm-list-actions">
           <select
@@ -615,14 +576,19 @@ export default function GoiGiaCombo({ token }: { token: string }) {
           >
             <option value="">Tất cả combo</option>
             <option value="dich_vu">Combo dịch vụ</option>
-            <option value="gio">Combo giờ</option>
+            <option value="gio">Combo lưu trú</option>
           </select>
           <button
             className="cm-refresh"
-            disabled={loading}
-            onClick={() => void load()}
+            disabled={!query && !branch && !dateFiltered && !category}
+            onClick={() => {
+              setQuery("");
+              setBranch("");
+              setDateFiltered(false);
+              setCategory("");
+            }}
           >
-            ↻ Làm mới
+            Bỏ lọc
           </button>
         </div>
         <button className="cm-primary" onClick={() => open("create")}>
@@ -642,46 +608,57 @@ export default function GoiGiaCombo({ token }: { token: string }) {
       )}
       <div className="cm-gallery">
         <div className="cm-cards" ref={grid} aria-busy={loading}>
-          {filtered.map((c,index)=><Fragment key={c.id}>                    <button
-                      data-combo={c.id}
-                      key={c.id}
-                      className={
-                        "cm-card" + (selected === c.id ? " cm-chosen" : "")
-                      }
-                      aria-expanded={selected === c.id}
-                      aria-controls="combo-detail"
-                      onClick={() => {
-                        setSelected(selected === c.id ? null : c.id);
-                      }}
-                    >
-                      <div className="cm-photo">
-                        {c.anh_dai_dien ? (
-                          <img src={c.anh_dai_dien} alt="" loading="lazy" />
-                        ) : (
-                          <span className="cm-placeholder">COMBO</span>
-                        )}
-                        <span
-                          className={
-                            "cm-live " + (ongoing(c) ? "running" : "stopped")
-                          }
-                          title={ongoing(c) ? "Đang chạy" : "Không hoạt động"}
-                          aria-label={
-                            ongoing(c) ? "Đang chạy" : "Không hoạt động"
-                          }
-                        >
-                          {ongoing(c) ? "✓" : "●"}
-                        </span>
-                        <div className="cm-overlay">
-                          <strong>{c.ten_combo}</strong>
-                          <b>{money(c.gia_combo)}</b>
-                          <small>
-                            {c.so_gio_bao_gom
-                              ? c.so_gio_bao_gom + " giờ"
-                              : "Combo dịch vụ"}
-                          </small>
-                        </div>
-                      </div>
-                    </button>{(index%columns===columns-1||index===filtered.length-1)&&active&&Math.floor(filtered.findIndex(x=>x.id===selected)/columns)===Math.floor(index/columns)&&<div className="cm-inline-detail cm-detail-row"><header><strong>{active.ten_combo} · {money(active.gia_combo)}</strong><button aria-label="Thu gọn chi tiết combo" onClick={()=>setSelected(null)}>×</button></header>{detail(active)}</div>}</Fragment>)}
+          {filtered.map((c, index) => (
+            <Fragment key={c.id}>
+              {"                    "}
+              <button
+                data-combo={c.id}
+                key={c.id}
+                className={"cm-card" + (selected === c.id ? " cm-chosen" : "")}
+                aria-expanded={selected === c.id}
+                aria-controls="combo-detail"
+                onClick={() => {
+                  setSelected(selected === c.id ? null : c.id);
+                }}
+              >
+                <div className="cm-photo">
+                  {c.anh_dai_dien ? (
+                    <img src={c.anh_dai_dien} alt="" loading="lazy" />
+                  ) : (
+                    <span className="cm-placeholder">COMBO</span>
+                  )}
+                  <span
+                    className={"cm-live " + (ongoing(c) ? "running" : "stopped")}
+                    title={ongoing(c) ? "Đang chạy" : "Không hoạt động"}
+                    aria-label={ongoing(c) ? "Đang chạy" : "Không hoạt động"}
+                  >
+                    {ongoing(c) ? "✓" : "●"}
+                  </span>
+                  <div className="cm-overlay">
+                    <strong>{c.ten_combo}</strong>
+                    <b>{money(c.gia_combo)}</b>
+                    <small>{c.so_gio_bao_gom ? c.so_gio_bao_gom + " giờ" : "Combo dịch vụ"}</small>
+                  </div>
+                </div>
+              </button>
+              {(index % columns === columns - 1 || index === filtered.length - 1) &&
+                active &&
+                Math.floor(filtered.findIndex((x) => x.id === selected) / columns) ===
+                  Math.floor(index / columns) && (
+                  <div className="cm-inline-detail cm-detail-row">
+                    <header>
+                      <strong>
+                        {active.ten_combo} · {money(active.gia_combo)}
+                      </strong>
+                      <button aria-label="Thu gọn chi tiết combo" onClick={() => setSelected(null)}>
+                        ×
+                      </button>
+                    </header>
+                    {detail(active)}
+                  </div>
+                )}
+            </Fragment>
+          ))}
           {!filtered.length && !error && (
             <div className="cm-empty">
               {loading
@@ -730,15 +707,9 @@ export default function GoiGiaCombo({ token }: { token: string }) {
                 </h2>
                 <div className="cm-title-actions">
                   {modal === "view" && active && (
-                    <strong className="cm-header-price">
-                      {money(active.gia_combo)}
-                    </strong>
+                    <strong className="cm-header-price">{money(active.gia_combo)}</strong>
                   )}
-                  <button
-                    aria-label="Đóng"
-                    disabled={busy}
-                    onClick={() => setModal(null)}
-                  >
+                  <button aria-label="Đóng" disabled={busy} onClick={() => setModal(null)}>
                     ×
                   </button>
                 </div>
@@ -747,16 +718,13 @@ export default function GoiGiaCombo({ token }: { token: string }) {
                 active ? (
                   detail(active)
                 ) : (
-                  <p className="cm-alert">
-                    Combo không còn trong danh sách. Hãy đóng và làm mới.
-                  </p>
+                  <p className="cm-alert">Combo không còn trong danh sách. Hãy đóng và làm mới.</p>
                 )
               ) : modal === "delete" ? (
                 <>
                   <p>
-                    Xóa chương trình <strong>{editing?.ten_combo}</strong>? Thao
-                    tác này không thể hoàn tác. Combo đã được dùng trong đơn sẽ
-                    được giữ lại.
+                    Xóa chương trình <strong>{editing?.ten_combo}</strong>? Thao tác này không thể
+                    hoàn tác. Combo đã được dùng trong đơn sẽ được giữ lại.
                   </p>
                   {formError && (
                     <p className="cm-alert" role="alert">
@@ -767,11 +735,7 @@ export default function GoiGiaCombo({ token }: { token: string }) {
                     <button disabled={busy} onClick={() => setModal(null)}>
                       Hủy
                     </button>
-                    <button
-                      className="cm-delete"
-                      disabled={busy}
-                      onClick={() => void remove()}
-                    >
+                    <button className="cm-delete" disabled={busy} onClick={() => void remove()}>
                       {busy ? "Đang xóa…" : "Xác nhận xóa"}
                     </button>
                   </footer>
@@ -779,6 +743,92 @@ export default function GoiGiaCombo({ token }: { token: string }) {
               ) : (
                 <form onSubmit={save}>
                   <fieldset disabled={busy} className="cm-fields">
+                    <div className="cm-row cm-form-image">
+                      <span>
+                        Ảnh <b>*</b>
+                      </span>
+                      <div className="cm-multi-upload">
+                        <div className="cm-upload-toolbar">
+                          <label className="cm-file-label">
+                            + Thêm ảnh
+                            <input
+                              type="file"
+                              multiple
+                              accept="image/jpeg,image/png,image/webp"
+                              onChange={(e) => {
+                                const next = Array.from(e.target.files || []);
+                                e.target.value = "";
+                                if (
+                                  next.some(
+                                    (f) =>
+                                      !["image/jpeg", "image/png", "image/webp"].includes(f.type) ||
+                                      f.size > 5242880,
+                                  )
+                                ) {
+                                  setFormError("Chọn JPG, PNG hoặc WebP tối đa 5 MB mỗi ảnh.");
+                                  return;
+                                }
+                                if (next.length + files.length + keptImages.length > 8) {
+                                  setFormError("Mỗi combo tối đa 8 ảnh.");
+                                  return;
+                                }
+                                setFiles((v) => [...v, ...next]);
+                                setFormError("");
+                              }}
+                            />
+                          </label>
+                          <small>{keptImages.length + files.length}/8 ảnh · tối đa 5 MB/ảnh</small>
+                        </div>
+                        <div className="cm-image-previews">
+                          {keptImages.map((image, i) => (
+                            <div key={image.key}>
+                              {image.url && <img src={image.url} alt={"Ảnh đã lưu " + (i + 1)} />}
+                              <button
+                                type="button"
+                                aria-label={"Bỏ ảnh đã lưu " + (i + 1)}
+                                onClick={() =>
+                                  setKeptImages((v) => v.filter((x) => x.key !== image.key))
+                                }
+                              >
+                                ×
+                              </button>
+                              <small>{i === 0 ? "Ảnh bìa" : "Đã lưu"}</small>
+                              {i > 0 && (
+                                <button
+                                  type="button"
+                                  className="cm-set-cover"
+                                  onClick={() =>
+                                    setKeptImages((v) => [
+                                      image,
+                                      ...v.filter((x) => x.key !== image.key),
+                                    ])
+                                  }
+                                >
+                                  Đặt bìa
+                                </button>
+                              )}
+                            </div>
+                          ))}
+                          {previews.map((url, i) => (
+                            <div key={url}>
+                              <img src={url} alt={"Ảnh mới " + (i + 1)} />
+                              <button
+                                type="button"
+                                aria-label={"Bỏ ảnh mới " + (i + 1)}
+                                onClick={() => setFiles((v) => v.filter((_, index) => index !== i))}
+                              >
+                                ×
+                              </button>
+                              <small>{!keptImages.length && i === 0 ? "Ảnh bìa" : "Ảnh mới"}</small>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                    <small className="cm-time-hint">
+                      Thời gian theo giờ Việt Nam (UTC+7). Combo chỉ áp dụng khi toàn bộ thời gian
+                      đặt nằm trong khoảng trên.
+                    </small>
                     <label className="cm-row">
                       <span>
                         Tên combo <b>*</b>
@@ -787,25 +837,11 @@ export default function GoiGiaCombo({ token }: { token: string }) {
                         required
                         maxLength={150}
                         value={draft.ten_combo}
-                        onChange={(e) =>
-                          setDraft({ ...draft, ten_combo: e.target.value })
-                        }
+                        onChange={(e) => setDraft({ ...draft, ten_combo: e.target.value })}
                         placeholder="Nhập tên chương trình"
                       />
                     </label>
-                    <label className="cm-row">
-                      <span>
-                        Giá combo (₫) <b>*</b>
-                      </span>
-                      <NhapTien
-                        required
-                        value={draft.gia_combo}
-                        onValueChange={(value) =>
-                          setDraft({ ...draft, gia_combo: value })
-                        }
-                        placeholder="Ví dụ: 250 → 250.000"
-                      />
-                    </label>
+
                     <label className="cm-row">
                       <span>Phạm vi</span>
                       <select
@@ -819,23 +855,31 @@ export default function GoiGiaCombo({ token }: { token: string }) {
                       >
                         <option value="toan_he_thong">Toàn bộ chi nhánh</option>
                         <option value="chi_nhanh">Chọn chi nhánh</option>
-                        <option value="phong">
-                          Chọn phòng của các chi nhánh
-                        </option>
+                        <option value="phong">Chọn phòng của các chi nhánh</option>
                       </select>
                     </label>
-                    <label className="cm-row">
-                      <span>Trạng thái</span>
-                      <select
-                        value={draft.trang_thai}
-                        onChange={(e) =>
-                          setDraft({ ...draft, trang_thai: e.target.value })
-                        }
-                      >
-                        <option>Đang bán</option>
-                        <option>Tạm ngưng</option>
-                      </select>
-                    </label>
+                    <div className="cm-row cm-pricing-pair">
+                      <label>
+                        <span>Trạng thái</span>
+                        <select
+                          value={draft.trang_thai}
+                          onChange={(e) => setDraft({ ...draft, trang_thai: e.target.value })}
+                        >
+                          <option>Đang bán</option>
+                          <option>Tạm ngưng</option>
+                        </select>
+                      </label>
+                      <label>
+                        <span>Loại combo</span>
+                        <select
+                          value={hourly ? "gio" : "dich_vu"}
+                          onChange={(e) => setHourly(e.target.value === "gio")}
+                        >
+                          <option value="dich_vu">Combo dịch vụ</option>
+                          <option value="gio">Combo giờ</option>
+                        </select>
+                      </label>
+                    </div>
                     {draft.pham_vi === "chi_nhanh" && (
                       <div className="cm-row cm-branch-area">
                         <span>
@@ -850,19 +894,14 @@ export default function GoiGiaCombo({ token }: { token: string }) {
                                 onChange={() =>
                                   setDraft({
                                     ...draft,
-                                    chi_nhanh_ids: toggle(
-                                      draft.chi_nhanh_ids,
-                                      b.id,
-                                    ),
+                                    chi_nhanh_ids: toggle(draft.chi_nhanh_ids, b.id),
                                   })
                                 }
                               />
                               {b.ten_homestay}
                             </label>
                           ))}
-                          {!branches.length && (
-                            <small>Chưa có chi nhánh.</small>
-                          )}
+                          {!branches.length && <small>Chưa có chi nhánh.</small>}
                         </div>
                       </div>
                     )}
@@ -893,11 +932,7 @@ export default function GoiGiaCombo({ token }: { token: string }) {
                             {Array.from(
                               new Map(
                                 rooms
-                                  .filter(
-                                    (r) =>
-                                      !roomBranch ||
-                                      r.homestay_id === roomBranch,
-                                  )
+                                  .filter((r) => !roomBranch || r.homestay_id === roomBranch)
                                   .map((r) => [r.loai_phong_id, r.ten_loai]),
                               ).entries(),
                             ).map(([id, name]) => (
@@ -937,29 +972,20 @@ export default function GoiGiaCombo({ token }: { token: string }) {
                                     onChange={() =>
                                       setDraft({
                                         ...draft,
-                                        phong_ids: toggle(
-                                          draft.phong_ids,
-                                          r.id,
-                                        ),
+                                        phong_ids: toggle(draft.phong_ids, r.id),
                                       })
                                     }
                                   />
                                   <span>
                                     {r.ten_phong} ({r.ma_phong})
                                     <small>
-                                      {
-                                        branches.find(
-                                          (b) => b.id === r.homestay_id,
-                                        )?.ten_homestay
-                                      }{" "}
-                                      · {r.ten_loai}
+                                      {branches.find((b) => b.id === r.homestay_id)?.ten_homestay} ·{" "}
+                                      {r.ten_loai}
                                     </small>
                                   </span>
                                 </label>
                               ))}
-                              {!availableRooms.length && (
-                                <small>Không có phòng phù hợp.</small>
-                              )}
+                              {!availableRooms.length && <small>Không có phòng phù hợp.</small>}
                             </div>
                           </div>
                           <div>
@@ -967,9 +993,7 @@ export default function GoiGiaCombo({ token }: { token: string }) {
                               Đã chọn {draft.phong_ids.length} phòng{" "}
                               <button
                                 type="button"
-                                onClick={() =>
-                                  setDraft({ ...draft, phong_ids: [] })
-                                }
+                                onClick={() => setDraft({ ...draft, phong_ids: [] })}
                               >
                                 Bỏ chọn tất cả
                               </button>
@@ -982,11 +1006,7 @@ export default function GoiGiaCombo({ token }: { token: string }) {
                                     <span>
                                       {r.ten_phong} ({r.ma_phong})
                                       <small>
-                                        {
-                                          branches.find(
-                                            (b) => b.id === r.homestay_id,
-                                          )?.ten_homestay
-                                        }{" "}
+                                        {branches.find((b) => b.id === r.homestay_id)?.ten_homestay}{" "}
                                         · {r.ten_loai}
                                       </small>
                                     </span>
@@ -996,9 +1016,7 @@ export default function GoiGiaCombo({ token }: { token: string }) {
                                       onClick={() =>
                                         setDraft({
                                           ...draft,
-                                          phong_ids: draft.phong_ids.filter(
-                                            (id) => id !== r.id,
-                                          ),
+                                          phong_ids: draft.phong_ids.filter((id) => id !== r.id),
                                         })
                                       }
                                     >
@@ -1006,49 +1024,71 @@ export default function GoiGiaCombo({ token }: { token: string }) {
                                     </button>
                                   </div>
                                 ))}
-                              {!draft.phong_ids.length && (
-                                <small>Chưa chọn phòng.</small>
-                              )}
+                              {!draft.phong_ids.length && <small>Chưa chọn phòng.</small>}
                             </div>
                           </div>
                         </div>
                       </div>
                     )}
-                    <label className="cm-row">
-                      <span>Loại combo</span>
-                      <select
-                        value={hourly ? "gio" : "dich_vu"}
-                        onChange={(e) => setHourly(e.target.value === "gio")}
-                      >
-                        <option value="dich_vu">Combo dịch vụ</option>
-                        <option value="gio">Combo giờ</option>
-                      </select>
-                    </label>
-                    {hourly ? (
-                      <label className="cm-row">
-                        <span>
-                          Số giờ <b>*</b>
-                        </span>
-                        <input
-                          required
-                          type="number"
-                          min="1"
-                          max="744"
-                          step="1"
-                          value={draft.so_gio_bao_gom}
-                          onChange={(e) =>
-                            setDraft({
-                              ...draft,
-                              so_gio_bao_gom: e.target.value,
-                            })
-                          }
-                        />
-                      </label>
-                    ) : (
-                      <div className="cm-row cm-service-note">
-                        <span>Số giờ</span>
-                        <small>Không áp dụng cho combo dịch vụ</small>
-                      </div>
+                    {hourly && (
+                      <>
+                        <div className="cm-pricing-pair">
+                          <label>
+                            Hình thức đặt{" "}
+                            <select value={kind} onChange={(e) => setKind(e.target.value)}>
+                              {["Theo giờ", "Theo ngày", "Theo đêm"].map((k) => (
+                                <option key={k}>{k}</option>
+                              ))}
+                            </select>
+                          </label>
+                          <label>
+                            Cách tính giá{" "}
+                            <select value={mode} onChange={(e) => setMode(e.target.value)}>
+                              <option value="gia_co_dinh">Điều chỉnh</option>
+                              <option value="gia_phong">Giá phòng</option>
+                            </select>
+                          </label>
+                        </div>
+                        <div className="cm-pricing-pair">
+                          <label>
+                            <span>
+                              {kind === "Theo giờ"
+                                ? "Giờ đặt"
+                                : kind === "Theo ngày"
+                                  ? "Số ngày"
+                                  : "Số đêm"}{" "}
+                              <b>*</b>
+                            </span>
+                            <input
+                              required
+                              type="number"
+                              min="1"
+                              max="168"
+                              step="1"
+                              value={draft.so_gio_bao_gom}
+                              onChange={(e) =>
+                                setDraft({
+                                  ...draft,
+                                  so_gio_bao_gom: e.target.value,
+                                })
+                              }
+                            />
+                          </label>
+                          {mode === "gia_phong" && (
+                            <label>
+                              Giờ tặng{" "}
+                              <input
+                                type="number"
+                                min={0}
+                                max={24}
+                                step={0.5}
+                                value={gift / 60}
+                                onChange={(e) => setGift(Number(e.target.value) * 60)}
+                              />
+                            </label>
+                          )}
+                        </div>
+                      </>
                     )}
                     <div className="cm-row cm-date-range">
                       <span>
@@ -1056,22 +1096,12 @@ export default function GoiGiaCombo({ token }: { token: string }) {
                       </span>
                       <RangePicker
                         start={draft.bat_dau.slice(0, 10) || today}
-                        end={
-                          draft.ket_thuc.slice(0, 10) ||
-                          draft.bat_dau.slice(0, 10) ||
-                          today
-                        }
+                        end={draft.ket_thuc.slice(0, 10) || draft.bat_dau.slice(0, 10) || today}
                         onChange={(a, b) =>
                           setDraft({
                             ...draft,
-                            bat_dau:
-                              a +
-                              "T" +
-                              (draft.bat_dau.slice(11, 16) || "00:00"),
-                            ket_thuc:
-                              b +
-                              "T" +
-                              (draft.ket_thuc.slice(11, 16) || "23:59"),
+                            bat_dau: a + "T" + (draft.bat_dau.slice(11, 16) || "00:00"),
+                            ket_thuc: b + "T" + (draft.ket_thuc.slice(11, 16) || "23:59"),
                           })
                         }
                         compact
@@ -1086,14 +1116,12 @@ export default function GoiGiaCombo({ token }: { token: string }) {
                           Từ
                           <ChonGio
                             label="Giờ bắt đầu áp dụng"
+                            step={30}
                             value={draft.bat_dau.slice(11, 16)}
                             onChange={(value) =>
                               setDraft({
                                 ...draft,
-                                bat_dau:
-                                  (draft.bat_dau.slice(0, 10) || today) +
-                                  "T" +
-                                  value,
+                                bat_dau: (draft.bat_dau.slice(0, 10) || today) + "T" + value,
                               })
                             }
                           />
@@ -1102,6 +1130,7 @@ export default function GoiGiaCombo({ token }: { token: string }) {
                           Đến
                           <ChonGio
                             label="Giờ kết thúc áp dụng"
+                            step={30}
                             value={draft.ket_thuc.slice(11, 16)}
                             onChange={(value) =>
                               setDraft({
@@ -1119,132 +1148,112 @@ export default function GoiGiaCombo({ token }: { token: string }) {
                       </div>
                     </div>
 
+                    {hourly && (
+                      <div className="cm-row cm-weekly-row">
+                        <span>Khung áp dụng theo thứ</span>
+                        <div className="cm-weekly-windows">
+                          {[
+                            "Thứ hai",
+                            "Thứ ba",
+                            "Thứ tư",
+                            "Thứ năm",
+                            "Thứ sáu",
+                            "Thứ bảy",
+                            "Chủ nhật",
+                          ].map((day, index) => {
+                            const weekday = index + 1;
+                            const slots = windows.filter((w) => w.thu_iso === weekday);
+                            return (
+                              <div key={day} className="cm-weekly-day">
+                                <label>
+                                  <input
+                                    type="checkbox"
+                                    checked={slots.length > 0}
+                                    onChange={(e) => {
+                                      setWindows((v) =>
+                                        e.target.checked
+                                          ? [...v, { thu_iso: weekday, tu_phut: 0, den_phut: 1440 }]
+                                          : v.filter((w) => w.thu_iso !== weekday),
+                                      );
+                                    }}
+                                  />
+                                  {day}
+                                </label>
+                                {slots.map((slot, i) => {
+                                  const format = (n: number) =>
+                                    String(Math.floor(n / 60)).padStart(2, "0") +
+                                    ":" +
+                                    String(n % 60).padStart(2, "0");
+                                  const update = (field: "tu_phut" | "den_phut", n: number) =>
+                                    setWindows((v) =>
+                                      v.map((w) => (w === slot ? { ...w, [field]: n } : w)),
+                                    );
+                                  const minutes = (time: string) =>
+                                    Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+                                  return (
+                                    <div key={i} className="cm-weekly-window">
+                                      <ChonGio
+                                        label={day + " từ giờ"}
+                                        value={format(slot.tu_phut)}
+                                        step={30}
+                                        onChange={(time) => update("tu_phut", minutes(time))}
+                                      />
+                                      <ChonGio
+                                        label={day + " đến giờ"}
+                                        value={format(slot.den_phut)}
+                                        step={30}
+                                        onChange={(time) => update("den_phut", minutes(time))}
+                                      />
+                                      <button
+                                        type="button"
+                                        onClick={() => update("den_phut", 1440)}
+                                      >
+                                        Đến 24:00
+                                      </button>
+                                      {slots.length > 1 && (
+                                        <button
+                                          type="button"
+                                          aria-label="Xóa khung giờ"
+                                          onClick={() =>
+                                            setWindows((v) => v.filter((w) => w !== slot))
+                                          }
+                                        >
+                                          ×
+                                        </button>
+                                      )}
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
                     <label className="cm-row cm-form-description">
                       <span>Chi tiết</span>
                       <textarea
                         rows={2}
                         maxLength={5000}
                         value={draft.mo_ta}
-                        onChange={(e) =>
-                          setDraft({ ...draft, mo_ta: e.target.value })
-                        }
+                        onChange={(e) => setDraft({ ...draft, mo_ta: e.target.value })}
                         placeholder="Nội dung và điều kiện áp dụng combo"
                       />
                     </label>
-                    <div className="cm-row cm-form-image">
-                      <span>
-                        Ảnh <b>*</b>
-                      </span>
-                      <div className="cm-multi-upload">
-                        <div className="cm-upload-toolbar">
-                          <label className="cm-file-label">
-                            + Thêm ảnh
-                            <input
-                              type="file"
-                              multiple
-                              accept="image/jpeg,image/png,image/webp"
-                              onChange={(e) => {
-                                const next = Array.from(e.target.files || []);
-                                e.target.value = "";
-                                if (
-                                  next.some(
-                                    (f) =>
-                                      ![
-                                        "image/jpeg",
-                                        "image/png",
-                                        "image/webp",
-                                      ].includes(f.type) || f.size > 5242880,
-                                  )
-                                ) {
-                                  setFormError(
-                                    "Chọn JPG, PNG hoặc WebP tối đa 5 MB mỗi ảnh.",
-                                  );
-                                  return;
-                                }
-                                if (
-                                  next.length +
-                                    files.length +
-                                    keptImages.length >
-                                  8
-                                ) {
-                                  setFormError("Mỗi combo tối đa 8 ảnh.");
-                                  return;
-                                }
-                                setFiles((v) => [...v, ...next]);
-                                setFormError("");
-                              }}
-                            />
-                          </label>
-                          <small>
-                            {keptImages.length + files.length}/8 ảnh · tối đa 5
-                            MB/ảnh
-                          </small>
-                        </div>
-                        <div className="cm-image-previews">
-                          {keptImages.map((image, i) => (
-                            <div key={image.key}>
-                              {image.url && (
-                                <img
-                                  src={image.url}
-                                  alt={"Ảnh đã lưu " + (i + 1)}
-                                />
-                              )}
-                              <button
-                                type="button"
-                                aria-label={"Bỏ ảnh đã lưu " + (i + 1)}
-                                onClick={() =>
-                                  setKeptImages((v) =>
-                                    v.filter((x) => x.key !== image.key),
-                                  )
-                                }
-                              >
-                                ×
-                              </button>
-                              <small>{i === 0 ? "Ảnh bìa" : "Đã lưu"}</small>
-                              {i > 0 && (
-                                <button
-                                  type="button"
-                                  className="cm-set-cover"
-                                  onClick={() =>
-                                    setKeptImages((v) => [
-                                      image,
-                                      ...v.filter((x) => x.key !== image.key),
-                                    ])
-                                  }
-                                >
-                                  Đặt bìa
-                                </button>
-                              )}
-                            </div>
-                          ))}
-                          {previews.map((url, i) => (
-                            <div key={url}>
-                              <img src={url} alt={"Ảnh mới " + (i + 1)} />
-                              <button
-                                type="button"
-                                aria-label={"Bỏ ảnh mới " + (i + 1)}
-                                onClick={() =>
-                                  setFiles((v) =>
-                                    v.filter((_, index) => index !== i),
-                                  )
-                                }
-                              >
-                                ×
-                              </button>
-                              <small>
-                                {!keptImages.length && i === 0
-                                  ? "Ảnh bìa"
-                                  : "Ảnh mới"}
-                              </small>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    </div>
-                    <small className="cm-time-hint">
-                      Thời gian theo giờ Việt Nam (UTC+7). Combo chỉ áp dụng khi
-                      toàn bộ thời gian đặt nằm trong khoảng trên.
-                    </small>
+
+                    {(!hourly || mode === "gia_co_dinh") && (
+                      <label className="cm-row cm-price-row">
+                        <span>
+                          Giá combo (₫) <b>*</b>
+                        </span>
+                        <NhapTien
+                          required
+                          value={draft.gia_combo}
+                          onValueChange={(value) => setDraft({ ...draft, gia_combo: value })}
+                          placeholder="Ví dụ: 250 → 250.000"
+                        />
+                      </label>
+                    )}
                   </fieldset>
                   {formError && (
                     <p className="cm-alert" role="alert">
@@ -1252,18 +1261,10 @@ export default function GoiGiaCombo({ token }: { token: string }) {
                     </p>
                   )}
                   <footer>
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => setModal(null)}
-                    >
+                    <button type="button" disabled={busy} onClick={() => setModal(null)}>
                       Hủy
                     </button>
-                    <button
-                      className="cm-primary"
-                      disabled={busy}
-                      type="submit"
-                    >
+                    <button className="cm-primary" disabled={busy} type="submit">
                       {busy ? "Đang lưu…" : "Lưu combo"}
                     </button>
                   </footer>

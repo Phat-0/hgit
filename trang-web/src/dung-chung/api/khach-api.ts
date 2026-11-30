@@ -41,4 +41,4 @@ export async function khachApi<T>(
       typeof j.code === "string" ? j.code : undefined,
     );
   return j;
-}
+}

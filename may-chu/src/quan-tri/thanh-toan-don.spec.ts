@@ -17,4 +17,4 @@ describe('Tiền đã ghi nhận của đơn', () => {
   ])('từ chối trạng thái và số tiền không khớp %s/%s', (state, amount) =>
     expect(() => soTienDaGhiNhan(String(state), amount, 200000)).toThrow(),
   );
-});
+});

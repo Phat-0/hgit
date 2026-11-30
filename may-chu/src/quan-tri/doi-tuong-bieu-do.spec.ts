@@ -32,4 +32,4 @@ describe('Nhóm so sánh thu chi', () => {
     expect(() => docDoiTuong([obj, obj])).toThrow();
     expect(() => docDoiTuong(Array(21).fill(obj))).toThrow();
   });
-});
+});

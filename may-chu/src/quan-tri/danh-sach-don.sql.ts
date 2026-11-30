@@ -22,6 +22,7 @@ export const DON_CO_SO=`WITH danh_sach AS (
  COALESCE(d.so_dien_thoai_dat,n.so_dien_thoai) AS so_dien_thoai,
  p.ten_phong,p.ma_phong,p.trang_thai_van_hanh AS tinh_trang_phong_hien_tai,
  l.ten_loai AS ten_loai_phong,h.ten_homestay,co.ten_combo AS combo,km.ten_khuyen_mai,
+ km.ma_khuyen_mai AS ma_voucher,coalesce(sk.so_tien_giam,0) AS tien_giam,
  (d.trang_thai IN ('Chờ xác nhận','Đã xác nhận')
   AND d.tra_phong_luc+interval '30 minutes'<=now()
   AND d.khach_xac_nhan_den_luc IS NULL AND d.da_nhan_phong_luc IS NULL) AS khong_nhan_phong
@@ -43,4 +44,4 @@ export function nhanTrangThaiDon(row:{trang_thai:string;khong_nhan_phong?:boolea
  if(row.trang_thai==='Đã xác nhận'&&row.can_xac_nhan_lai)return 'Chờ xác nhận';
  return ({'Đã xác nhận':'Chờ nhận phòng','Đã trả phòng':'Hoàn thành'} as Record<string,string>)[row.trang_thai]||row.trang_thai;
 }
-
+

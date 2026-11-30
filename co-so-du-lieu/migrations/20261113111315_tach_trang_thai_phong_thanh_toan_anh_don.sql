@@ -31,4 +31,4 @@ ALTER TABLE public.anh_don_dat_phong ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.hoi_thoai_don_dat_phong,public.anh_don_dat_phong FROM anon,authenticated;
 INSERT INTO storage.buckets(id,name,public,file_size_limit,allowed_mime_types) VALUES('anh-don','anh-don',false,5242880,ARRAY['image/jpeg','image/png','image/webp']) ON CONFLICT(id) DO NOTHING;
 INSERT INTO public.migrations_ung_dung(phien_ban) VALUES('20261113111315_tach_trang_thai_phong_thanh_toan_anh_don') ON CONFLICT DO NOTHING;
-CREATE INDEX dat_phong_van_hanh_phong_idx ON public.dat_phong(phong_id,tra_phong_luc DESC) WHERE trang_thai IN ('Đã xác nhận','Đã nhận phòng','Đã trả phòng');
+CREATE INDEX dat_phong_van_hanh_phong_idx ON public.dat_phong(phong_id,tra_phong_luc DESC) WHERE trang_thai IN ('Đã xác nhận','Đã nhận phòng','Đã trả phòng');

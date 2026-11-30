@@ -20,4 +20,4 @@ CREATE UNIQUE INDEX uq_chat_gui_lai ON public.tin_nhan(cuoc_tro_chuyen_id,ma_phi
 CREATE INDEX idx_chat_thanh_vien ON public.thanh_vien_tro_chuyen(nguoi_dung_id);
 REVOKE ALL ON public.gioi_han_truy_cap,public.thanh_vien_tro_chuyen FROM anon,authenticated;
 -- Không cấp SELECT công khai cho đơn, hội thoại, danh bạ hay tin nhắn.
-COMMIT;
+COMMIT;

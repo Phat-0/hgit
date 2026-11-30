@@ -30,4 +30,4 @@ ALTER TABLE public.nhat_ky_don_dat_phong ENABLE ROW LEVEL SECURITY;
 -- Không cấp quyền công khai cho bảng nhật ký; backend quản trị xử lý.
 -- Không đổi trạng thái đặt phòng sang "Chưa nhận phòng" vì trạng thái này
 -- không thuộc CHECK gốc và sẽ làm thay đổi logic chống trùng lịch.
--- Trạng thái "Chưa nhận phòng" là nhãn suy ra sau 30 phút từ giờ CHECKOUT.
+-- Trạng thái "Chưa nhận phòng" là nhãn suy ra sau 30 phút từ giờ CHECKOUT.

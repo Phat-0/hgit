@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { qlApi, tien, luc } from "./api";
 import TomTatKhach from "./TomTatKhach";
 import HopThoaiKhach from "./HopThoaiKhach";
@@ -15,6 +16,7 @@ export default function KhachHang({ token }: { token: string }) {
       toi_thieu: "",
     }),
     [sort, setSort] = useState("gan_nhat"),
+    [registered, setRegistered] = useState(false),
     [revision, setRevision] = useState(0),
     [error, setError] = useState(""),
     [selected, setSelected] = useState<any>(null),
@@ -22,7 +24,30 @@ export default function KhachHang({ token }: { token: string }) {
     [profile, setProfile] = useState<any>(null),
     [account, setAccount] = useState<{ ho_ten?: string; so_dien_thoai?: string; email?: string } | null>(null),
     [accountStatus, setAccountStatus] = useState(""),
-    [create, setCreate] = useState(false);
+    [create, setCreate] = useState(false),
+    [action, setAction] = useState<"edit" | "delete" | null>(null),
+    [draft, setDraft] = useState({ ten_khach: "", so_dien_thoai: "", ghi_chu: "", ngan_sach_du_kien: "", so_khach_uu_tien: "" }),
+    [saving, setSaving] = useState(false),
+    [actionError, setActionError] = useState(""),
+    [actionPosition, setActionPosition] = useState<{ left: number; top: number } | null>(null);
+  const actionCard = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!actionPosition) return;
+    function closeOutside(event: PointerEvent) {
+      if (event.target instanceof Node && !actionCard.current?.contains(event.target)) {
+        setActionPosition(null);
+      }
+    }
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") setActionPosition(null);
+    }
+    document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOutside);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [actionPosition]);
   useEffect(() => {
     let active = true;
     const timer = setTimeout(() => {
@@ -76,7 +101,7 @@ export default function KhachHang({ token }: { token: string }) {
     return () => { active = false; };
   }, [token, profile, revision]);
   const rows = [...data.khach]
-    .filter((r: any) => !r.thong_tin_bo_sung?.luu_tru)
+    .filter((r: any) => !r.thong_tin_bo_sung?.luu_tru && (!registered || r.nguoi_dung_id || r.khach_khoa?.startsWith("u:")))
     .sort((a: any, b: any) =>
       sort === "ten"
         ? String(a.ten_khach || "").localeCompare(
@@ -87,6 +112,49 @@ export default function KhachHang({ token }: { token: string }) {
           ? +new Date(b.gan_nhat || 0) - +new Date(a.gan_nhat || 0)
           : Number(b[sort] || 0) - Number(a[sort] || 0),
     );
+  function startAction(next: "edit" | "delete") {
+    const saved = detail.ho_so;
+    const extra = saved?.thong_tin_bo_sung;
+    setDraft({
+      ten_khach: extra?.ten_khach ?? selected.ten_khach ?? "",
+      so_dien_thoai: extra?.so_dien_thoai ?? selected.so_dien_thoai ?? "",
+      ghi_chu: extra?.ghi_chu ?? "",
+      ngan_sach_du_kien: String(saved?.ngan_sach_du_kien ?? ""),
+      so_khach_uu_tien: String(saved?.so_khach_uu_tien ?? ""),
+    });
+    setActionError("");
+    setActionPosition(null);
+    setAction(next);
+  }
+
+  async function saveCustomer() {
+    if (saving || !selected || !detail || !action) return;
+    const saved = detail.ho_so;
+    setSaving(true);
+    setActionError("");
+    try {
+      await qlApi(token, "khach-hang", "POST", {
+        ...draft,
+        khach_khoa: selected.khach_khoa,
+        luu_tru: action === "delete",
+        dong_y_phan_tich_ai: saved?.dong_y_phan_tich_ai === true,
+        bang_chung_dong_y: saved?.thong_tin_bo_sung?.bang_chung_dong_y ?? "",
+        so_thich: (detail.so_thich ?? []).map((item: any) => ({
+          ten: item.ten_thuoc_tinh,
+          gia_tri: item.gia_tri,
+          nguon: item.nguon,
+        })),
+      });
+      setAction(null);
+      setSelected(null);
+      setRevision((value) => value + 1);
+    } catch (e) {
+      setActionError((e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
   function frequency(r: any) {
     const first = Date.parse(r.lan_dau),
       last = Date.parse(r.gan_nhat);
@@ -146,7 +214,7 @@ export default function KhachHang({ token }: { token: string }) {
           }
         />
         <select
-          aria-label="Sắp xếp khách"
+          aria-label="Sắp xếp khách" style={{width:120}}
           value={sort}
           onChange={(e) => setSort(e.target.value)}
         >
@@ -163,7 +231,8 @@ export default function KhachHang({ token }: { token: string }) {
             </option>
           ))}
         </select>
-        <button onClick={() => setCreate(true)}>+ Thêm khách</button>
+        <button type="button" aria-pressed={registered} onClick={()=>setRegistered(v=>!v)}>Tài khoản</button>
+        <button type="button" aria-label="Thêm khách" title="Thêm khách" onClick={()=>setCreate(true)}>＋</button>
       </div>
       <div className="ql-table">
         <table>
@@ -189,9 +258,16 @@ export default function KhachHang({ token }: { token: string }) {
                 className={
                   selected?.khach_khoa === r.khach_khoa ? "ql-selected" : ""
                 }
-                onClick={() =>
-                  setSelected(selected?.khach_khoa === r.khach_khoa ? null : r)
-                }
+                onClick={(event) => {
+                  if (selected?.khach_khoa !== r.khach_khoa) {
+                    setDetail(null);
+                    setSelected(r);
+                  }
+                  setActionPosition({
+                    left: Math.max(8, Math.min(event.clientX, window.innerWidth - 168)),
+                    top: Math.max(8, Math.min(event.clientY + 8, window.innerHeight - 62)),
+                  });
+                }}
               >
                 <td>
                   {r.ten_khach}
@@ -257,6 +333,20 @@ export default function KhachHang({ token }: { token: string }) {
         </table>
         {!rows.length && <p>Chưa có khách phù hợp</p>}
       </div>
+      {actionPosition && createPortal(
+        <div
+          ref={actionCard}
+          className="kh-customer-action-card"
+          style={actionPosition}
+          role="group"
+          aria-label="Thao tác khách hàng"
+          aria-busy={!detail && !error}
+        >
+          <button type="button" disabled={!detail} onClick={() => startAction("edit")}>Sửa</button>
+          <button type="button" disabled={!detail} onClick={() => startAction("delete")}>Xóa</button>
+        </div>,
+        document.body,
+      )}
       {selected && detail && (
         <section className="kh-order-history">
           <div className="ql-head">
@@ -302,6 +392,41 @@ export default function KhachHang({ token }: { token: string }) {
             {!detail.don.length && <p>Chưa có đơn</p>}
           </div>
         </section>
+      )}
+      {action && (
+        <HopThoaiKhach
+          title={action === "delete" ? "Xóa hồ sơ khách?" : "Sửa hồ sơ khách"}
+          busy={saving}
+          onClose={() => setAction(null)}
+        >
+          <form className="ql-form" onSubmit={(event) => {
+            event.preventDefault();
+            void saveCustomer();
+          }}>
+            {action === "delete" ? (
+              <p>Ẩn hồ sơ khỏi danh sách khách hàng. Tài khoản và lịch sử đơn vẫn được lưu.</p>
+            ) : (
+              <>
+                <label>Email<input type="email" readOnly value={detail?.tai_khoan?.email ?? ""} /></label>
+                {([
+                  ["ten_khach", "Tên khách", "text"],
+                  ["so_dien_thoai", "Điện thoại", "tel"],
+                  ["ghi_chu", "Ghi chú", "text"],
+                  ["ngan_sach_du_kien", "Ngân sách", "number"],
+                  ["so_khach_uu_tien", "Số khách ưu tiên", "number"],
+                ] as const).map(([key, label, type]) => (
+                  <label key={key}>
+                    {label}
+                    <input type={type} required={key === "ten_khach"} value={draft[key]}
+                      onChange={(event) => setDraft({ ...draft, [key]: event.target.value })} />
+                  </label>
+                ))}
+              </>
+            )}
+            {actionError && <p role="alert" className="ql-error">{actionError}</p>}
+            <footer><button type="submit" disabled={saving}>{action === "delete" ? "Xác nhận xóa" : "Lưu"}</button></footer>
+          </form>
+        </HopThoaiKhach>
       )}
       {profile && (
         <HopThoaiKhach

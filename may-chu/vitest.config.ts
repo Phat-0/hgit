@@ -10,4 +10,4 @@ export default defineConfig({
     root: './',
     include: ['**/*.spec.ts'],
   },
-});
+});

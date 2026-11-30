@@ -171,4 +171,4 @@ describe('Combo nhiều ảnh', () => {
     expect(upload).not.toHaveBeenCalled();
     expect(calls.at(-1)).toBe('COMMIT');
   });
-});
+});

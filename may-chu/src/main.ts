@@ -15,4 +15,4 @@ async function bootstrap() {
   ganChatThoiGianThuc(app.getHttpServer(), (id, token, guest, ip) => chat.authorizeSocket(id, token, guest, ip));
   await app.listen(process.env.PORT ?? 3000);
 }
-await bootstrap();
+await bootstrap();
