@@ -18,15 +18,11 @@ cd hgit
 
 1. Tạo dự án Supabase trống. Trong SQL Editor, chạy [schema.sql](co-so-du-lieu/schema.sql) một lần. Tệp chứa cấu trúc bảng, khóa ngoại, ràng buộc, trigger và quyền. Supabase cung cấp sẵn schema `auth` và các vai trò hệ thống.
 2. Chạy [khoi-tao-demo.sql](co-so-du-lieu/du-lieu-mau/khoi-tao-demo.sql) để tạo chi nhánh Charmy Demo, hai phòng P01/P02, giá và cấu hình cơ bản.
-3. Các [migration](co-so-du-lieu/migrations) lưu lịch sử nâng cấp. Với dự án đã có dữ liệu, dùng migration phù hợp với phiên bản hiện tại sau khi sao lưu.
-4. Để thử tải ảnh và tệp, chạy [khoi-tao-storage.sql](co-so-du-lieu/du-lieu-mau/khoi-tao-storage.sql). Chỉ bucket `anh-trang-chu` công khai.
+3. Để thiết lập tải ảnh và tệp, chạy [khoi-tao-storage.sql](co-so-du-lieu/du-lieu-mau/khoi-tao-storage.sql). Chỉ bucket `anh-trang-chu` công khai.
 
-### Tài khoản kiểm thử
-tài khoản quản trị kiểm thử onthinhphat@gmail.com  mk 123451234
+### Tạo tài khoản
 
-tài khoản khách vs@gmail.com  mk 123456789123
-
-Tạo tài khoản khách bằng chức năng **Tạo tài khoản** trên web. Dùng hai email kiểm thử khác nhau nếu kiểm tra đặt trùng. Hoàn tất xác nhận email theo thiết lập Supabase.
+Tạo tài khoản khách bằng chức năng **Tạo tài khoản** trên web. Hoàn tất xác nhận email theo thiết lập Supabase.
 
 Để tạo quản trị viên đầu tiên, tạo một người dùng email đã xác nhận trong **Supabase → Authentication → Users**, sao chép UUID rồi thay giá trị mẫu trong SQL dưới đây. Mật khẩu do người cài đặt tự đặt.
 
@@ -95,28 +91,13 @@ flutter run --dart-define=API_URL=http://10.0.2.2:3000/api
 
 `10.0.2.2` là địa chỉ máy chủ nhìn từ Android Emulator. Dùng URL HTTPS truy cập được từ điện thoại khi đóng gói bản phát hành. Xem [hướng dẫn ứng dụng](ung-dung-di-dong/README.md).
 
-## 6. Kiểm thử
-
-Từ thư mục gốc, cài phụ thuộc và build máy chủ trước khi chạy bộ kiểm thử với PostgreSQL nhúng:
-
-```sh
-npm --prefix may-chu run build
-npm --prefix kiem-thu ci
-npm --prefix kiem-thu run test:all
-```
-
-Dùng `npm --prefix kiem-thu run test:logic` hoặc `npm --prefix kiem-thu run test:db` để chạy từng nhóm. Các ca Playwright nằm trong `kiem-thu/kiem-thu-trinh-duyet.mjs` và cần phiên trình duyệt riêng.
-
-Chatbot dùng Gemini qua API. Kho mã có mã tích hợp và [kịch bản kiểm thử tư vấn](kiem-thu/gemini-khach-dat-trung.md). Đồ án không tự huấn luyện mô hình.
-
-## 7. Cấu trúc mã nguồn
+## 6. Cấu trúc mã nguồn
 
 | Thư mục | Nội dung |
 |---|---|
 | `may-chu/` | Máy chủ NestJS, nghiệp vụ đặt phòng, xác thực, phân quyền, chat và Gemini. |
 | `trang-web/` | React và TypeScript, giao diện khách và quản trị. |
 | `ung-dung-di-dong/` | Ứng dụng Flutter dùng chung API với web. |
-| `co-so-du-lieu/` | Schema PostgreSQL, migration và dữ liệu mẫu. |
-| `kiem-thu/` | Kiểm thử nghiệp vụ và [100 tình huống chatbot](kiem-thu/chatbot-100-tinh-huong.json). |
+| `co-so-du-lieu/` | Schema PostgreSQL và dữ liệu mẫu. |
 
 Thanh toán trong bản này là chuyển khoản qua QR và đối chiếu thủ công. Hệ thống chưa tích hợp API ngân hàng, tự xác nhận đơn sau thanh toán hoặc đăng nhập bằng số điện thoại.
