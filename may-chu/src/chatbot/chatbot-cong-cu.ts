@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import {
   KetNoiKhachService,
   UUID_KHACH,
@@ -264,6 +264,17 @@ export class ChatbotCongCu {
         };
       }
     } catch (e) {
+      if (name === 'bao_gia_phong' && e instanceof ConflictException) {
+        const response = e.getResponse();
+        if (typeof response === 'object' && 'code' in response &&
+            response.code === 'PHONG_KHONG_KHA_DUNG') {
+          return {
+            loi: 'Phòng không khả dụng trong khung giờ yêu cầu. Hãy đề nghị khách chọn giờ hoặc phòng khác.',
+            code: response.code,
+            kha_dung: false,
+          };
+        }
+      }
       if (e instanceof BadRequestException) return { loi: e.message };
       throw e;
     }

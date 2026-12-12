@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { LichPhongService } from './lich-phong.service.js';
 import type { QuanTriService } from './quan-tri.service.js';
 import { GIO_MAC_DINH } from './khung-gio.js';
@@ -36,6 +36,7 @@ function setup(state = 'Trống', registered = false) {
                 homestay_id: room,
                 suc_chua: 2,
                 cho_dat_theo_ngay: true,
+                cho_dat_theo_dem: true,
                 trang_thai_chi_nhanh: 'Đang hoạt động',
                 trang_thai_van_hanh: state,
                 so_gio_toi_thieu: 1,
@@ -74,6 +75,7 @@ describe('Tạo đơn tại trang quản trị', () => {
     const insert = calls.find((x) =>
       x.sql.startsWith('INSERT INTO public.dat_phong'),
     )!;
+    expect(insert.params[2]).toBe(room);
     expect(insert.params[9]).toBe('Đã xác nhận');
     expect(
       calls.some(
@@ -82,6 +84,25 @@ describe('Tạo đơn tại trang quản trị', () => {
           x.params[1] === room,
       ),
     ).toBe(true);
+  });
+  it('nhận đêm liền trước đến sát 06:00 và chặn từ 06:00 giờ Việt Nam', async () => {
+    const now = vi.spyOn(Date, 'now');
+    const booking = {
+      ...valid,
+      hinh_thuc_dat: 'Theo đêm',
+      nhan_phong_luc: '2026-12-08T20:00:00+07:00',
+      tra_phong_luc: '2026-12-09T08:00:00+07:00',
+    };
+    try {
+      now.mockReturnValue(Date.parse('2026-12-09T05:59:59+07:00'));
+      const { service, calls } = setup('Trống', true);
+      await service.createBooking(room, booking);
+      expect(calls.find(({ sql }) => sql.startsWith('INSERT INTO public.dat_phong'))?.params[2]).toBe(room);
+      now.mockReturnValue(Date.parse('2026-12-09T06:00:00+07:00'));
+      await expect(service.createBooking(room, booking)).rejects.toThrow('Giờ nhận phòng đã qua');
+    } finally {
+      now.mockRestore();
+    }
   });
   it('chờ nhân viên xác nhận khi số chưa đăng ký', async () => {
     const { service, calls } = setup();

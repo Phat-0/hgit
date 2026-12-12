@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import type { ComboGioiThieu, PhongKhach } from "../trang-chu/GioiThieuLuuTru";
 import ThuVienAnhKhach from "../trang-chu/ThuVienAnhKhach";
 import BangGiaPhong from "./BangGiaPhong";
+import { giaHienThiCombo, loaiCombo, nhanLoaiCombo } from "../../dung-chung/phan-loai-combo";
 export default function ChiTietComboKhach({
   combo,
   phong,
@@ -95,20 +96,22 @@ export default function ChiTietComboKhach({
           />
         </div>
         <div className="kh-detail-info">
-          <span>Combo lưu trú</span>
+          <span>{nhanLoaiCombo(combo)}</span>
           <h2 id="kh-combo-title">{combo.ten_combo}</h2>
           <p>{combo.mo_ta}</p>
           <section>
             <h3>Giá combo</h3>
             <strong className="kh-combo-price">
-              {Number(combo.gia_combo).toLocaleString("vi-VN")} ₫
+              {giaHienThiCombo(combo)}
             </strong>
             <p>
               {combo.so_gio_bao_gom
                 ? "Bao gồm " +
                   combo.so_gio_bao_gom +
                   " giờ lưu trú. Giờ vượt gói tính theo phụ thu của phòng."
-                : "Giá dịch vụ cộng vào tiền phòng theo lịch đã chọn."}
+                : loaiCombo(combo) === "luu_tru"
+                  ? combo.kieu_combo
+                  : "Giá dịch vụ cộng vào tiền phòng theo lịch đã chọn."}
             </p>
             {combo.bat_dau && (
               <small>

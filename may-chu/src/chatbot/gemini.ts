@@ -45,9 +45,11 @@ export async function answerGemini(input: {
   const model = getGeminiModel();
   const history = structuredClone(input.history),
     used: string[] = [];
-  const signal = AbortSignal.timeout(input.deep ? 55000 : 35000);
+  const signal = AbortSignal.timeout(input.deep ? 70000 : 50000);
   let tokens = 0,
     handoff = false;
+  let requireTool = false;
+  let retriedWithoutSource = false;
   let needs: Record<string, unknown> | undefined;
   for (let round = 0; round < 5; round++) {
     const res = await (input.request || fetch)(
@@ -64,7 +66,7 @@ export async function answerGemini(input: {
           contents: history,
           tools: [{ functionDeclarations: input.tools }],
           toolConfig: {
-            functionCallingConfig: { mode: round === 0 ? 'ANY' : 'AUTO' },
+            functionCallingConfig: { mode: requireTool ? 'ANY' : 'AUTO' },
           },
           generationConfig: {
             temperature: 0.2,
@@ -75,10 +77,14 @@ export async function answerGemini(input: {
           },
         }),
       },
-    );
+    ).catch(() => {
+      throw new Error(signal.aborted ? 'HET_THOI_GIAN' : 'LOI_NHA_CUNG_CAP');
+    });
     if (!res.ok)
       throw new Error(res.status === 429 ? 'GIOI_HAN_AI' : 'LOI_NHA_CUNG_CAP');
-    const body = (await res.json()) as {
+    const body = (await res.json().catch(() => {
+      throw new Error(signal.aborted ? 'HET_THOI_GIAN' : 'LOI_NHA_CUNG_CAP');
+    })) as {
       candidates?: { content?: Content; finishReason?: string }[];
       usageMetadata?: { totalTokenCount?: number };
     };
@@ -98,8 +104,17 @@ export async function answerGemini(input: {
         .join('')
         .trim();
       if (!text || text.length > 4000) throw new Error('TRA_LOI_KHONG_HOP_LE');
-      if (!used.some((name) => name !== 'ghi_nhu_cau'))
+      const clarification =
+        /^(?:Dạ[, ]+)?(?:Bạn|Anh|Chị|Mình)\s+(?:muốn|định|cần|cho Home biết|có thể cho Home biết)\s+[^.?!\n]{1,180}\?$/iu.test(text);
+      const greeting = /^(?:Dạ[, ]+)?(?:Home chào bạn|Xin chào|Chào bạn)[.!]?$/iu.test(text);
+      if (!used.some((name) => name !== 'ghi_nhu_cau') && !clarification && !greeting) {
+        if (!retriedWithoutSource && input.tools.length > 0 && round < 3) {
+          retriedWithoutSource = true;
+          requireTool = true;
+          continue;
+        }
         throw new Error('CHUA_TRA_CUU');
+      }
       if (
         /đã\s+(?:xác nhận\s+(?:thanh toán|đơn)|đặt\s+(?:phòng|đơn)\s+thành công|giữ\s+(?:phòng|chỗ)|hủy\s+(?:đơn|đặt phòng)|hoàn tiền)/iu.test(
           text,
@@ -115,6 +130,7 @@ export async function answerGemini(input: {
       };
     }
     if (calls.length > 5 || round === 4) throw new Error('QUA_NHIEU_CONG_CU');
+    requireTool = false;
     history.push(content);
     const parts: Part[] = [];
     for (const call of calls) {

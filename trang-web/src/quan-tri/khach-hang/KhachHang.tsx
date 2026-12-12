@@ -6,7 +6,20 @@ import HopThoaiKhach from "./HopThoaiKhach";
 import ThemKhach from "./ThemKhach";
 import "./quan-ly.css";
 import "./khach-hang-gon.css";
-export default function KhachHang({ token }: { token: string }) {
+type CustomerAccount = {
+  khach_khoa: string;
+  ho_ten: string | null;
+  email: string | null;
+  so_dien_thoai: string | null;
+};
+
+export default function KhachHang({
+  token,
+  onBooking,
+}: {
+  token: string;
+  onBooking: (id: string) => void;
+}) {
   const [data, setData] = useState<any>({ khach: [], chi_nhanh: [] }),
     [filters, setFilters] = useState({
       tim: "",
@@ -24,6 +37,10 @@ export default function KhachHang({ token }: { token: string }) {
     [profile, setProfile] = useState<any>(null),
     [account, setAccount] = useState<{ ho_ten?: string; so_dien_thoai?: string; email?: string } | null>(null),
     [accountStatus, setAccountStatus] = useState(""),
+    [deleteAccountKey, setDeleteAccountKey] = useState<string | null>(null),
+    [editingAccount, setEditingAccount] = useState<CustomerAccount | null>(null),
+    [accounts, setAccounts] = useState<CustomerAccount[] | null>(null),
+    [accountsError, setAccountsError] = useState(""),
     [create, setCreate] = useState(false),
     [action, setAction] = useState<"edit" | "delete" | null>(null),
     [draft, setDraft] = useState({ ten_khach: "", so_dien_thoai: "", ghi_chu: "", ngan_sach_du_kien: "", so_khach_uu_tien: "" }),
@@ -100,8 +117,18 @@ export default function KhachHang({ token }: { token: string }) {
       .catch(() => { if (active) setAccountStatus("Không tải được thông tin tài khoản."); });
     return () => { active = false; };
   }, [token, profile, revision]);
+  useEffect(() => {
+    if (!registered) return;
+    let active = true;
+    setAccountsError("");
+    void qlApi(token, "khach-hang/tai-khoan")
+      .then((result) => { if (active) setAccounts(result); })
+      .catch((error) => { if (active) setAccountsError(error.message); });
+    return () => { active = false; };
+  }, [token, registered, revision]);
+
   const rows = [...data.khach]
-    .filter((r: any) => !r.thong_tin_bo_sung?.luu_tru && (!registered || r.nguoi_dung_id || r.khach_khoa?.startsWith("u:")))
+    .filter((r: any) => !r.thong_tin_bo_sung?.luu_tru)
     .sort((a: any, b: any) =>
       sort === "ten"
         ? String(a.ten_khach || "").localeCompare(
@@ -155,6 +182,49 @@ export default function KhachHang({ token }: { token: string }) {
     }
   }
 
+  function startAccountEdit(item: CustomerAccount) {
+    setActionError("");
+    setEditingAccount(item);
+  }
+
+  async function saveAccount(event: React.FormEvent) {
+    event.preventDefault();
+    if (!editingAccount || saving) return;
+    setSaving(true);
+    setActionError("");
+    try {
+      const { khach_khoa, ho_ten, so_dien_thoai } = editingAccount;
+      await qlApi(token, "khach-hang/tai-khoan/" + encodeURIComponent(khach_khoa), "PUT", {
+        ho_ten,
+        so_dien_thoai,
+      });
+      setEditingAccount(null);
+      setRevision((value) => value + 1);
+    } catch (error) {
+      setActionError((error as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function deleteAccount() {
+    if (saving || !deleteAccountKey) return;
+    setSaving(true);
+    setActionError("");
+    try {
+      await qlApi(token, "khach-hang/tai-khoan/" + encodeURIComponent(deleteAccountKey), "DELETE");
+      setAccounts((list) => list?.filter((item) => item.khach_khoa !== deleteAccountKey) ?? null);
+      setDeleteAccountKey(null);
+      setAccount(null);
+      setProfile(null);
+      setRevision((value) => value + 1);
+    } catch (error) {
+      setActionError((error as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
   function frequency(r: any) {
     const first = Date.parse(r.lan_dau),
       last = Date.parse(r.gan_nhat);
@@ -165,12 +235,13 @@ export default function KhachHang({ token }: { token: string }) {
   }
   return (
     <section className="ql-page kh-customers" aria-label="Quản lý khách hàng">
-      {error && (
+      {!registered && error && (
         <p className="ql-error" role="alert">
           {error}
         </p>
       )}
       <div className="kh-customer-tools">
+        {!registered && <>
         <input
           aria-label="Tìm khách"
           placeholder="Tên, điện thoại…"
@@ -231,10 +302,44 @@ export default function KhachHang({ token }: { token: string }) {
             </option>
           ))}
         </select>
-        <button type="button" aria-pressed={registered} onClick={()=>setRegistered(v=>!v)}>Tài khoản</button>
+        </>}
+        <button type="button" aria-pressed={!registered} onClick={() => setRegistered(false)}>Khách hàng</button>
+        <button type="button" aria-pressed={registered} onClick={() => {
+          setActionPosition(null);
+          setSelected(null);
+          setRegistered(true);
+        }}>Tài khoản</button>
         <button type="button" aria-label="Thêm khách" title="Thêm khách" onClick={()=>setCreate(true)}>＋</button>
       </div>
-      <div className="ql-table">
+      {registered ? (
+        <div className="ql-table">
+          {accountsError && <p role="alert" className="ql-error">{accountsError}</p>}
+          <table>
+            <thead>
+              <tr><th>Họ tên</th><th>Email</th><th>Điện thoại</th><th>Thao tác</th></tr>
+            </thead>
+            <tbody>
+              {accounts?.map((item) => (
+                <tr key={item.khach_khoa}>
+                  <td>{item.ho_ten || "—"}</td>
+                  <td>{item.email || "—"}</td>
+                  <td>{item.so_dien_thoai || "—"}</td>
+                  <td>
+                    <button type="button" onClick={() => startAccountEdit(item)}>Sửa thông tin</button>{" "}
+                    <button type="button" onClick={() => {
+                      setActionError("");
+                      setDeleteAccountKey(item.khach_khoa);
+                    }}>Xóa tài khoản</button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {!accountsError && !accounts?.length && (
+            <p role="status">{accounts ? "Chưa có tài khoản khách" : "Đang tải tài khoản…"}</p>
+          )}
+        </div>
+      ) : <div className="ql-table">
         <table>
           <thead>
             <tr>
@@ -273,7 +378,7 @@ export default function KhachHang({ token }: { token: string }) {
                   {r.ten_khach}
                   <small>
                     {r.so_dien_thoai || "Chưa có điện thoại"}
-                    {!r.khach_khoa?.startsWith("u:") ? " · Chưa đăng ký" : ""}
+                    {!r.co_tai_khoan ? " · Chưa có tài khoản" : ""}
                   </small>
                 </td>
                 <td>
@@ -332,7 +437,7 @@ export default function KhachHang({ token }: { token: string }) {
           </tbody>
         </table>
         {!rows.length && <p>Chưa có khách phù hợp</p>}
-      </div>
+      </div>}
       {actionPosition && createPortal(
         <div
           ref={actionCard}
@@ -371,9 +476,12 @@ export default function KhachHang({ token }: { token: string }) {
               </thead>
               <tbody>
                 {detail.don.map((d: any) => (
-                  <tr key={d.id}>
+                  <tr key={d.id} onClick={() => onBooking(d.id)}>
                     <td>
-                      {d.ma_dat_phong}
+                      <button type="button" onClick={(event) => {
+                        event.stopPropagation();
+                        onBooking(d.id);
+                      }}>{d.ma_dat_phong}</button>
                       <small>
                         {d.ten_homestay} · {d.ten_phong}
                       </small>
@@ -428,19 +536,69 @@ export default function KhachHang({ token }: { token: string }) {
           </form>
         </HopThoaiKhach>
       )}
-      {profile && (
+      {deleteAccountKey && (
         <HopThoaiKhach
-          title={"Hồ sơ · " + profile.ten_khach}
-          onClose={() => setProfile(null)}
+          title="Xác nhận xóa tài khoản?"
+          narrow
+          busy={saving}
+          onClose={() => setDeleteAccountKey(null)}
         >
+          {actionError && <p role="alert" className="ql-error">{actionError}</p>}
+          <div className="ql-actions">
+            <button type="button" disabled={saving} onClick={() => setDeleteAccountKey(null)}>
+              Quay lại
+            </button>
+            <button type="button" className="ql-primary" disabled={saving} onClick={() => void deleteAccount()}>
+              {saving ? "Đang xóa…" : "Xác nhận xóa"}
+            </button>
+          </div>
+        </HopThoaiKhach>
+      )}
+      {editingAccount && (
+        <HopThoaiKhach title="Sửa thông tin tài khoản" narrow busy={saving} onClose={() => setEditingAccount(null)}>
+          <form className="ql-form" onSubmit={saveAccount}>
+            <label className="ql-wide">Họ tên
+              <input required minLength={2} maxLength={150} value={editingAccount.ho_ten ?? ""}
+                onChange={(event) => setEditingAccount({ ...editingAccount, ho_ten: event.target.value })} />
+            </label>
+            <label className="ql-wide">Số điện thoại
+              <input type="tel" maxLength={24} value={editingAccount.so_dien_thoai ?? ""}
+                onChange={(event) => setEditingAccount({ ...editingAccount, so_dien_thoai: event.target.value })} />
+            </label>
+            <label className="ql-wide">Email
+              <input type="email" readOnly value={editingAccount.email ?? ""} />
+            </label>
+            {actionError && <p role="alert" className="ql-error ql-wide">{actionError}</p>}
+            <footer><button type="submit" className="ql-primary" disabled={saving}>Lưu thông tin</button></footer>
+          </form>
+        </HopThoaiKhach>
+      )}
+      {profile && !deleteAccountKey && !editingAccount && (
+        <HopThoaiKhach title={"Hồ sơ · " + profile.ten_khach} onClose={() => setProfile(null)}>
           <section aria-label="Thông tin tài khoản" className="kh-customer-account">
             <h4>Thông tin tài khoản</h4>
             {accountStatus && <p role="status">{accountStatus}</p>}
-            {account && <dl>
-              <dt>Họ tên</dt><dd>{account.ho_ten || profile.ten_khach || "Chưa cập nhật"}</dd>
-              <dt>Số điện thoại</dt><dd>{account.so_dien_thoai || "Chưa liên kết"}</dd>
-              <dt>Email</dt><dd>{account.email || "Chưa liên kết"}</dd>
-            </dl>}
+            {account && <>
+              <dl>
+                <dt>Họ tên</dt><dd>{account.ho_ten || profile.ten_khach || "Chưa cập nhật"}</dd>
+                <dt>Số điện thoại</dt><dd>{account.so_dien_thoai || "Chưa liên kết"}</dd>
+                <dt>Email</dt><dd>{account.email || "Chưa liên kết"}</dd>
+              </dl>
+              {profile.khach_khoa.startsWith("u:") && (
+                <>
+                  <button type="button" onClick={() => startAccountEdit({
+                    khach_khoa: profile.khach_khoa,
+                    ho_ten: account.ho_ten || profile.ten_khach || null,
+                    email: account.email ?? null,
+                    so_dien_thoai: account.so_dien_thoai ?? null,
+                  })}>Sửa thông tin</button>{" "}
+                  <button type="button" onClick={() => {
+                    setActionError("");
+                    setDeleteAccountKey(profile.khach_khoa);
+                  }}>Xóa tài khoản</button>
+                </>
+              )}
+            </>}
           </section>
           <TomTatKhach
             key={profile.khach_khoa}

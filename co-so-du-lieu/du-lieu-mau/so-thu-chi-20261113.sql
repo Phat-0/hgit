@@ -13,4 +13,4 @@ seed AS (
  SELECT s.ngay,s.ten,s.so_tien,s.loai,s.homestay_id,s.phong_id,'DỮ LIỆU MẪU · Không phải giao dịch thực tế · mau-so-thu-chi-20261113-v1',s.mau,a.id FROM seed s CROSS JOIN actor a WHERE NOT EXISTS(SELECT 1 FROM public.so_thu_chi old WHERE old.ten=s.ten AND old.phong_id IS NOT DISTINCT FROM s.phong_id AND old.ghi_chu LIKE '%mau-so-thu-chi-20261113-v1%') RETURNING *
 )
 INSERT INTO public.nhat_ky_he_thong(ban_ghi_id,nguoi_thuc_hien_id,hanh_dong,ten_bang,du_lieu_thay_doi) SELECT id,nguoi_tao_id,'tao_du_lieu_mau','so_thu_chi',jsonb_build_object('truoc',NULL,'sau',to_jsonb(added)) FROM added;
-COMMIT;
+COMMIT;

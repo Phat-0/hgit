@@ -115,4 +115,4 @@ export class LichPhongController {
   ) {
     return this.service.updateBasePrices(r.nguoiDung.id, id, b);
   }
-}
+}

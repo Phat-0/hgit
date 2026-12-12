@@ -259,7 +259,7 @@ export default function LoaiPhongPage({ token }: { token: string }) {
                   ? "Thêm loại phòng"
                   : modal === "edit"
                     ? "Sửa loại phòng"
-                    : "Xóa loại phòng"}
+                    : "Chi tiết loại phòng"}
               </h3>
               <button className="cn-close" onClick={() => setModal(null)}>
                 ×

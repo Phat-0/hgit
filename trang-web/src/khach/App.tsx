@@ -16,7 +16,7 @@ import ChonKhoangGio from "./dat-phong/ChonKhoangGio";
 import DatPhongKhach, { type MucDatPhong } from "./dat-phong/DatPhongKhach";
 import KetQuaTimPhong from "./dat-phong/KetQuaTimPhong";
 import ChiTietComboKhach from "./phong-va-combo/ChiTietComboKhach";
-import { ngayVietNam, goiYThoiGian } from "../dung-chung/lich/mac-dinh-thoi-gian";
+import { choPhepDemTruoc, ngayDatSomNhat, ngayVietNam, goiYThoiGian } from "../dung-chung/lich/mac-dinh-thoi-gian";
 import { khoangThoiGianLich } from "../dung-chung/lich/khung-gio-dat-phong";
 import { khachApi } from "../dung-chung/api/khach-api";
 import TroChuyen from "../dung-chung/tro-chuyen/TroChuyen";
@@ -182,11 +182,10 @@ export default function App() {
     [searched, setSearched] = useState(false),
     [selected, setSelected] = useState<Room | null>(null),
     [receipt, setReceipt] = useState<Receipt | null>(null);
-  const [paymentReceipt, setPaymentReceipt] = useState<Receipt | null>(null);
-  const [orderNotice, setOrderNotice] = useState<{ text: string } | null>(null);
+  const [orderNotice, setOrderNotice] = useState<{ text: string; guestBooking?: boolean } | null>(null);
   useEffect(() => {
     if (!orderNotice) return;
-    const timer = window.setTimeout(() => setOrderNotice(null), 2600);
+    const timer = window.setTimeout(() => setOrderNotice(null), orderNotice.guestBooking ? 5000 : 2600);
     return () => window.clearTimeout(timer);
   }, [orderNotice]);
   const [token, setToken] = useState(""),
@@ -284,6 +283,16 @@ export default function App() {
   }, []);
   const [rememberGuest, setRememberGuest] = useState(true);
   const [registerGuest, setRegisterGuest] = useState(false);
+  const [registerPhone, setRegisterPhone] = useState("");
+  const [profileOtp, setProfileOtp] = useState("");
+  const [profileOtpPhone, setProfileOtpPhone] = useState("");
+  const [profilePhoneNotice, setProfilePhoneNotice] = useState("");
+  useEffect(() => {
+    if (accountOpen) return;
+    setProfileOtp("");
+    setProfileOtpPhone("");
+    setProfilePhoneNotice("");
+  }, [accountOpen]);
   const [authNotice, setAuthNotice] = useState("");
   const saveGuestRefresh = (value: string) => {
     sessionStorage.removeItem("homestay_guest_refresh");
@@ -312,7 +321,7 @@ export default function App() {
       !Number.isFinite(+t.start) ||
       !Number.isFinite(+t.end) ||
       t.start >= t.end ||
-      +t.start < Date.now() - 60000
+      (+t.start < Date.now() - 60000 && !choPhepDemTruoc(kind, t.start, t.end))
     )
       throw Error("Chọn ngày/giờ sắp tới và giờ trả sau giờ nhận.");
     return {
@@ -422,8 +431,11 @@ export default function App() {
     setLoading(false);
   }, [branch, kind, start, end, st, et, config]);
   useEffect(() => {
-    if (ready && comboChon && catalog.combo.find((c) => c.id === comboChon)?.so_gio_bao_gom)
-      applyKind("gio");
+    if (!ready || !comboChon) return;
+    const combo = catalog.combo.find((c) => c.id === comboChon);
+    if (combo?.kieu_combo === "Theo ngày") applyKind("ngay");
+    else if (combo?.kieu_combo === "Theo đêm") applyKind("dem");
+    else if (combo?.kieu_combo === "Theo giờ" || combo?.so_gio_bao_gom) applyKind("gio");
   }, [ready, comboChon, catalog.combo]);
   async function loadRooms(current: number) {
     setLoading(true);
@@ -494,7 +506,11 @@ export default function App() {
       const response = await fetch("/api/xac-thuc/" + (registerGuest ? "dang-ky" : "dang-nhap"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: authEmail, matKhau: authPassword }),
+        body: JSON.stringify({
+          email: authEmail,
+          matKhau: authPassword,
+          ...(registerGuest ? { so_dien_thoai: registerPhone } : {}),
+        }),
       });
       const r = await response.json();
       if (!response.ok) throw Error(r.message || "Không đăng nhập được");
@@ -504,19 +520,14 @@ export default function App() {
         setAuthPassword("");
         return;
       }
-      const showCart = authFromBooking.current && !!receipt && !bookingTarget;
-      cartAfterReceipt.current = authFromBooking.current && !!bookingTarget;
-      authFromBooking.current = false;
-      setToken(r.access_token);
-      saveGuestRefresh(r.refresh_token);
-      setAuthPassword("");
-      setLogin(false);
-      if (showCart) {
-        const code = receipt.ma_dat_phong;
-        setSelected(null);
-        setReceipt(null);
-        setCartTarget(code);
-        setHistory(docDonCucBo().filter((d) => d.ma_dat_phong === code));
+
+      completeGuestLogin(r);
+      if (r.can_xac_minh_so_dang_ky && r.nguoi_dung?.id) {
+        const key = "homestay_signup_phone_prompt:" + r.nguoi_dung.id;
+        if (!localStorage.getItem(key)) {
+          setAccountOpen(true);
+          localStorage.setItem(key, "1");
+        }
       }
     } catch (e) {
       setAuthError((e as Error).message);
@@ -524,6 +535,61 @@ export default function App() {
       setAuthBusy(false);
     }
   }
+  function completeGuestLogin(session: { access_token: string; refresh_token: string }) {
+    const showCart = authFromBooking.current && !!receipt && !bookingTarget;
+    cartAfterReceipt.current = authFromBooking.current && !!bookingTarget;
+    authFromBooking.current = false;
+    setToken(session.access_token);
+    saveGuestRefresh(session.refresh_token);
+    setAuthPassword("");
+    setLogin(false);
+    if (showCart) {
+      const code = receipt.ma_dat_phong;
+      setSelected(null);
+      setReceipt(null);
+      setCartTarget(code);
+      setHistory([]);
+    }
+  }
+
+  async function verifyProfilePhone() {
+    const phone = account.phone?.trim();
+    if (!phone || !token || accountSaving) return;
+    const confirming = profileOtpPhone === phone;
+    if (confirming && !/^[0-9]{6}$/.test(profileOtp)) {
+      setAccountError("Nhập mã OTP gồm 6 chữ số.");
+      return;
+    }
+    setAccountSaving(true);
+    setAccountError("");
+    setProfilePhoneNotice("");
+    try {
+      const response = await fetch("/api/xac-thuc/ho-so/dien-thoai", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+        body: JSON.stringify({ so_dien_thoai: phone, ...(confirming ? { otp: profileOtp } : {}) }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw Error(result.message || "Chưa xác minh được số điện thoại");
+      if (result.can_nhap_otp) {
+        setProfileOtpPhone(phone);
+        setProfilePhoneNotice("Đã gửi mã OTP.");
+      } else {
+        if (result.session) {
+          saveGuestRefresh(result.session.refresh_token);
+          setToken(result.session.access_token);
+        }
+        setProfileOtpPhone("");
+        setProfileOtp("");
+        setProfilePhoneNotice("Đã xác minh số điện thoại và đồng bộ các đơn phù hợp.");
+      }
+    } catch (error) {
+      setAccountError((error as Error).message);
+    } finally {
+      setAccountSaving(false);
+    }
+  }
+
   function myBookings(code = "") {
     cartAfterReceipt.current = false;
     setCartError("");
@@ -545,38 +611,32 @@ export default function App() {
   useEffect(() => {
     if (!cartOpen || !token) return;
     let active = true;
+    let loading = false;
     const refresh = () => {
-      if (document.hidden) return;
+      if (document.hidden || loading) return;
+      loading = true;
       void khachApi<BookingHistory[]>("/don-cua-toi", "GET", undefined, token)
         .then((orders) => {
           if (!active) return;
-          setHistory((current) =>
-            current === null
-              ? null
-              : [
-                  ...orders,
-                  ...current.filter(
-                    (d) =>
-                      d.trang_thai === "Chờ xác nhận" &&
-                      !d.co_the_sua &&
-                      docDonCucBo().some((local) => local.ma_dat_phong === cartTarget) &&
-                      d.ma_dat_phong === cartTarget &&
-                      !orders.some((o) => o.ma_dat_phong === cartTarget),
-                  ),
-                ],
-          );
+          setHistory((current) => current === null ? null : orders);
+          setCartError("");
         })
         .catch((e) => {
           if (active) setCartError(e.message);
-        });
+        })
+        .finally(() => { loading = false; });
     };
     refresh();
-    const timer = window.setInterval(refresh, 30000);
+    const timer = window.setInterval(refresh, 10000);
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
     return () => {
       active = false;
       window.clearInterval(timer);
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
     };
-  }, [cartOpen, token, cartTarget]);
+  }, [cartOpen, token]);
   async function confirmArrival(code: string) {
     setCartError("");
     setArrivalBusy(code);
@@ -846,7 +906,6 @@ export default function App() {
                     onClick={(e) => {
                       e.currentTarget.closest("details")?.removeAttribute("open");
                       setToken("");
-                      setPaymentReceipt(null);
                       sessionStorage.removeItem("homestay_guest_refresh");
                       localStorage.removeItem("homestay_guest_refresh");
                       setCartSnapshot(null);
@@ -1059,7 +1118,7 @@ export default function App() {
                     <RangePicker
                       start={start}
                       end={end}
-                      minDate={ngayVietNam()}
+                      minDate={ngayDatSomNhat(kind)}
                       onChange={(a, b) => {
                         setStart(a);
                         setEnd(b);
@@ -1268,6 +1327,9 @@ export default function App() {
             setBookingTarget({
               comboId: item.id,
               comboQuantity,
+              comboBookingKind: item.kieu_combo === "Theo ngày" ? "ngay"
+                : item.kieu_combo === "Theo đêm" ? "dem"
+                  : item.kieu_combo === "Theo giờ" || item.so_gio_bao_gom ? "gio" : undefined,
               room: eligible.find((p) => p.id === roomId),
               roomIds: eligible.map((p) => p.id),
             });
@@ -1321,10 +1383,36 @@ export default function App() {
                     <input
                       type="tel"
                       maxLength={20}
+                      autoComplete="tel"
+                      disabled={accountSaving}
                       value={account.phone ?? ""}
-                      onChange={(e) => setAccount({ ...account, phone: e.target.value })}
+                      onChange={(e) => {
+                        setAccount({ ...account, phone: e.target.value });
+                        setProfileOtpPhone("");
+                        setProfileOtp("");
+                        setProfilePhoneNotice("");
+                      }}
                     />
                   </label>
+                  {profileOtpPhone && (
+                    <label>
+                      Mã OTP
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        maxLength={6}
+                        value={profileOtp}
+                        onChange={(e) => setProfileOtp(e.target.value)}
+                      />
+                    </label>
+                  )}
+                  {profilePhoneNotice && <p role="status">{profilePhoneNotice}</p>}
+                  <button type="button" className="kh-link"
+                    disabled={accountSaving || !account.phone?.trim()}
+                    onClick={() => void verifyProfilePhone()}>
+                    {profileOtpPhone ? "Xác nhận mã OTP" : "Xác minh số để gán đơn cũ"}
+                  </button>
                   <label>
                     Email
                     <input type="email" readOnly value={account.email ?? ""} />
@@ -1362,11 +1450,10 @@ export default function App() {
               nhoDonCucBo(local);
             }
             setHistory(null);
-            setPaymentReceipt(result);
             setReceiptPhone(phone);
             setSelected(null);
             setBookingTarget(null);
-            setOrderNotice({ text: "Đặt phòng thành công" });
+            setOrderNotice({ text: "Đặt phòng thành công", guestBooking: !token });
             setRooms((items) => items.filter((p) => p.id !== room.id));
           }}
         />
@@ -1374,9 +1461,18 @@ export default function App() {
 
       {orderNotice &&
         createPortal(
-          <div className="kh-order-toast" role="status">
-            {orderNotice.text}
-          </div>,
+          orderNotice.guestBooking ? (
+            <div className="kh-guest-booking-notice" role="status">
+              <div>
+                <strong>{orderNotice.text}</strong>
+                Hãy nhanh chóng đăng nhập để xác nhận lại đơn, tránh bị hủy bạn nhé!
+              </div>
+            </div>
+          ) : (
+            <div className="kh-order-toast" role="status">
+              {orderNotice.text}
+            </div>
+          ),
           document.body,
         )}
       {modal &&
@@ -1430,6 +1526,14 @@ export default function App() {
                       onChange={(e) => setAuthEmail(e.target.value)}
                     />
                   </label>
+
+                  {registerGuest && (
+                    <label>
+                      Số điện thoại
+                      <input type="tel" autoComplete="tel" required maxLength={24}
+                        value={registerPhone} onChange={(e) => setRegisterPhone(e.target.value)} />
+                    </label>
+                  )}
                   <label>
                     Mật khẩu
                     <input
@@ -1481,7 +1585,6 @@ export default function App() {
                   error={cartError}
                   busy={arrivalBusy}
                   onNotice={(text) => setOrderNotice({ text })}
-                  receipt={paymentReceipt}
                   onArrival={(code) => void confirmArrival(code)}
                   onChanged={(code, data) =>
                     setHistory(

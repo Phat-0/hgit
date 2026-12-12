@@ -293,12 +293,6 @@ export default function BaoCao({
               </button>
             ))}
           </section>
-          <p>
-            Doanh thu tính theo ngày tạo đơn đã xác nhận, đã nhận hoặc đã trả
-            phòng; gồm tiền phòng + dịch vụ − giảm giá. Tiền đã thu chỉ cộng
-            giao dịch đã xác nhận, theo ngày giao dịch. Nhãn “Đã thanh toán” của
-            đơn không tự sinh giao dịch thu tiền.
-          </p>
           <div className="bc-revenue-charts">
             <section className="bc-card">
               <BieuDoDoanhThu
@@ -347,10 +341,6 @@ export default function BaoCao({
           </div>
           <section className="bc-card">
             <h2>Tần suất và doanh thu từng phòng</h2>
-            <p>
-              Tần suất là số đơn được tạo trong kỳ / số ngày của kỳ; không phải
-              tỷ lệ lấp đầy giờ lưu trú.
-            </p>
             <div className="bc-table">
               <table>
                 <thead>

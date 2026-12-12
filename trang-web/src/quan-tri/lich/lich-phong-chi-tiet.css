@@ -95,3 +95,26 @@
   margin: 0 !important;
   padding: 8px 12px !important;
 }
+
+.qt-layout .lp-page .lp-grid .lp-day-stack .lp-day-available,
+.qt-layout .lp-page .lp-grid .lp-day-stack > .lp-day-availability {
+  display: grid;
+  place-items: center;
+  min-height: 32px !important;
+  padding: 4px 6px !important;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.qt-layout .lp-page .lp-grid .lp-day-stack .lp-day-available {
+  background: transparent;
+}
+.qt-layout .lp-page .lp-grid .lp-day-stack > .lp-day-availability {
+  color: #5b5364;
+}
+
+
+
+.qt-layout .lp-page .lp-grid .lp-event-card.lp-status-colored {
+  background: var(--lp-event-background) !important;
+  color: var(--lp-event-foreground) !important;
+}

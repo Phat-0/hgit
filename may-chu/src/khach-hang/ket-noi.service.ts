@@ -66,4 +66,4 @@ export class KetNoiKhachService {
     );
     return !!r.rows[0].ok;
   }
-}
+}

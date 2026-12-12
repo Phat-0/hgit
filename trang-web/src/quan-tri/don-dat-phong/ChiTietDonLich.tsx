@@ -300,9 +300,7 @@ export default function ChiTietDonLich({
             )}
             {!readOnly && extraActions}
             {confirm ? (
-              <div className="don-lich-confirm" role="alert">
-                <strong>Hủy đơn?</strong>
-                <p>Chuyển sang Đã hủy, giữ lịch sử và chứng từ. Không tự động hoàn tiền.</p>
+              <div className="don-lich-confirm" role="group" aria-label="Xác nhận hủy đơn">
                 <div className="don-lich-actions">
                   <button disabled={busy} onClick={() => setConfirm(false)}>
                     Quay lại

@@ -170,7 +170,6 @@ export default function ThanhToan({ token }: { token: string }) {
               </label>
               <fieldset>
                 <legend>Chi nhánh áp dụng</legend>
-                <p>Lưu sẽ thay tài khoản nhận tiền hiện tại của các chi nhánh đã chọn.</p>
                 {rows.map((row) => (
                   <label key={row.homestay_id} style={{ display: "block" }}>
                     <input

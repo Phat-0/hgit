@@ -60,4 +60,4 @@ npm.cmd --prefix may-chu run build
 npm.cmd --prefix trang-web run build
 ```
 
-Khởi động lại backend/frontend. homestay-db đã áp dụng migration, không cần chạy lại. DB khác đã có các migration chat trước có thể chạy `npm.cmd run db:chat-bo-cuc` trong may-chu.
+Khởi động lại backend/frontend. homestay-db đã áp dụng migration, không cần chạy lại. DB khác đã có các migration chat trước có thể chạy `npm.cmd run db:chat-bo-cuc` trong may-chu.

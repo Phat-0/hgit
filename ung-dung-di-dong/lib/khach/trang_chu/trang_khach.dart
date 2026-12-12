@@ -12,6 +12,14 @@ part '../dat_phong/tim_phong.dart';
 part '../phong/chi_tiet_phong.dart';
 part '../combo/dat_combo.dart';
 
+bool laComboLuuTru(Json combo) =>
+    (combo['kieu_combo'] is String && label(combo, 'kieu_combo').isNotEmpty) ||
+    (combo['cau_hinh_gia'] is Map && (combo['cau_hinh_gia'] as Map).isNotEmpty) ||
+    (num.tryParse('${combo['so_gio_bao_gom']}') ?? 0) > 0;
+
+String nhanLoaiCombo(Json combo) =>
+    laComboLuuTru(combo) ? 'Combo lưu trú' : 'Combo dịch vụ';
+
 String money(dynamic value) =>
     '${NumberFormat.decimalPattern('vi').format(num.tryParse('$value') ?? 0)} đ';
 List<String> photos(Json item) => (item['anh'] is List ? item['anh'] as List : [])
@@ -507,7 +515,11 @@ class _Card extends StatelessWidget {
   final String? bookingKind;
 
   String get priceLabel {
-    if (combo) return money(item['gia_combo']);
+    if (combo) {
+      if (item['kieu_combo'] != null && item['cach_tinh_combo'] != 'gia_co_dinh')
+        return 'Theo giá phòng';
+      return money(item['gia_co_dinh_combo'] ?? item['gia_combo']);
+    }
     if (bookingKind != null) return '$bookingKind · ${money(item['tien_phong'])}';
     return 'Giờ ${money(item['gia_moi_gio'])} · Đêm ${money(item['gia_moi_dem'])}';
   }
@@ -537,7 +549,7 @@ class _Card extends StatelessWidget {
                 const SizedBox(height: 8),
                 Text(priceLabel, style: const TextStyle(color: Color(0xffe9bd80))),
                 const SizedBox(height: 8),
-                Text(combo ? 'Xem chi tiết combo' : label(item, 'ten_homestay')),
+                Text(combo ? nhanLoaiCombo(item) : label(item, 'ten_homestay')),
                 const SizedBox(height: 8),
                 const Wrap(
                   spacing: 8,

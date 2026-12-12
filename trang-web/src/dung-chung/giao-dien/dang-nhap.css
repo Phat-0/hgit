@@ -79,18 +79,155 @@
 }
 
 .admin-shell.admin-login-simple {
-  background: radial-gradient(ellipse at 50% 12%, #58412d 0, #2d211c 48%, #171211 100%);
+  box-sizing: border-box;
+  min-height: 100dvh;
+  padding: 68px 16px 24px;
+  background: #f3eef8;
 }
+
+.admin-login-simple .admin-login-home {
+  inset: 18px auto auto 20px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: auto;
+  height: 40px;
+  padding: 0 13px;
+  color: #50356f;
+  background: #fff;
+  border: 1px solid #e2d8ec;
+  border-radius: 12px;
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.admin-login-simple .admin-auth {
+  width: min(100%, 410px);
+  overflow: hidden;
+  border: 1px solid #e6ddeb;
+  border-radius: 22px;
+  background: #fff;
+  box-shadow: 0 14px 36px #39214814;
+}
+
+.admin-login-simple .admin-login-logo {
+  display: block;
+  justify-self: center;
+  margin: 0 0 14px;
+  object-fit: contain;
+  border-radius: 14px;
+}
+
 .admin-login-simple .admin-form.panel {
-  width: min(370px,100%); padding: 22px 26px 24px;
-  background: #2d221ded; border: 1px solid #bc956650; border-radius: 17px;
-  box-shadow: 0 18px 50px #120a0866; color: #f7e8d0;
+  display: grid;
+  width: 100%;
+  gap: 0;
+  margin: 0;
+  padding: clamp(24px, 5vw, 43px);
+  box-sizing: border-box;
+  color: #2c2039;
+  border: 0;
+  border-radius: 0;
+  background: #fff;
+  box-shadow: none;
 }
-.admin-login-simple .admin-form h2 { margin: 0 0 10px; text-align: center; color:#f7e8d0; font-size: 20px; }
-.admin-login-simple .admin-form label { color: #ead7bd; }
-.admin-login-simple .admin-form label > input:not([type=checkbox]) {
-  min-height: 41px; border-color: #987956; background:#201814; color:#fff1d9;
+
+.admin-login-simple .admin-form h1 {
+  margin: 0 0 22px;
+  color: #2c2039;
+  text-align: center;
+  font-size: clamp(23px, 4vw, 29px);
+  line-height: 1.15;
+  letter-spacing: -.035em;
 }
-.admin-login-simple .admin-form-actions > .full {
-  width: 100%; color: #251a12; background: #e7bd85; border: 0; border-radius: 9px;
+
+.admin-login-simple .admin-form label {
+  margin: 0;
+  color: #443350;
+  font-size: 14px;
+  font-weight: 600;
 }
+
+.admin-login-simple .admin-form input:not([type=checkbox]) {
+  width: 100%;
+  min-height: 46px;
+  box-sizing: border-box;
+  border: 1px solid #dcd1e5;
+  border-radius: 10px;
+  background: #fbf9fd;
+  color: #2c2039;
+  padding: 10px 12px;
+}
+
+.admin-login-simple input::placeholder { color: #756980; }
+.admin-login-simple .admin-form label > input[type=email] { margin: 7px 0 16px; }
+.admin-login-password {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 7px 0 14px;
+}
+
+.admin-login-simple .admin-login-password input {
+  grid-area: 1 / 1;
+  margin: 0;
+  padding-inline-end: 63px;
+}
+
+.admin-login-simple .admin-login-password button {
+  grid-area: 1 / 1;
+  z-index: 1;
+  place-self: center end;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 49px;
+  height: 34px;
+  min-height: 0;
+  margin: 0 6px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  color: #553475;
+  background: #f1eaf7;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.admin-login-simple .admin-form .qt-remember {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 18px;
+  font-weight: 500;
+}
+
+.admin-login-simple .qt-remember input {
+  margin: 0;
+  accent-color: #644082;
+}
+
+.admin-login-simple .admin-form .admin-login-submit {
+  min-height: 46px;
+  background: #634080;
+  color: #fff;
+  font-weight: 700;
+  border: 0;
+  border-radius: 11px;
+  cursor: pointer;
+}
+
+.admin-login-simple .admin-login-submit:hover:not(:disabled) { background: #503267; }
+.admin-login-simple .admin-login-submit:disabled { opacity: .65; cursor: wait; }
+.admin-login-simple :is(input, button, a):focus-visible { outline: 2px solid #704992; outline-offset: 2px; }
+.admin-login-simple .admin-message {
+  margin: 0 0 12px;
+  padding: 9px 11px;
+  background: #fff0f1;
+  color: #922443;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+
+

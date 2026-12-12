@@ -30,9 +30,16 @@ export class XacThucController {
   @Post('dang-ky')
   dangKy(@Body() body: unknown) {
     const { email, matKhau } = kiemTraDuLieu(body);
-    return this.xacThucService.dangKy(email, matKhau);
+    return this.xacThucService.dangKy(email, matKhau, (body as { so_dien_thoai?: unknown }).so_dien_thoai);
   }
 
+
+  @UseGuards(SupabaseAuthGuard)
+  @Post('ho-so/dien-thoai')
+  setupPhone(@Req() req: Request, @Body('so_dien_thoai') phone: unknown, @Body('otp') otp: unknown) {
+    const token = req.headers.authorization!.replace(/^Bearer\s+/i, '');
+    return this.xacThucService.xacNhanDienThoaiHoSo(token, phone, otp);
+  }
 
   @Post('dang-nhap')
   async dangNhap(@Req() req:Request,@Body() body: unknown) {

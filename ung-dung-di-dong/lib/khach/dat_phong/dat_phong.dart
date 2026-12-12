@@ -210,15 +210,26 @@ class _DatPhongState extends State<DatPhong> {
       if (value == 'Theo giờ') {
         final now = vietnamNow();
         start = DateTime.utc(now.year, now.month, now.day, now.hour, ((now.minute ~/ 30) + 1) * 30);
+        final starts = hoursFor(true);
+        if (starts.isNotEmpty && !starts.contains(start)) start = starts.first;
         end = start.add(Duration(hours: int.tryParse('${widget.room['so_gio_toi_thieu']}') ?? 2));
+        final finishes = hoursFor(false);
+        if (finishes.isNotEmpty && !finishes.contains(end)) end = finishes.first;
       } else {
         final night = value == 'Theo đêm';
         start = timeAt(start, hours[night ? 'dem_tu' : 'ngay_tu'], night ? 21 : 14);
         if (start.isBefore(vietnamNow())) start = start.add(const Duration(days: 1));
-        end = timeAt(start.add(const Duration(days: 1)), hours[night ? 'dem_den' : 'ngay_den'], 12);
+        end = timeAt(start, hours[night ? 'dem_den' : 'ngay_den'], night ? 8 : 12);
+        if (!end.isAfter(start)) end = end.add(const Duration(days: 1));
       }
     });
     changed();
+  }
+
+  DateTime get selectedLastDay {
+    final crossesMidnight = (kind == 'Theo ngày' || kind == 'Theo đêm') &&
+        end.hour * 60 + end.minute <= start.hour * 60 + start.minute;
+    return dateOnly(crossesMidnight ? end.subtract(const Duration(days: 1)) : end);
   }
 
   DateTime get displayedCheckout {
@@ -251,14 +262,18 @@ class _DatPhongState extends State<DatPhong> {
 
   Future<void> chooseDates() async {
     if (busy) return;
-    final now = dateOnly(vietnamNow());
-    final lastDate = now.add(const Duration(days: 180));
-    final a = dateOnly(start), b = dateOnly(end);
+    final current = vietnamNow();
+    final today = dateOnly(current);
+    final first = kind == 'Theo đêm' && current.hour < 6
+        ? today.subtract(const Duration(days: 1))
+        : today;
+    final lastDate = today.add(const Duration(days: 180));
+    final a = dateOnly(start), b = selectedLastDay;
     final dates = await showDateRangePicker(
       context: context,
-      firstDate: now,
+      firstDate: first,
       lastDate: lastDate,
-      initialDateRange: !a.isBefore(now) && !b.isBefore(a) && !b.isAfter(lastDate)
+      initialDateRange: !a.isBefore(first) && !b.isBefore(a) && !b.isAfter(lastDate)
           ? DateTimeRange(start: a, end: b)
           : null,
     );
@@ -315,7 +330,7 @@ class _DatPhongState extends State<DatPhong> {
       }
       final options = snapshot.data ?? [];
       if (options.isEmpty) return const Text('Chưa có combo phù hợp.');
-      final types = options.map(typeOfCombo).toSet();
+      final types = options.map(nhanLoaiCombo).toSet();
       final selectedType = types.contains(comboType) ? comboType : '';
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -333,7 +348,7 @@ class _DatPhongState extends State<DatPhong> {
           ),
           const SizedBox(height: 12),
           for (final option in options)
-            if (selectedType.isEmpty || typeOfCombo(option) == selectedType)
+            if (selectedType.isEmpty || nhanLoaiCombo(option) == selectedType)
               comboOption(option),
         ],
       );
@@ -373,7 +388,7 @@ class _DatPhongState extends State<DatPhong> {
         children: [
           ListTile(
             title: Text(label(option, 'ten_combo')),
-            subtitle: Text('${typeOfCombo(option)} · $price'),
+            subtitle: Text('${nhanLoaiCombo(option)} · $price'),
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -430,6 +445,10 @@ class _DatPhongState extends State<DatPhong> {
     }
     if (busy || !form.currentState!.validate() || quote == null || kind == null) return;
     if (widget.api.token == null) return;
+    if (kind == 'Theo giờ' && !hoursFor(true).contains(start)) {
+      changed(notice: 'Giờ nhận phòng đã qua hoặc không còn phù hợp. Vui lòng chọn lại.');
+      return;
+    }
     requestKey ??= const Uuid().v4();
     setState(() {
       busy = true;
@@ -553,7 +572,14 @@ class _DatPhongState extends State<DatPhong> {
                         controller: name,
                         enabled: !busy,
                         decoration: const InputDecoration(labelText: 'Họ tên'),
-                        validator: (v) => (v?.trim().length ?? 0) < 2 ? 'Nhập họ tên' : null,
+                        validator: (value) {
+                          final length = value?.trim().length ?? 0;
+                          if (length == 0) return 'Vui lòng nhập tên khách hàng.';
+                          if (length < 2 || length > 150) {
+                            return 'Tên khách hàng phải có từ 2 đến 150 ký tự.';
+                          }
+                          return null;
+                        },
                         onChanged: (_) => requestKey = null,
                       ),
                       const SizedBox(height: 12),
@@ -593,16 +619,29 @@ class _DatPhongState extends State<DatPhong> {
                         onPressed: busy || kind == null ? null : chooseDates,
                         icon: const Icon(Icons.date_range),
                         label: Text(
-                          '${DateFormat('dd/MM/yyyy').format(start)} – ${DateFormat('dd/MM/yyyy').format(end)}',
+                          dateOnly(start) == selectedLastDay
+                              ? DateFormat('dd/MM/yyyy').format(start)
+                              : '${DateFormat('dd/MM/yyyy').format(start)} – ${DateFormat('dd/MM/yyyy').format(selectedLastDay)}',
                           textAlign: TextAlign.center,
                         ),
                       ),
+                      if (kind == 'Theo ngày' || kind == 'Theo đêm')
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4, bottom: 10),
+                          child: Text(
+                            'Nhận: ${DateFormat('dd/MM/yyyy HH:mm').format(start.subtract(Duration(minutes: (early * 60).round())))}'
+                            '  ·  Trả: ${DateFormat('dd/MM/yyyy HH:mm').format(quote == null
+                                ? end.add(Duration(minutes: (lateHours * 60).round()))
+                                : displayedCheckout)}',
+                          ),
+                        ),
                       if (kind == 'Theo giờ') ...[
                         ChonGioDoc(
                           label: 'Giờ nhận',
                           showDate: false,
                           selected: start,
                           slots: hoursFor(true),
+                          refreshSlots: () => hoursFor(true),
                           onChanged: busy ? null : (value) => setTime(true, value),
                         ),
                         ChonGioDoc(
@@ -610,6 +649,7 @@ class _DatPhongState extends State<DatPhong> {
                           showDate: false,
                           selected: displayedCheckout,
                           slots: hoursFor(false),
+                          refreshSlots: () => hoursFor(false),
                           onChanged: busy ? null : (value) => setTime(false, value),
                         ),
                       ],
@@ -656,6 +696,7 @@ class _DatPhongState extends State<DatPhong> {
                                 },
                         ),
                       ],
+                      const SizedBox(height: 18),
                       TextFormField(
                         controller: note,
                         enabled: !busy,

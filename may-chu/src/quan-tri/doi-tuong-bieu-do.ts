@@ -51,4 +51,4 @@ export function docDoiTuong(value: unknown): DoiTuongBieuDo[] {
       tu_khoa: keyword,
     };
   });
-}
+}

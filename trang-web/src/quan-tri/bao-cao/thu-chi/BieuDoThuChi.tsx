@@ -866,10 +866,6 @@ export default function BieuDoThuChi({
           </svg>
         </figure>
       </div>
-      <p className="stc-chart-note">
-        Lịch biểu đồ độc lập với lịch bảng. Chi dùng trị tuyệt đối để so sánh; %
-        tính trên các giá trị đang hiển thị, không gồm tiền tồn.
-      </p>
     </section>
   );
 }

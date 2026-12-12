@@ -47,7 +47,7 @@ List<DateTime> mocGioDatPhong({
   final slots = <DateTime>[];
   for (var i = 0; i <= 96; i++) {
     final slot = midnight.add(Duration(minutes: 30 * i));
-    if (slot.isBefore(firstMinute)) continue;
+    if (slot.isBefore(firstMinute) || (notBefore != null && slot.isBefore(notBefore))) continue;
     if (open != close && slot.isAfter(closing)) break;
     if ((!overnight && !slot.isBefore(nextDay)) || slot.isAfter(closing) && overnight) break;
     slots.add(slot);
@@ -105,7 +105,9 @@ class ChonGioDoc extends StatelessWidget {
     required this.slots,
     required this.onChanged,
     this.showDate = true,
+    this.refreshSlots,
   });
+  final List<DateTime> Function()? refreshSlots;
   final String label;
   final DateTime selected;
   final List<DateTime> slots;
@@ -117,19 +119,33 @@ class ChonGioDoc extends StatelessWidget {
     final format = DateFormat(showDate ? 'dd/MM HH:mm' : 'HH:mm');
     return OutlinedButton.icon(
       icon: const Icon(Icons.schedule),
-      label: Text('$label · ${slots.isEmpty ? "—" : format.format(selected)}'),
+      label: Text('$label · ${slots.contains(selected) ? format.format(selected) : "—"}'),
       onPressed: slots.isEmpty || onChanged == null
           ? null
           : () async {
-              var index = slots.indexOf(selected);
-              if (index < 0) index = 0;
+              final available = refreshSlots?.call() ?? slots;
+              if (available.isEmpty) {
+                ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+                  const SnackBar(content: Text('Không còn mốc giờ phù hợp.')),
+                );
+                return;
+              }
+              final next = available.indexWhere((date) => !date.isBefore(selected));
+              final index = next < 0 ? available.length - 1 : next;
               final result = await showDialog<DateTime>(
                 context: context,
                 builder: (context) => Dialog(
-                  child: _GioDocSheet(label: label, slots: slots, index: index, showDate: showDate),
+                  child: _GioDocSheet(label: label, slots: available, index: index, showDate: showDate),
                 ),
               );
-              if (result != null && context.mounted) onChanged?.call(result);
+              if (result == null || !context.mounted) return;
+              if ((refreshSlots?.call() ?? slots).contains(result)) {
+                onChanged?.call(result);
+              } else {
+                ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+                  const SnackBar(content: Text('Mốc giờ này đã qua. Vui lòng chọn lại.')),
+                );
+              }
             },
     );
   }

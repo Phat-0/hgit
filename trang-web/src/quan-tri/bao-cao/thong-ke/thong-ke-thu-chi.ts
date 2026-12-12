@@ -111,14 +111,16 @@ export function nhomNgay(c: CotThongKe, tu: string, den: string) {
               ? THU[thuCuaNgay(d)]
               : c.chia === "thang"
                 ? k.slice(5) + "/" + k.slice(0, 4)
-                : c.chia === "tuan"
-                  ? "Tuần " + ngayNgan(k) + "–" + ngayNgan(congNgay(k, 6))
-                  : "Cả kỳ",
+                : "Cả kỳ",
         ngay: [],
       });
     groups.get(k)!.ngay.push(d);
   }
-  return [...groups.values()].sort((a, b) => a.key.localeCompare(b.key));
+  return [...groups.values()]
+    .sort((a, b) => a.key.localeCompare(b.key))
+    .map((group) => c.chia === "tuan"
+      ? { ...group, ten: "Tuần " + ngayNgan(group.ngay[0]) + "–" + ngayNgan(group.ngay[group.ngay.length - 1]) }
+      : group);
 }
 function khop(
   r: { homestay_id: string | null; phong_id: string | null },

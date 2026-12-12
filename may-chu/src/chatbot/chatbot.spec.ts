@@ -93,7 +93,7 @@ describe('Gemini function calling boundary', () => {
         ...input(),
         request: vi
           .fn()
-          .mockResolvedValue(message([{ text: 'Còn phòng, giá 1 đồng' }])),
+          .mockImplementation(async () => message([{ text: 'Còn phòng, giá 1 đồng' }])),
       }),
     ).rejects.toThrow('CHUA_TRA_CUU');
   });

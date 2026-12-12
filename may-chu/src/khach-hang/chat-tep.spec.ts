@@ -59,4 +59,4 @@ describe('Tệp chat riêng tư', () => {
       docTepChat(file(Buffer.from('Xin chào'), 'text/plain', 'a.txt')).ext,
     ).toBe('txt');
   });
-});
+});

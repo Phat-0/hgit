@@ -4,7 +4,7 @@ import { RangePicker } from "../../dung-chung/lich/RangePicker";
 import { TimePicker } from "../../dung-chung/lich/GioNuaTieng";
 import NhapTien from "../../dung-chung/bieu-mau/NhapTien";
 import { khoangThoiGianLich } from "../../dung-chung/lich/khung-gio-dat-phong";
-import { goiYThoiGian } from "../../dung-chung/lich/mac-dinh-thoi-gian";
+import { goiYThoiGian, ngayDatSomNhat } from "../../dung-chung/lich/mac-dinh-thoi-gian";
 import { quanTriApi, lucVN, ngayVN, vnd } from "../bao-cao/bao-cao-api";
 import { tinhGiaDon, type GiaPhong } from "./tinh-gia-don";
 import "./form-don-chung.css";
@@ -67,6 +67,14 @@ const dayOf = (s: string) =>
   new Date(new Date(s).getTime() + 7 * 3600000).toISOString().slice(0, 10);
 const clockOf = (s: string) =>
   new Date(new Date(s).getTime() + 7 * 3600000).toISOString().slice(11, 16);
+function gioTraMacDinh(from: string, max: string, minHours: number) {
+  const minutes = (v: string) => Number(v.slice(0, 2)) * 60 + Number(v.slice(3));
+  const end = Math.min(minutes(max), minutes(from) + minHours * 60);
+  return end > minutes(from)
+    ? String(Math.floor(end / 60)).padStart(2, "0") + ":" + String(end % 60).padStart(2, "0")
+    : "";
+}
+
 export default function FormDonDatPhong({
   token,
   don,
@@ -115,6 +123,33 @@ export default function FormDonDatPhong({
     [price, setPrice] = useState(don?.tien_phong || "0"),
     [priceManual, setPriceManual] = useState(!!don),
     [payment, setPayment] = useState(don?.trang_thai_thanh_toan || "Chưa thanh toán");
+  const autoGuestName = useRef("");
+  const guestNameRevision = useRef(0);
+  useEffect(() => {
+    const number = phone.replace(/[\s().-]/g, "");
+    if (don || !/^\+?[0-9]{9,15}$/.test(number)) return;
+    let active = true;
+    const revision = guestNameRevision.current;
+    const timer = window.setTimeout(async () => {
+      try {
+        const result = await quanTriApi<{ found: boolean; guest?: { ho_ten: string } }>(
+          token,
+          "lich-phong/khach-theo-sdt?" + new URLSearchParams({ so_dien_thoai: number }),
+        );
+        const guestName = result.found ? result.guest?.ho_ten?.trim() : "";
+        if (active && guestName && guestNameRevision.current === revision) {
+          autoGuestName.current = guestName;
+          setName(guestName);
+        }
+      } catch {
+        // Giữ form nhập tay khi không tra cứu được hồ sơ.
+      }
+    }, 300);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [don, phone, token]);
   const [paymentTouched, setPaymentTouched] = useState(!don);
   const [paid, setPaid] = useState(String(don?.tien_da_thanh_toan || "0")),
     [newState, setNewState] = useState(don?.trang_thai || "Đã xác nhận"),
@@ -219,25 +254,10 @@ export default function FormDonDatPhong({
           setStart(seed?.date || t.day);
           setEnd(seed?.date || t.endDay);
           setFrom(seed?.time || t.start);
-          const minutes = seed?.time
-            ? Number(seed.time.slice(0, 2)) * 60 + Number(seed.time.slice(3))
-            : 0;
-          setTo(
-            seed?.time
-              ? String(
-                  Math.min(
-                    23,
-                    Math.floor(minutes / 60) +
-                      Math.max(
-                        1,
-                        Number(j.rooms.find((r) => r.id === seed.phong_id)?.so_gio_toi_thieu) || 1,
-                      ),
-                  ),
-                ).padStart(2, "0") +
-                  ":" +
-                  seed.time.slice(3)
-              : t.end,
-          );
+          const seededRoom = j.rooms.find((r) => r.id === seed?.phong_id);
+          setTo(kind === "gio" && (seed?.time || seededRoom)
+            ? gioTraMacDinh(seed?.time || t.start, j.cau_hinh_gio.gio_den, Number(seededRoom?.so_gio_toi_thieu) || 1)
+            : t.end);
         }
         setReady(true);
       })
@@ -355,8 +375,11 @@ export default function FormDonDatPhong({
     setComboQuantity("1");
     const t = goiYThoiGian(k, hours);
     setFrom(t.start);
-    setTo(t.end);
+    setTo(k === "gio" && room
+      ? gioTraMacDinh(t.start, hours.gio_den, Number(room.so_gio_toi_thieu) || 1)
+      : t.end);
   }
+  const selectedHours = (+interval.end - +interval.start) / 3600000;
   const changes = don
     ? [
         ...(roomId !== don.phong_id
@@ -411,7 +434,7 @@ export default function FormDonDatPhong({
         nhan_phong_luc: interval.start.toISOString(),
         tra_phong_luc: interval.end.toISOString(),
         so_khach: Number(guests),
-        tien_phong: Number(price),
+        tien_phong: priceManual ? Number(price) : auto,
         ghi_chu: note,
         ...(!don || paymentTouched
           ? { trang_thai_thanh_toan: payment, tien_da_thanh_toan: Number(paid) }
@@ -544,12 +567,27 @@ export default function FormDonDatPhong({
               required
               maxLength={150}
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => {
+                guestNameRevision.current++;
+                autoGuestName.current = "";
+                setName(e.target.value);
+              }}
             />
           </label>
           <label>
             Số điện thoại
-            <input type="tel" required value={phone} onChange={(e) => setPhone(e.target.value)} />
+            <input
+              type="tel"
+              required
+              value={phone}
+              onChange={(e) => {
+                guestNameRevision.current++;
+                const previous = autoGuestName.current;
+                autoGuestName.current = "";
+                if (previous) setName((current) => current === previous ? "" : current);
+                setPhone(e.target.value);
+              }}
+            />
           </label>
           <label>
             Chi nhánh
@@ -603,7 +641,10 @@ export default function FormDonDatPhong({
               value={roomId}
               onChange={(e) => {
                 setRoomId(e.target.value);
-                currentHours();
+                if (kind === "gio" && !don) {
+                  const nextRoom = rooms.find((r) => r.id === e.target.value);
+                  setTo(gioTraMacDinh(from, hours.gio_den, Number(nextRoom?.so_gio_toi_thieu) || 1));
+                } else currentHours();
                 setCombo("");
                 setPriceManual(false);
               }}
@@ -637,7 +678,7 @@ export default function FormDonDatPhong({
               compact
               start={start}
               end={end}
-              minDate={don ? undefined : ngayVN()}
+              minDate={don ? undefined : ngayDatSomNhat(kind)}
               onChange={(a, b) => {
                 setStart(a);
                 setEnd(b);
@@ -648,19 +689,28 @@ export default function FormDonDatPhong({
           </div>
           {kind === "gio" ? (
             <div className="fd-field fd-full">
-              <span>Giờ nhận / trả</span>
+              <span>Khung giờ</span>
               <div className="fd-times">
                 <TimePicker
                   label="Giờ nhận"
+                  placeholder="Từ giờ"
+                  firstValue={hours.gio_tu}
+                  maxValue={hours.gio_den}
                   value={from}
                   onChange={(v) => {
                     setFrom(v);
+                    if (start === end && (!to || to <= v))
+                      setTo(gioTraMacDinh(v, hours.gio_den, Number(room?.so_gio_toi_thieu) || 1));
                     setPriceManual(false);
                   }}
                 />
-                <span>→</span>
+                <span aria-hidden="true">–</span>
                 <TimePicker
                   label="Giờ trả"
+                  placeholder="Đến giờ"
+                  firstValue={hours.gio_tu}
+                  minValue={start === end ? from : undefined}
+                  maxValue={hours.gio_den}
                   value={to}
                   onChange={(v) => {
                     setTo(v);
@@ -671,8 +721,10 @@ export default function FormDonDatPhong({
             </div>
           ) : (
             <p className="fd-full fd-summary">
-              Check-in: {lucVN(interval.start.toISOString())} · Check-out:{" "}
-              {lucVN(interval.end.toISOString())}
+              {Number.isFinite(selectedHours) && selectedHours > 0 && (
+                <>{selectedHours.toLocaleString("vi-VN")} giờ · Check-in: {lucVN(interval.start.toISOString())} · Check-out:{" "}
+                  {lucVN(interval.end.toISOString())}</>
+              )}
             </p>
           )}
           <label>

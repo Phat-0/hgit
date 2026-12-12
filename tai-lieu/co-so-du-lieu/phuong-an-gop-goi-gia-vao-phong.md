@@ -30,4 +30,4 @@ Chạy file `kiem-tra-truoc-gop-goi-gia.sql` trong Supabase SQL Editor. File ch�
 8. Giữ backup và kế hoạch rollback.
 
 ## Chưa được phép
-Không chạy ALTER/DROP trên Supabase, không xóa dữ liệu cũ, không dùng DROP CASCADE. Đây là tài liệu rà soát và thiết kế.
+Không chạy ALTER/DROP trên Supabase, không xóa dữ liệu cũ, không dùng DROP CASCADE. Đây là tài liệu rà soát và thiết kế.

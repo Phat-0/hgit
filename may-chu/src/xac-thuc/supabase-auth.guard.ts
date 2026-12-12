@@ -16,4 +16,4 @@ export class SupabaseAuthGuard implements CanActivate {
     request.nguoiDung = await this.xacThucService.xacMinhToken(token);
     return true;
   }
-}
+}

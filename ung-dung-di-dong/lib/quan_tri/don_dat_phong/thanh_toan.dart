@@ -40,7 +40,9 @@ class _ThanhToanQuanTriState extends State<ThanhToanQuanTri> {
       builder: (dialog) => StatefulBuilder(
         builder: (context, update) => AlertDialog(
           scrollable: true,
-          title: Text(row == null ? 'Thêm thanh toán mới' : 'Cấu hình thanh toán'),
+          title: Text(
+            row == null ? 'Thêm thanh toán mới' : 'Cấu hình thanh toán',
+          ),
           content: Form(
             key: form,
             child: Column(
@@ -52,7 +54,10 @@ class _ThanhToanQuanTriState extends State<ThanhToanQuanTri> {
                   isExpanded: true,
                   items: [
                     for (final item in banks.entries)
-                      DropdownMenuItem(value: item.key, child: Text(item.value)),
+                      DropdownMenuItem(
+                        value: item.key,
+                        child: Text(item.value),
+                      ),
                   ],
                   onChanged: (value) => bank = value ?? '',
                   validator: (value) => value == null ? 'Chọn ngân hàng' : null,
@@ -61,9 +66,12 @@ class _ThanhToanQuanTriState extends State<ThanhToanQuanTri> {
                 TextFormField(
                   initialValue: name,
                   maxLength: 70,
-                  decoration: const InputDecoration(labelText: 'Tên chủ tài khoản'),
+                  decoration: const InputDecoration(
+                    labelText: 'Tên chủ tài khoản',
+                  ),
                   onChanged: (value) => name = value.trim(),
-                  validator: (_) => name.length < 2 ? 'Nhập tên chủ tài khoản' : null,
+                  validator: (_) =>
+                      name.length < 2 ? 'Nhập tên chủ tài khoản' : null,
                 ),
                 TextFormField(
                   initialValue: number,
@@ -71,15 +79,11 @@ class _ThanhToanQuanTriState extends State<ThanhToanQuanTri> {
                   keyboardType: TextInputType.number,
                   decoration: const InputDecoration(labelText: 'Số tài khoản'),
                   onChanged: (value) => number = value.trim(),
-                  validator: (_) =>
-                      RegExp(r'^[0-9]{5,25}$').hasMatch(number) ? null : 'Nhập từ 5 đến 25 chữ số',
+                  validator: (_) => RegExp(r'^[0-9]{5,25}$').hasMatch(number)
+                      ? null
+                      : 'Nhập từ 5 đến 25 chữ số',
                 ),
-                const ListTile(
-                  title: Text('Chi nhánh áp dụng'),
-                  subtitle: Text(
-                    'Lưu sẽ thay tài khoản nhận tiền hiện tại của các chi nhánh đã chọn.',
-                  ),
-                ),
+                const ListTile(title: Text('Chi nhánh áp dụng')),
                 for (final branch in branches)
                   CheckboxListTile(
                     title: Text(label(branch, 'ten_homestay')),
@@ -97,12 +101,16 @@ class _ThanhToanQuanTriState extends State<ThanhToanQuanTri> {
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('Hủy')),
+            TextButton(
+              onPressed: () => Navigator.pop(dialog),
+              child: const Text('Hủy'),
+            ),
             FilledButton(
               onPressed: selected.isEmpty
                   ? null
                   : () {
-                      if (form.currentState?.validate() == true) Navigator.pop(dialog, true);
+                      if (form.currentState?.validate() == true)
+                        Navigator.pop(dialog, true);
                     },
               child: const Text('Lưu thanh toán'),
             ),
@@ -124,9 +132,13 @@ class _ThanhToanQuanTriState extends State<ThanhToanQuanTri> {
           'chi_nhanh': selected.toList(),
         },
       );
-      if (mounted) setState(() => data = widget.api.request('/thanh-toan', admin: true));
+      if (mounted)
+        setState(() => data = widget.api.request('/thanh-toan', admin: true));
     } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$error')));
+      if (mounted)
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('$error')));
     } finally {
       if (mounted) setState(() => saving = false);
     }
@@ -148,13 +160,16 @@ class _ThanhToanQuanTriState extends State<ThanhToanQuanTri> {
       future: data,
       builder: (context, snapshot) {
         if (snapshot.hasError) return Center(child: Text('${snapshot.error}'));
-        if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+        if (!snapshot.hasData)
+          return const Center(child: CircularProgressIndicator());
         final branches = rows(snapshot.data);
         return ListView(
           padding: const EdgeInsets.all(16),
           children: [
             FilledButton.icon(
-              onPressed: saving || branches.isEmpty ? null : () => edit(branches),
+              onPressed: saving || branches.isEmpty
+                  ? null
+                  : () => edit(branches),
               icon: const Icon(Icons.add),
               label: const Text('Thêm thanh toán mới'),
             ),

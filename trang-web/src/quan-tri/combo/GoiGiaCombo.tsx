@@ -471,9 +471,7 @@ export default function GoiGiaCombo({ token }: { token: string }) {
           <div>
             <dt>Loại combo</dt>
             <dd>
-              {active.so_gio_bao_gom
-                ? "Combo giờ · " + active.so_gio_bao_gom + " giờ bao gồm"
-                : "Combo dịch vụ"}
+              {active.cau_hinh_gia || active.so_gio_bao_gom ? "Combo lưu trú" : "Combo dịch vụ"}
             </dd>
           </div>
           <div>
@@ -637,7 +635,7 @@ export default function GoiGiaCombo({ token }: { token: string }) {
                   <div className="cm-overlay">
                     <strong>{c.ten_combo}</strong>
                     <b>{money(c.gia_combo)}</b>
-                    <small>{c.so_gio_bao_gom ? c.so_gio_bao_gom + " giờ" : "Combo dịch vụ"}</small>
+                    <small>{c.cau_hinh_gia || c.so_gio_bao_gom ? "Combo lưu trú" : "Combo dịch vụ"}</small>
                   </div>
                 </div>
               </button>
@@ -876,7 +874,7 @@ export default function GoiGiaCombo({ token }: { token: string }) {
                           onChange={(e) => setHourly(e.target.value === "gio")}
                         >
                           <option value="dich_vu">Combo dịch vụ</option>
-                          <option value="gio">Combo giờ</option>
+                          <option value="gio">Combo lưu trú</option>
                         </select>
                       </label>
                     </div>

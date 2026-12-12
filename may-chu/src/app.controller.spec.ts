@@ -19,4 +19,4 @@ describe('AppController', () => {
       expect(appController.getHello()).toBe('Máy chủ Homestay đang hoạt động');
     });
   });
-});
+});

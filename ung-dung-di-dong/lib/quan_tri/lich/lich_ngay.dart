@@ -108,7 +108,8 @@ class _LichNgayState extends State<LichNgay> {
         1;
     final rooms = rows(widget.data['phong']);
     final events = [
-      for (final event in rows(widget.data['dat_phong'])) (event, false),
+      for (final event in rows(widget.data['dat_phong']))
+        if (!['Đã hủy', 'Hết hạn'].contains(event['trang_thai'])) (event, false),
       for (final event in rows(widget.data['khoa'])) (event, true),
     ];
     final rules = rows(widget.data['gia']);
@@ -423,17 +424,22 @@ class _LichNgayState extends State<LichNgay> {
                                       interval(b.$1).$1 ?? date(0),
                                     ),
                                   );
+                            final now = DateTime.now().toUtc();
+                            final todayVn = now.add(zone);
+                            final today = DateTime.utc(todayVn.year, todayVn.month, todayVn.day);
                             final daily = [
                               for (var i = 0; i < count; i++)
-                                roomEvents
-                                    .where(
-                                      (event) => overlaps(
-                                        event.$1,
-                                        date(i).subtract(zone),
-                                        date(i + 1).subtract(zone),
-                                      ),
-                                    )
-                                    .toList(),
+                                roomEvents.where((event) {
+                                  final (item, locked) = event;
+                                  if (!overlaps(item, date(i).subtract(zone), date(i + 1).subtract(zone)))
+                                    return false;
+                                  if (date(i).isBefore(today))
+                                    return !locked && item['hinh_thuc_dat'] == 'Theo ngày';
+                                  final (_, end) = interval(item);
+                                  return end != null && end.isAfter(now) &&
+                                      (locked || (item['da_tra_phong_luc'] == null &&
+                                          item['trang_thai'] != 'Đã trả phòng'));
+                                }).take(1).toList(),
                             ];
                             final lanes = daily.fold<int>(
                               1,
@@ -502,7 +508,9 @@ class _LichNgayState extends State<LichNgay> {
                             Iterable<Widget> hourBuffers() sync* {
                               for (final (item, locked) in roomEvents) {
                                 final (start, end) = interval(item);
-                                if (locked || start == null || end == null) continue;
+                                if (locked || start == null || end == null ||
+                                    !['Theo giờ', 'Theo đêm'].contains(item['hinh_thuc_dat']))
+                                  continue;
                                 for (final (from, to, label) in [
                                   (start.subtract(bookingBuffer), start, 'trước nhận phòng'),
                                   (end, end.add(bookingBuffer), 'sau trả phòng'),

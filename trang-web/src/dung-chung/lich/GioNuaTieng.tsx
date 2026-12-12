@@ -4,12 +4,18 @@ export function TimePicker({
   value,
   onChange,
   minValue,
+  firstValue,
+  maxValue,
   label,
+  placeholder = "Chọn giờ",
 }: {
   value: string;
   onChange: (v: string) => void;
   minValue?: string;
+  firstValue?: string;
+  maxValue?: string;
   label?: string;
+  placeholder?: string;
 }) {
   const [open, setOpen] = useState(false);
   const pickerRef = useRef<HTMLDivElement>(null);
@@ -18,8 +24,19 @@ export function TimePicker({
     const dismiss = (e: PointerEvent) => {
       if (pickerRef.current && !pickerRef.current.contains(e.target as Node)) setOpen(false);
     };
+    const escape = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && pickerRef.current?.contains(document.activeElement)) {
+        e.stopPropagation();
+        setOpen(false);
+        pickerRef.current.querySelector("button")?.focus();
+      }
+    };
     document.addEventListener("pointerdown", dismiss);
-    return () => document.removeEventListener("pointerdown", dismiss);
+    document.addEventListener("keydown", escape, true);
+    return () => {
+      document.removeEventListener("pointerdown", dismiss);
+      document.removeEventListener("keydown", escape, true);
+    };
   }, [open]);
   const options = Array.from(
     { length: 48 },
@@ -31,9 +48,10 @@ export function TimePicker({
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        aria-label={label}
+        aria-label={label || placeholder}
+        style={{ minWidth: 94, whiteSpace: "nowrap" }}
       >
-        ◷ {value || "Chọn giờ"}
+        <span aria-hidden="true">◷</span> {value || placeholder}
       </button>
       {open && (
         <div
@@ -44,7 +62,8 @@ export function TimePicker({
             top: "100%",
             left: 0,
             display: "grid",
-            gridTemplateColumns: "repeat(3, max-content)",
+            gridTemplateColumns: "minmax(0, 1fr)",
+            minWidth: "100%",
             maxHeight: 230,
             overflow: "auto",
             background: "#fff",
@@ -54,12 +73,15 @@ export function TimePicker({
           }}
         >
           {options
-            .filter((t) => !minValue || t > minValue)
+            .filter((t) => (!firstValue || t >= firstValue) && (!maxValue || t <= maxValue) &&
+              (!minValue || t >= minValue))
             .map((t) => (
               <button
                 type="button"
                 key={t}
                 className={t === value ? "active" : ""}
+                disabled={Boolean(minValue && t <= minValue)}
+                style={{ textAlign: "start", whiteSpace: "nowrap" }}
                 onClick={() => {
                   onChange(t);
                   setOpen(false);

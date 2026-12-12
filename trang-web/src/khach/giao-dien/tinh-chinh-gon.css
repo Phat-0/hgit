@@ -425,3 +425,63 @@ main.kh-site.kh-cms-custom {
     flex-wrap: wrap;
   }
 }
+
+.kh-guest-booking-notice {
+  position: fixed;
+  z-index: 12000;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  pointer-events: none;
+  animation: kh-guest-booking-notice-fade 5s linear both;
+}
+
+.kh-guest-booking-notice > div {
+  max-width: 420px;
+  padding: 18px 24px;
+  border: 1px solid #e8d9f2;
+  border-radius: 16px;
+  background: #fff;
+  color: #30223e;
+  box-shadow: 0 8px 32px #30223e33;
+  text-align: center;
+  line-height: 1.5;
+}
+
+.kh-guest-booking-notice strong {
+  display: block;
+  margin-bottom: 4px;
+}
+
+@keyframes kh-guest-booking-notice-fade {
+  0%, 100% { opacity: 0; }
+  5%, 75% { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kh-guest-booking-notice { animation: none; }
+}
+
+.kh-history .kh-cart-actions {
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+}
+.kh-history .kh-cart-cancel-wrap {
+  display: grid;
+  justify-items: end;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  margin-inline-start: auto;
+}
+.kh-history .kh-cart-cancel-wrap .kh-cart-cancel-hint {
+  display: block;
+  margin: 0;
+  color: inherit;
+  font-size: 12px;
+  line-height: 1.4;
+  text-align: end;
+  white-space: normal;
+}

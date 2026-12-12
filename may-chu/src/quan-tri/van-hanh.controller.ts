@@ -2,6 +2,7 @@ import {TomTatKhachService} from './tom-tat-khach.service.js';
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Post,
   Put,
@@ -39,6 +40,18 @@ export class VanHanhController {
     return this.khach.save(r.nguoiDung.id, b);
   }
   @Post('khach-hang/tai-khoan') account(@Req() r:R,@Body() b:Record<string,unknown>){return this.khach.createAccount(r.nguoiDung.id,b);}
+  @Get('khach-hang/tai-khoan')
+  accounts(@Req() r: R) {
+    return this.khach.listAccounts(r.nguoiDung.id);
+  }
+  @Put('khach-hang/tai-khoan/:khoa')
+  updateAccount(@Req() r: R, @Param('khoa') key: string, @Body() body: Record<string, unknown>) {
+    return this.khach.updateAccount(r.nguoiDung.id, key, body);
+  }
+  @Delete('khach-hang/tai-khoan/:khoa')
+  deleteAccount(@Req() r: R, @Param('khoa') key: string) {
+    return this.khach.deleteAccount(r.nguoiDung.id, key);
+  }
   @Get('khach-hang/tom-tat') summary(@Req() r:R,@Query('khoa') key:string){return this.summaries.read(r.nguoiDung.id,key);}
   @Post('khach-hang/tom-tat') generateSummary(@Req() r:R,@Body() b:Record<string,unknown>){return this.summaries.summarize(r.nguoiDung.id,String(b.khach_khoa||''));}
   @Post('khach-hang/dong-y-ai') consent(@Req() r:R,@Body() b:Record<string,unknown>){return this.summaries.consent(r.nguoiDung.id,String(b.khach_khoa||''),b);}

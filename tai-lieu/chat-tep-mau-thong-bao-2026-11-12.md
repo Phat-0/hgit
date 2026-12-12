@@ -74,4 +74,4 @@ npm.cmd --prefix may-chu run build
 npm.cmd --prefix trang-web run build
 ```
 
-Khởi động lại backend/frontend. homestay-db đã có hai migration, không cần chạy lại. Với DB khác đã có các migration chat trước, chạy `npm.cmd run db:chat-tien-ich` trong may-chu (script dùng CA hiện có và áp dụng cả hai migration). Nếu muốn chạy bộ kiểm thử UI mới, chạy `npm.cmd ci` trong kiem-thu trước vì có thêm jsdom.
+Khởi động lại backend/frontend. homestay-db đã có hai migration, không cần chạy lại. Với DB khác đã có các migration chat trước, chạy `npm.cmd run db:chat-tien-ich` trong may-chu (script dùng CA hiện có và áp dụng cả hai migration). Nếu muốn chạy bộ kiểm thử UI mới, chạy `npm.cmd ci` trong kiem-thu trước vì có thêm jsdom.

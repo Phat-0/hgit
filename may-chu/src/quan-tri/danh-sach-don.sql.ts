@@ -1,14 +1,18 @@
+const DON_HIEN_THI_THANH_TOAN =
+  "NOT khong_nhan_phong AND trang_thai NOT IN ('Đã hủy','Hết hạn','Không nhận phòng')";
+
 export const BO_LOC_DON:Record<string,string>={
  '':'TRUE',
  'Đã xác nhận':"trang_thai='Đã xác nhận' AND NOT khong_nhan_phong AND NOT can_xac_nhan_lai",
  'Đã nhận phòng':"trang_thai='Đã nhận phòng'",
  'Đã trả phòng':"trang_thai='Đã trả phòng'",
  'Đã hủy':"trang_thai='Đã hủy'",
+ 'Hết hạn':"trang_thai='Hết hạn'",
  'Chờ xác nhận':"(trang_thai='Chờ xác nhận' OR (can_xac_nhan_lai AND trang_thai='Đã xác nhận')) AND NOT khong_nhan_phong",
  'Chưa nhận phòng':"(khong_nhan_phong OR trang_thai='Không nhận phòng')",
  'Chờ thanh toán':"trang_thai='Chờ thanh toán'",
- 'Thanh toán':"trang_thai_thanh_toan IN ('Cọc','Chưa thanh toán') AND trang_thai NOT IN ('Đã hủy','Hết hạn')",
- 'Chưa thanh toán':"trang_thai_thanh_toan='Chưa thanh toán' AND trang_thai NOT IN ('Đã hủy','Hết hạn')",
+ 'Thanh toán':`trang_thai_thanh_toan IN ('Cọc','Chưa thanh toán') AND ${DON_HIEN_THI_THANH_TOAN}`,
+ 'Chưa thanh toán':`trang_thai_thanh_toan='Chưa thanh toán' AND ${DON_HIEN_THI_THANH_TOAN}`,
  'Cọc':"trang_thai_thanh_toan='Cọc'",
  'Đủ':"trang_thai_thanh_toan='Đủ'",
  'Đã thanh toán':"trang_thai_thanh_toan='Đủ'",
@@ -44,4 +48,4 @@ export function nhanTrangThaiDon(row:{trang_thai:string;khong_nhan_phong?:boolea
  if(row.trang_thai==='Đã xác nhận'&&row.can_xac_nhan_lai)return 'Chờ xác nhận';
  return ({'Đã xác nhận':'Chờ nhận phòng','Đã trả phòng':'Hoàn thành'} as Record<string,string>)[row.trang_thai]||row.trang_thai;
 }
-
+

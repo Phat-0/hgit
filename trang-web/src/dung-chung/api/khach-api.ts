@@ -21,9 +21,11 @@ export async function khachApi<T>(
   body?: unknown,
   token?: string,
   guest?: string,
+  signal?: AbortSignal,
 ): Promise<T> {
   const r = await fetch("/api/khach" + path, {
     method,
+    signal,
     headers: {
       ...(token ? { Authorization: "Bearer " + token } : {}),
       ...(body ? { "Content-Type": "application/json" } : {}),
@@ -41,4 +43,4 @@ export async function khachApi<T>(
       typeof j.code === "string" ? j.code : undefined,
     );
   return j;
-}
+}

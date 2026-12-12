@@ -8,4 +8,4 @@ export default defineConfig({
     root: './',
     include: ['**/*.e2e-spec.ts'],
   },
-});
+});

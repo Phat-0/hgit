@@ -56,4 +56,4 @@ cd ..\trang-web
 npm.cmd run build
 ```
 
-Supabase đã đồng bộ; script có kiểm tra phiên bản và sẽ bỏ qua nếu đã chạy. Khởi động lại backend sau cập nhật.
+Supabase đã đồng bộ; script có kiểm tra phiên bản và sẽ bỏ qua nếu đã chạy. Khởi động lại backend sau cập nhật.

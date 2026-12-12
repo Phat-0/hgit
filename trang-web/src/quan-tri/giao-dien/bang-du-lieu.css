@@ -3,9 +3,7 @@
   flex-direction: column !important;
   min-height: 100dvh !important;
 }
-.qt-layout .qt-content:has(> .cn-page),
-.qt-layout .qt-content:has(> .dp-page),
-.qt-layout .qt-content:has(> .lp-page) {
+.qt-layout .qt-workspace > .qt-content:not(.qt-content-chat) {
   display: flex !important;
   flex-direction: column !important;
   flex: 1 0 auto !important;
@@ -27,9 +25,12 @@
   flex: 1 0 auto !important;
 }
 .qt-layout .cn-page .cn-table-wrap,
-.qt-layout .dp-page .dp-table-wrap {
-  flex: 1 0 auto !important;
+.qt-layout .dp-page .dp-table-wrap,
+.qt-layout .nv-page .nv-table,
+.qt-layout .qt-content > :is(.kh-customers, .ls-page) > .ql-table {
+  flex: 1 1 0 !important;
   min-height: 320px !important;
+  overflow: auto;
 }
 .qt-layout .cn-page .cn-pagination,
 .qt-layout .dp-page .dp-count {
@@ -90,7 +91,6 @@
   overscroll-behavior-x: contain;
 }
 .qt-layout .qt-content .dp-table-wrap {
-  flex: 1 1 auto !important;
   overflow-y: auto !important;
   scrollbar-gutter: stable;
 }
@@ -109,6 +109,21 @@
   min-width: 0 !important;
   max-width: 100% !important;
   overflow-x: auto !important;
+}
+.qt-layout .qt-content > :is(.ql-page, .bc-page, .cb-page, .tc-page, .gc-page) {
+  flex: 1 0 auto;
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  margin: 0;
+  box-sizing: border-box;
+}
+.qt-layout .qt-content > :is(.kh-customers, .ls-page, .vs-page) {
+  display: flex;
+  flex-direction: column;
+}
+.qt-layout .qt-content > .bc-page > .dg-list {
+  min-height: 320px;
 }
 .qt-layout .qt-content .cn-panel,
 .qt-layout .qt-content .dp-page,

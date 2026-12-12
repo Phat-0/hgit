@@ -5,7 +5,7 @@ import 'package:intl/intl.dart';
 import '../dung_chung/api.dart';
 import '../khach/tro_chuyen/tro_chuyen.dart';
 import '../khach/charmy_logo.dart';
-import '../khach/trang_chu/trang_khach.dart' show money, photo;
+import '../khach/trang_chu/trang_khach.dart' show laComboLuuTru, money, nhanLoaiCombo, photo;
 import '../khach/tai_khoan/ho_so.dart';
 import '../dung_chung/thong_bao.dart';
 import 'don_dat_phong/sua_don.dart';
@@ -236,7 +236,8 @@ class DuLieuQuanTri extends StatefulWidget {
 
 class _DuLieuQuanTriState extends State<DuLieuQuanTri> {
   late Future<dynamic> result;
-  bool completed = false, busy = false;
+  String cleaningTab = 'Chưa hoàn thành';
+  bool busy = false;
   String comboKind = '', comboBranch = '';
   DateTimeRange? comboDates;
   bool voucherTab = false, rolesTab = false;
@@ -558,51 +559,126 @@ class _DuLieuQuanTriState extends State<DuLieuQuanTri> {
       date.month,
       date.day,
     ).add(Duration(minutes: minute ?? 0)).subtract(const Duration(hours: 7));
-    final start = DateTime.tryParse(label(existing ?? {}, 'bat_dau')) ?? initial;
-    final finish =
+    var start = DateTime.tryParse(label(existing ?? {}, 'bat_dau')) ?? initial;
+    var finish =
         DateTime.tryParse(label(existing ?? {}, 'ket_thuc')) ?? start.add(const Duration(hours: 1));
     String reason = label(existing ?? {}, 'ly_do');
     String format(DateTime value) =>
         DateFormat('HH:mm').format(value.toUtc().add(const Duration(hours: 7)));
     String from = format(start), to = format(finish);
+    final calendar = await result;
+    if (!mounted) return;
+    final config = calendar is Map ? calendar['cau_hinh_gio'] : null;
+    var kind = label(existing ?? {}, 'loai_khoa', 'gio');
+    if (existing != null && kind != 'gio' && to.compareTo(from) <= 0) {
+      finish = finish.subtract(const Duration(days: 1));
+    }
+    var hourMode = 'khoang';
+    const vn = Duration(hours: 7);
+    String configured(String key, String fallback) =>
+        config is Map ? (config[key] as String? ?? fallback) : fallback;
+    final options = [
+      for (var h = 0; h < 24; h++)
+        for (final m in ['00', '30']) '${h.toString().padLeft(2, '0')}:$m',
+    ];
     final action = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(existing == null ? 'Khóa lịch · ${label(room, 'ma_phong')}' : 'Sửa lịch khóa'),
-        scrollable: true,
-        content: Column(
-          children: [
-            TextFormField(
-              initialValue: reason,
-              onChanged: (value) => reason = value,
-              decoration: const InputDecoration(labelText: 'Lý do'),
-            ),
-            const SizedBox(height: 8),
-            TextFormField(
-              initialValue: from,
-              onChanged: (value) => from = value,
-              decoration: const InputDecoration(labelText: 'Bắt đầu (HH:mm)'),
-            ),
-            const SizedBox(height: 8),
-            TextFormField(
-              initialValue: to,
-              onChanged: (value) => to = value,
-              decoration: const InputDecoration(labelText: 'Kết thúc (HH:mm)'),
+      builder: (context) => StatefulBuilder(
+        builder: (context, update) => AlertDialog(
+          title: Text(existing == null ? 'Khóa lịch · ${label(room, 'ma_phong')}' : 'Sửa lịch khóa'),
+          scrollable: true,
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                initialValue: reason,
+                onChanged: (value) => reason = value,
+                decoration: const InputDecoration(labelText: 'Lý do'),
+              ),
+              const SizedBox(height: 8),
+              DropdownButtonFormField<String>(
+                initialValue: kind,
+                decoration: const InputDecoration(labelText: 'Loại đặt'),
+                items: const [
+                  DropdownMenuItem(value: 'gio', child: Text('Theo giờ')),
+                  DropdownMenuItem(value: 'ngay', child: Text('Theo ngày')),
+                  DropdownMenuItem(value: 'qua-dem', child: Text('Qua đêm')),
+                ],
+                onChanged: (value) => update(() => kind = value ?? 'gio'),
+              ),
+              TextButton.icon(
+                icon: const Icon(Icons.date_range_outlined),
+                label: Text(
+                  '${DateFormat('dd/MM').format(start.toUtc().add(vn))} – '
+                  '${DateFormat('dd/MM').format(finish.toUtc().add(vn))}',
+                ),
+                onPressed: () async {
+                  final now = DateUtils.dateOnly(DateTime.now().toUtc().add(vn));
+                  final first = DateUtils.dateOnly(start.toUtc().add(vn));
+                  final last = DateUtils.dateOnly(finish.toUtc().add(vn));
+                  final range = await showDateRangePicker(
+                    context: context,
+                    firstDate: now,
+                    lastDate: now.add(const Duration(days: 730)),
+                    initialDateRange: first.isBefore(now) || last.isAfter(now.add(const Duration(days: 730)))
+                        ? null : DateTimeRange(start: first, end: last),
+                  );
+                  if (range != null && context.mounted) update(() {
+                    start = DateTime.utc(range.start.year, range.start.month, range.start.day).subtract(vn);
+                    finish = DateTime.utc(range.end.year, range.end.month, range.end.day).subtract(vn);
+                  });
+                },
+              ),
+              if (kind == 'gio' && existing == null)
+                DropdownButtonFormField<String>(
+                  initialValue: hourMode,
+                  decoration: const InputDecoration(labelText: 'Theo kiểu'),
+                  items: const [
+                    DropdownMenuItem(value: 'chu-ky', child: Text('Theo khung')),
+                    DropdownMenuItem(value: 'khoang', child: Text('Theo khoảng')),
+                  ],
+                  onChanged: (value) => update(() => hourMode = value ?? 'khoang'),
+                ),
+              if (kind == 'gio')
+                Row(
+                  children: [
+                    for (final first in [true, false])
+                      Expanded(
+                        child: DropdownButtonFormField<String>(
+                          isExpanded: true,
+                          initialValue: first ? from : to,
+                          decoration: InputDecoration(labelText: first ? 'Từ giờ' : 'Đến giờ'),
+                          items: [
+                            for (final v in ({...options, first ? from : to}.toList()..sort()))
+                              DropdownMenuItem(value: v, child: Text(v)),
+                          ],
+                          onChanged: (v) => update(() {
+                            if (v == null) return;
+                            if (first) { from = v; } else { to = v; }
+                          }),
+                        ),
+                      ),
+                  ],
+                )
+              else
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Text(kind == 'ngay'
+                      ? "${configured('ngay_tu', '14:00')} – ${configured('ngay_den', '12:00')}"
+                      : "${configured('dem_tu', '20:00')} – ${configured('dem_den', '08:00')}"),
+                ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context), child: const Text('Đóng')),
+            if (existing != null)
+              TextButton(onPressed: () => Navigator.pop(context, 'DELETE'), child: const Text('Mở khóa')),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, existing == null ? 'POST' : 'PATCH'),
+              child: const Text('Lưu'),
             ),
           ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Đóng')),
-          if (existing != null)
-            TextButton(
-              onPressed: () => Navigator.pop(context, 'DELETE'),
-              child: const Text('Mở khóa'),
-            ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, existing == null ? 'POST' : 'PATCH'),
-            child: const Text('Lưu'),
-          ),
-        ],
       ),
     );
     if (!mounted || action == null) return;
@@ -641,7 +717,16 @@ class _DuLieuQuanTriState extends State<DuLieuQuanTri> {
           ).subtract(const Duration(hours: 7));
         }
 
-        final a = clock(start, from), b = clock(finish, to);
+        final startTime = kind == 'gio' ? from : kind == 'ngay'
+            ? configured('ngay_tu', '14:00') : configured('dem_tu', '20:00');
+        final endTime = kind == 'gio' ? to : kind == 'ngay'
+            ? configured('ngay_den', '12:00') : configured('dem_den', '08:00');
+        if (kind == 'gio' && hourMode == 'chu-ky' && endTime.compareTo(startTime) <= 0)
+          throw const FormatException('Giờ kết thúc theo khung phải sau giờ bắt đầu trong ngày');
+        final a = clock(start, startTime);
+        final b = clock(finish, endTime).add(
+          Duration(days: kind != 'gio' && endTime.compareTo(startTime) <= 0 ? 1 : 0),
+        );
         if (!b.isAfter(a) || reason.trim().isEmpty)
           throw const FormatException('Nhập lý do và giờ kết thúc sau giờ bắt đầu');
         body = {
@@ -649,14 +734,15 @@ class _DuLieuQuanTriState extends State<DuLieuQuanTri> {
           'bat_dau': a.toIso8601String(),
           'ket_thuc': b.toIso8601String(),
           'ly_do': reason.trim(),
-          'loai_khoa': existing?['loai_khoa'] ?? 'gio',
-          'co_dinh': existing?['co_dinh'] ?? false,
+          'loai_khoa': kind,
+          if (existing == null && kind == 'gio') 'che_do_gio': hourMode,
+          'co_dinh': kind == 'ngay',
           'ghi_chu': existing?['ghi_chu'] ?? '',
           'ten_khach': existing?['ten_khach'] ?? '',
           'so_dien_thoai': existing?['so_dien_thoai'] ?? '',
           'gia_ghi_nhan': num.tryParse(label(existing ?? {}, 'gia_ghi_nhan')) ?? 0,
           'trang_thai_phong': existing?['trang_thai_phong'] ?? 'Bị khóa',
-          'trang_thai_thanh_toan': existing?['trang_thai_thanh_toan'] ?? 'Chưa thanh toán',
+          'trang_thai_thanh_toan': existing?['trang_thai_thanh_toan'] ?? 'Không làm mặc định',
         };
       }
       await widget.api.request(path, admin: true, method: action, body: body);
@@ -2393,7 +2479,6 @@ class _DuLieuQuanTriState extends State<DuLieuQuanTri> {
     final theme = Theme.of(context);
     final cover = label(row, 'anh_dai_dien');
     final photos = rows(row['anh']);
-    final clock = row['so_gio_bao_gom'];
     final scope = label(row, 'pham_vi', 'toan_he_thong');
     final ids = (row[scope == 'phong' ? 'phong_ids' : 'chi_nhanh_ids'] as List? ?? []).toSet();
     final targets = rows(catalog[scope == 'phong' ? 'phong' : 'chi_nhanh'])
@@ -2438,7 +2523,7 @@ class _DuLieuQuanTriState extends State<DuLieuQuanTri> {
           spacing: 8,
           children: [
             Chip(
-              label: Text(clock == null ? 'Dịch vụ' : '$clock giờ'),
+              label: Text(nhanLoaiCombo(row)),
               visualDensity: VisualDensity.compact,
             ),
             Chip(
@@ -3263,8 +3348,9 @@ class _DuLieuQuanTriState extends State<DuLieuQuanTri> {
                             'Đã nhận phòng',
                             'Đã trả phòng',
                             'Đã hủy',
-                            'Chưa thanh toán',
-                            'Đã thanh toán',
+                            'Chưa nhận phòng',
+                            'Thanh toán',
+                            'Hết hạn',
                           ])
                             Padding(
                               padding: const EdgeInsets.only(right: 6),
@@ -3274,6 +3360,8 @@ class _DuLieuQuanTriState extends State<DuLieuQuanTri> {
                                       ? 'Tất cả'
                                       : state == 'Đã xác nhận'
                                       ? 'Chờ nhận phòng'
+                                      : state == 'Chưa nhận phòng'
+                                      ? 'Không nhận phòng'
                                       : state}${counts is Map ? ' (${counts[state.isEmpty ? 'Tất cả' : state] ?? 0})' : ''}",
                                 ),
                                 selected: state == orderStatus,
@@ -3379,16 +3467,12 @@ class _DuLieuQuanTriState extends State<DuLieuQuanTri> {
             child: Wrap(
               spacing: 8,
               children: [
-                ChoiceChip(
-                  label: const Text('Chưa hoàn thành'),
-                  selected: !completed,
-                  onSelected: (_) => setState(() => completed = false),
-                ),
-                ChoiceChip(
-                  label: const Text('Hoàn thành'),
-                  selected: completed,
-                  onSelected: (_) => setState(() => completed = true),
-                ),
+                for (final tab in ['Chưa hoàn thành', 'Sắp tới', 'Hoàn thành'])
+                  ChoiceChip(
+                    label: Text(tab),
+                    selected: cleaningTab == tab,
+                    onSelected: (_) => setState(() => cleaningTab = tab),
+                  ),
               ],
             ),
           ),
@@ -3497,12 +3581,31 @@ class _DuLieuQuanTriState extends State<DuLieuQuanTri> {
                     if (widget.type == 've-sinh') {
                       if (cleaningBranch.isNotEmpty)
                         list = list.where((row) => row['homestay_id'] == cleaningBranch).toList();
-                      list = list
-                          .where((r) => (r['trang_thai'] == 'Hoàn thành') == completed)
-                          .toList();
-                      list.sort(
-                        (a, b) => '${a['tra_phong_luc']}'.compareTo('${b['tra_phong_luc']}'),
-                      );
+                      final now = DateTime.now();
+                      list = list.where((row) {
+                        final status = row['trang_thai'];
+                        if (status == 'Đã hủy') return false;
+                        if (cleaningTab == 'Hoàn thành') return status == 'Hoàn thành';
+                        if (status == 'Hoàn thành') return false;
+                        final checkout = DateTime.tryParse(label(row, 'tra_phong_luc'));
+                        if (checkout == null) return false;
+                        if (cleaningTab == 'Sắp tới') return checkout.isAfter(now);
+                        return status != 'Sắp tới' && !checkout.isAfter(now);
+                      }).toList();
+                      DateTime? taskTime(Json row) =>
+                          (cleaningTab == 'Hoàn thành'
+                              ? DateTime.tryParse(label(row, 'hoan_thanh_luc'))
+                              : null) ??
+                          DateTime.tryParse(label(row, 'tra_phong_luc'));
+                      list.sort((a, b) {
+                        final first = taskTime(a);
+                        final second = taskTime(b);
+                        if (first == null) return second == null ? 0 : 1;
+                        if (second == null) return -1;
+                        return cleaningTab == 'Hoàn thành'
+                            ? second.compareTo(first)
+                            : first.compareTo(second);
+                      });
                     }
                     if (data is Map && list.isEmpty && data.containsKey('id'))
                       list = [Map<String, dynamic>.from(data)];
@@ -3524,7 +3627,7 @@ class _DuLieuQuanTriState extends State<DuLieuQuanTri> {
                       final range = comboDates;
                       list = list.where((row) {
                         if (comboKind.isNotEmpty &&
-                            (row['so_gio_bao_gom'] != null) != (comboKind == 'gio'))
+                            laComboLuuTru(row) != (comboKind == 'luu-tru'))
                           return false;
                         if (comboBranch.isNotEmpty && row['pham_vi'] != 'toan_he_thong') {
                           final applies = row['pham_vi'] == 'phong'
@@ -3576,7 +3679,7 @@ class _DuLieuQuanTriState extends State<DuLieuQuanTri> {
                                   items: [
                                     for (final (id, title) in [
                                       ('', 'Tất cả'),
-                                      ('gio', 'Theo giờ'),
+                                      ('luu-tru', 'Lưu trú'),
                                       ('dich-vu', 'Dịch vụ'),
                                     ])
                                       DropdownMenuItem(value: id, child: Text(title)),
@@ -3672,9 +3775,9 @@ class _DuLieuQuanTriState extends State<DuLieuQuanTri> {
                               final out = DateTime.tryParse('${row['tra_phong_luc']}');
                               final warning =
                                   widget.type == 've-sinh' &&
-                                  !completed &&
+                                  cleaningTab == 'Chưa hoàn thành' &&
                                   out != null &&
-                                  DateTime.now().difference(out).inMinutes > 30;
+                                  DateTime.now().difference(out) > const Duration(minutes: 30);
                               return Card(
                                 shape: warning
                                     ? RoundedRectangleBorder(
@@ -3700,7 +3803,7 @@ class _DuLieuQuanTriState extends State<DuLieuQuanTri> {
                                               ? 'Đã quá 30 phút từ giờ trả phòng'
                                               : label(row, 'trang_thai'),
                                         ),
-                                        if (!completed)
+                                        if (cleaningTab == 'Chưa hoàn thành')
                                           Align(
                                             alignment: Alignment.centerRight,
                                             child: FilledButton(
@@ -3712,8 +3815,16 @@ class _DuLieuQuanTriState extends State<DuLieuQuanTri> {
                                           ),
                                       ] else if (widget.type == 'tin-nhan')
                                         ListTile(
-                                          contentPadding: EdgeInsets.zero,
-                                          title: Text(label(row, 'ten_hien_thi', 'Hội thoại')),
+                                          contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                          leading: CircleAvatar(
+                                            backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+                                            foregroundColor: Theme.of(context).colorScheme.onPrimaryContainer,
+                                            child: Icon(row['noi_bo'] == true
+                                                ? Icons.groups_outlined : Icons.person_outline),
+                                          ),
+                                          title: Text(label(row, 'ten_hien_thi', 'Hội thoại'),
+                                            maxLines: 1, overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(fontWeight: FontWeight.w600)),
                                           subtitle: Text(
                                             [
                                               label(row, 'tin_cuoi'),

@@ -132,6 +132,7 @@ export default function QuanTri() {
   const [restoring, setRestoring] = useState(!!stored());
   const [email, setEmail] = useState("");
   const [matKhau, setMatKhau] = useState("");
+  const [hienMatKhau, setHienMatKhau] = useState(false);
   const [roleName, setRoleName] = useState("Nhân viên");
   const [token, setToken] = useState("");
   const [taiKhoan, setTaiKhoan] = useState("");
@@ -332,59 +333,59 @@ export default function QuanTri() {
     </main>
   ) : !token ? (
     <main className="admin-shell admin-login-simple">
-      <a href="/" className="admin-login-home" aria-label="Về trang chủ">
-        <BieuTuong ten="home" size={22} />
+      <a href="/" className="admin-login-home">
+        <BieuTuong ten="home" size={18} />
+        <span>Về trang chủ</span>
       </a>
-      <section className="admin-auth">
-        <form className="panel admin-form" onSubmit={xuLy}>
-          <img
-            src={charmyLogo}
-            alt="Charmy Homestay"
-            width={96}
-            height={96}
-            style={{ objectFit: "contain", display: "block", margin: "0 auto" }}
-          />
-          <h2>Đăng nhập quản trị</h2>
+      <section className="admin-auth" aria-labelledby="admin-login-title">
+        <form className="panel admin-form" onSubmit={xuLy} aria-busy={dangXuLy}>
+          <img className="admin-login-logo" src={charmyLogo} alt="Charmy Homestay" width={76} height={76} />
+          <h1 id="admin-login-title">Đăng nhập quản trị</h1>
           <label>
             Email
             <input
               type="email"
               required
-              autoComplete="email"
+              autoComplete="username"
+              placeholder="Nhập email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
             />
           </label>
-          <label>
-            Mật khẩu
+          <label htmlFor="admin-login-password">Mật khẩu</label>
+          <div className="admin-login-password">
             <input
-              type="password"
+              id="admin-login-password"
+              type={hienMatKhau ? "text" : "password"}
               required
               minLength={8}
               maxLength={128}
               autoComplete="current-password"
+              placeholder="Nhập mật khẩu"
               value={matKhau}
               onChange={(e) => setMatKhau(e.target.value)}
             />
-          </label>
+            <button
+              type="button"
+              aria-controls="admin-login-password"
+              aria-label={hienMatKhau ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+              onClick={() => setHienMatKhau((v) => !v)}
+            >
+              {hienMatKhau ? "Ẩn" : "Hiện"}
+            </button>
+          </div>
           <label className="qt-remember">
             <input
               type="checkbox"
               checked={remember}
               onChange={(e) => setRemember(e.target.checked)}
-            />{" "}
+            />
             Ghi nhớ đăng nhập
           </label>
-          <div className="admin-form-actions">
-            <button className="full" disabled={dangXuLy}>
-              {dangXuLy ? "Đang đăng nhập…" : "Đăng nhập"}
-            </button>
-          </div>
-          {thongBao && (
-            <p role="status" className="admin-message">
-              {thongBao}
-            </p>
-          )}
+          {thongBao && <p role="alert" className="admin-message">{thongBao}</p>}
+          <button className="admin-login-submit" type="submit" disabled={dangXuLy}>
+            {dangXuLy ? "Đang đăng nhập…" : "Đăng nhập"}
+          </button>
         </form>
       </section>
     </main>
@@ -588,7 +589,10 @@ export default function QuanTri() {
           {muc === "thanh-toan" ? (
             <ThanhToan token={token} />
           ) : muc === "khach-hang" ? (
-            <KhachHang token={token} />
+            <KhachHang
+              token={token}
+              onBooking={(id) => go("dat-phong", { don_id: id })}
+            />
           ) : muc === "lich-su" ? (
             <LichSu token={token} />
           ) : muc === "ve-sinh" ? (

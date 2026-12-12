@@ -36,4 +36,4 @@ export class BaoCaoController {
   ) {
     return this.service.overview(r.nguoiDung.id, month || '');
   }
-}
+}

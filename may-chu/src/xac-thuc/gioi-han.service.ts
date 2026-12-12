@@ -29,4 +29,4 @@ export class GioiHanTruyCapService {
     if (r.rows[0].so_lan > max)
       throw new HttpException("Bạn thao tác quá nhanh. Vui lòng thử lại sau.", 429);
   }
-}
+}

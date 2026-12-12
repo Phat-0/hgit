@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { ChonSapXep, xepDanhSach, type SapXep } from "../trang-chu/GioiThieuLuuTru";
 import { khachApi } from "../../dung-chung/api/khach-api";
+import { giaHienThiCombo, loaiCombo, nhanLoaiCombo } from "../../dung-chung/phan-loai-combo";
+
 type Phong = { id: string; homestay_id?: string; ten_phong: string };
 type Combo = {
   id: string;
@@ -8,6 +10,9 @@ type Combo = {
   mo_ta: string | null;
   gia_combo: number | string;
   so_gio_bao_gom: number | null;
+  kieu_combo?: string | null;
+  cach_tinh_combo?: string | null;
+  gia_co_dinh_combo?: number | string | null;
   pham_vi: string;
   chi_nhanh_ids: string[];
   phong_ids: string[];
@@ -27,6 +32,7 @@ export default function DanhSachComboKhach({
   onChon: (phongId: string, comboId: string) => void;
 }) {
   const [sort, setSort] = useState<SapXep>("noi-bat");
+  const [category, setCategory] = useState("");
   const [combos, setCombos] = useState<Combo[]>([]),
     [loading, setLoading] = useState(false),
     [error, setError] = useState(""),
@@ -55,7 +61,7 @@ export default function DanhSachComboKhach({
     <section
       id="combo-theo-lich"
       className="kh-combo-section"
-      aria-label="Combo lưu trú"
+      aria-label="Combo theo lịch"
     >
       <div className="kh-section-title">
         <div>
@@ -76,6 +82,11 @@ export default function DanhSachComboKhach({
       {!!query && !loading && !error && !combos.length && (
         <p className="kh-empty">Chưa có combo phù hợp thời gian này.</p>
       )}
+      <select aria-label="Loại combo" value={category} onChange={(e) => setCategory(e.target.value)}>
+        <option value="">Tất cả combo</option>
+        <option value="luu_tru">Lưu trú</option>
+        <option value="dich_vu">Dịch vụ</option>
+      </select>
       <ChonSapXep
         label="Sắp xếp combo theo lịch"
         value={sort}
@@ -83,7 +94,7 @@ export default function DanhSachComboKhach({
       />
       <div className="kh-combo-grid">
         {xepDanhSach(
-          combos,
+          combos.filter((combo) => !category || loaiCombo(combo) === category),
           sort,
           comboChon ? [comboChon] : [],
           (c) => c.ten_combo,
@@ -116,14 +127,12 @@ export default function DanhSachComboKhach({
               )}
               <div className="kh-combo-info">
                 <small>
-                  {c.so_gio_bao_gom
-                    ? `Combo ${c.so_gio_bao_gom} giờ`
-                    : "Combo dịch vụ"}
+                  {nhanLoaiCombo(c)}
                 </small>
                 <h3>{c.ten_combo}</h3>
                 <p>{c.mo_ta}</p>
                 <strong>
-                  {Number(c.gia_combo).toLocaleString("vi-VN")} ₫
+                  {giaHienThiCombo(c)}
                   <small> · giá combo</small>
                 </strong>
                 {rooms.length > 0 ? (

@@ -60,6 +60,14 @@ class _DatPhongTaiChoState extends State<_DatPhongTaiCho> {
     return day(date).add(Duration(hours: int.parse(text[0]), minutes: int.parse(text[1])));
   }
 
+  DateTime earliestDay(DateTime current) => kind == 'Theo đêm' && current.hour < 6
+      ? day(current).subtract(const Duration(days: 1))
+      : day(current);
+
+  bool previousNight(DateTime current) =>
+      kind == 'Theo đêm' && day(start).isBefore(day(current)) &&
+      !day(start).isBefore(earliestDay(current)) && end.isAfter(current);
+
   void normalize() {
     if (kind == 'Theo giờ') {
       var starts = slots(true);
@@ -74,9 +82,14 @@ class _DatPhongTaiChoState extends State<_DatPhongTaiCho> {
     } else {
       final prefix = kind == 'Theo ngày' ? 'ngay' : 'dem';
       start = clock(start, '${prefix}_tu', prefix == 'ngay' ? '14:00' : '20:00');
-      if (start.isBefore(now)) start = start.add(const Duration(days: 1));
       end = clock(end, '${prefix}_den', prefix == 'ngay' ? '12:00' : '08:00');
       while (!end.isAfter(start)) end = end.add(const Duration(days: 1));
+      final current = now;
+      if (start.isBefore(current) && !previousNight(current)) {
+        start = clock(current, '${prefix}_tu', prefix == 'ngay' ? '14:00' : '20:00');
+        if (start.isBefore(current)) start = start.add(const Duration(days: 1));
+        while (!end.isAfter(start)) end = end.add(const Duration(days: 1));
+      }
     }
   }
 
@@ -86,11 +99,14 @@ class _DatPhongTaiChoState extends State<_DatPhongTaiCho> {
     error = null;
   });
   Future<void> pickDates() async {
+    final current = now, first = earliestDay(now);
     final dates = await showDateRangePicker(
       context: context,
-      firstDate: day(now),
-      lastDate: day(now).add(const Duration(days: 180)),
-      initialDateRange: DateTimeRange(start: day(start), end: day(end)),
+      firstDate: first,
+      lastDate: day(current).add(const Duration(days: 180)),
+      initialDateRange: day(start).isBefore(first)
+          ? null
+          : DateTimeRange(start: day(start), end: day(end)),
     );
     if (!mounted || dates == null) return;
     change(() {
@@ -125,7 +141,8 @@ class _DatPhongTaiChoState extends State<_DatPhongTaiCho> {
 
   Future<void> search() async {
     if (!ready || loading) return;
-    if (!end.isAfter(start) || start.isBefore(now)) {
+    final current = now;
+    if (!end.isAfter(start) || (start.isBefore(current) && !previousNight(current))) {
       setState(() => error = 'Chọn giờ nhận và trả phòng hợp lệ.');
       return;
     }

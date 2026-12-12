@@ -57,4 +57,4 @@ describe('Xóa đơn từ lịch', () => {
     });
     await expect(s.remove(id, id)).rejects.toThrow('Không có quyền');
   });
-});
+});

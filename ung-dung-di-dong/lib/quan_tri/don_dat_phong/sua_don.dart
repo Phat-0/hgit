@@ -42,7 +42,7 @@ class _SuaDonState extends State<SuaDon> {
   late DateTime start =
       fromServer(widget.order?['nhan_phong_luc'])?.add(Duration(hours: earlyHours)) ??
       widget.initialStart ??
-      nextSlot(vnNow().add(const Duration(hours: 1)));
+      nextSlot(vnNow());
   late DateTime end =
       fromServer(widget.order?['tra_phong_luc'])?.subtract(Duration(hours: lateHours)) ??
       widget.initialEnd ??
@@ -100,27 +100,87 @@ class _SuaDonState extends State<SuaDon> {
     super.dispose();
   }
 
-  Future<void> pickDates(dynamic config) async {
-    final dates = await showDateRangePicker(
+  DateTime get selectedLastDay {
+    final crossesMidnight = kind != 'Theo giờ' &&
+        end.hour * 60 + end.minute <= start.hour * 60 + start.minute;
+    return DateUtils.dateOnly(crossesMidnight ? end.subtract(const Duration(days: 1)) : end);
+  }
+
+  List<DateTime> bookingSlots(dynamic config, int minimum, bool first) {
+    if (!locked && config is! Map) return [];
+    return mocGioDatPhong(
+      config: locked ? const {'gio_tu': '00:00', 'gio_den': '00:00'} : config as Map,
+      start: start,
+      end: end,
+      first: first,
+      minimum: locked ? 1 : minimum,
+      notBefore: widget.order == null && !locked ? vnNow() : null,
+    );
+  }
+
+  void alignHourlySlots(dynamic config, int minimum) {
+    final starts = bookingSlots(config, minimum, true);
+    if (starts.isNotEmpty && !starts.contains(start)) start = starts.first;
+    final finishes = bookingSlots(config, minimum, false);
+    if (finishes.isNotEmpty && !finishes.contains(end)) end = finishes.first;
+  }
+
+  Future<void> pickDates(dynamic config, int minimum) async {
+    DateTime? first;
+    final dates = await showDialog<DateTimeRange>(
       context: context,
-      initialDateRange: DateTimeRange(
-        start: DateUtils.dateOnly(start),
-        end: DateUtils.dateOnly(end.isBefore(start) ? start : end),
+      builder: (context) => StatefulBuilder(
+        builder: (context, update) => Dialog(
+          child: SizedBox(
+            width: 340,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const SizedBox(height: 16),
+                  Text(first == null
+                      ? 'Chọn ngày bắt đầu'
+                      : 'Đã chọn ${DateFormat('dd/MM/yyyy').format(first!)}. Chọn ngày cuối.'),
+                  CalendarDatePicker(
+                    initialDate: DateUtils.dateOnly(start),
+                    firstDate: DateTime(2020),
+                    lastDate: DateTime(2040),
+                    onDateChanged: (date) {
+                      final selected = first;
+                      if (selected == null) {
+                        update(() => first = date);
+                      } else {
+                        Navigator.pop(context, DateTimeRange(
+                          start: date.isBefore(selected) ? date : selected,
+                          end: date.isBefore(selected) ? selected : date,
+                        ));
+                      }
+                    },
+                  ),
+                  if (first != null)
+                    TextButton(
+                      onPressed: () => Navigator.pop(context, DateTimeRange(start: first!, end: first!)),
+                      child: const Text('Chỉ chọn ngày này'),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
-      firstDate: DateTime(2020),
-      lastDate: DateTime(2040),
     );
     if (!mounted || dates == null) return;
     setState(() {
+      fixedPrice = false;
       start = DateTime.utc(
-        dates.start.year,
-        dates.start.month,
-        dates.start.day,
-        start.hour,
-        start.minute,
+        dates.start.year, dates.start.month, dates.start.day, start.hour, start.minute,
       );
       end = DateTime.utc(dates.end.year, dates.end.month, dates.end.day, end.hour, end.minute);
-      if (!locked && kind != 'Theo giờ') updateKind(kind, config);
+      if (!locked && kind != 'Theo giờ') {
+        updateKind(kind, config);
+      } else {
+        alignHourlySlots(config, minimum);
+      }
     });
   }
 
@@ -340,7 +400,8 @@ class _SuaDonState extends State<SuaDon> {
         };
         final branch = branchId ?? label(room, 'homestay_id');
         final shown = rooms.values.where((item) => branch.isEmpty || item['homestay_id'] == branch);
-        final config = data is Map ? data['cau_hinh_gio'] : widget.calendar?['cau_hinh_gio'];
+        final config = (data is Map ? data['cau_hinh_gio'] : null) ??
+            widget.calendar?['cau_hinh_gio'];
         final slot = !locked && roomId != null && actualEnd.isAfter(actualStart)
             ? Uri(
                 queryParameters: {
@@ -394,30 +455,22 @@ class _SuaDonState extends State<SuaDon> {
         );
         if (selectedCombo.isEmpty && data != null) comboId = null;
         const gap = SizedBox(height: 10);
-        final hours = config is Map ? config : const <String, dynamic>{};
         final minimum = (int.tryParse(label(room, 'so_gio_toi_thieu')) ?? 1).clamp(1, 744).toInt();
-        List<DateTime> slots(bool first) => mocGioDatPhong(
-          config: locked ? const {'gio_tu': '00:00', 'gio_den': '00:00'} : hours,
-          start: start,
-          end: end,
-          first: first,
-          minimum: locked ? 1 : minimum,
-        );
-        Widget clock(bool first) => ThanhGioNuaTieng(
+        Widget clock(bool first) => ChonGioDoc(
           label: first ? 'Giờ nhận' : 'Giờ trả',
           selected: first ? start : end,
-          slots: slots(first),
-          onChanged: busy
-              ? null
-              : (value) => setState(() {
-                  if (!first) {
-                    end = value;
-                    return;
-                  }
-                  start = value;
-                  final finishes = slots(false);
-                  if (finishes.isNotEmpty && !finishes.contains(end)) end = finishes.first;
-                }),
+          slots: bookingSlots(config, minimum, first),
+          refreshSlots: () => bookingSlots(config, minimum, first),
+          onChanged: busy ? null : (value) => setState(() {
+            fixedPrice = false;
+            if (first) {
+              start = value;
+              final finishes = bookingSlots(config, minimum, false);
+              if (finishes.isNotEmpty && !finishes.contains(end)) end = finishes.first;
+            } else {
+              end = value;
+            }
+          }),
         );
         Widget tabs() => SegmentedButton<bool>(
           segments: const [
@@ -585,25 +638,35 @@ class _SuaDonState extends State<SuaDon> {
               onChanged: busy
                   ? null
                   : (value) {
-                      if (value != null) setState(() => updateKind(value, config));
+                      if (value == null || value == kind) return;
+                      setState(() {
+                        final last = selectedLastDay;
+                        end = DateTime.utc(last.year, last.month, last.day, end.hour, end.minute);
+                        updateKind(value, config);
+                        if (value == 'Theo giờ') alignHourlySlots(config, minimum);
+                      });
                     },
             ),
             gap,
             OutlinedButton.icon(
-              onPressed: busy ? null : () => pickDates(config),
+              onPressed: busy ? null : () => pickDates(config, minimum),
               icon: const Icon(Icons.date_range),
-              label: Text(
-                '${DateFormat('dd/MM/yyyy').format(start)} – ${DateFormat('dd/MM/yyyy').format(end)}',
-              ),
+              label: Text(DateUtils.isSameDay(start, selectedLastDay)
+                  ? DateFormat('dd/MM/yyyy').format(start)
+                  : '${DateFormat('dd/MM/yyyy').format(start)} – ${DateFormat('dd/MM/yyyy').format(selectedLastDay)}'),
             ),
             gap,
             if (kind == 'Theo giờ' || locked) ...[
               clock(true),
               clock(false),
-            ] else
-              Text(
-                '${DateFormat('HH:mm').format(start)} → ${DateFormat('HH:mm').format(end)} · Theo thiết lập',
+            ],
+            Padding(
+              padding: const EdgeInsets.only(top: 4, bottom: 8),
+              child: Text(
+                'Nhận: ${DateFormat('dd/MM/yyyy HH:mm').format(actualStart)}'
+                '  ·  Trả: ${DateFormat('dd/MM/yyyy HH:mm').format(actualEnd)}',
               ),
+            ),
             if (hasSurcharge) ...[
               gap,
               Row(
@@ -688,10 +751,8 @@ class _SuaDonState extends State<SuaDon> {
             ],
             for (final pair in [
               [('Tên khách', name, TextInputType.name), ('Điện thoại', phone, TextInputType.phone)],
-              [
-                if (!locked) ('Số khách', guests, TextInputType.number),
-                (locked ? 'Giá ghi nhận (đ)' : 'Giá chốt (đ)', price, TextInputType.number),
-              ],
+              if (!locked) [('Số khách', guests, TextInputType.number)],
+              [(locked ? 'Giá ghi nhận (đ)' : 'Giá chốt (đ)', price, TextInputType.number)],
             ])
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
@@ -726,10 +787,13 @@ class _SuaDonState extends State<SuaDon> {
                   ],
                 ),
               ),
+            const SizedBox(height: 18),
             TextField(
               controller: note,
               enabled: !busy,
-              decoration: const InputDecoration(labelText: 'Ghi chú'),
+              minLines: 2,
+              maxLines: 4,
+              decoration: const InputDecoration(labelText: 'Ghi chú', alignLabelWithHint: true),
             ),
             gap,
             if (fixedPrice && originalPrice > 0)
@@ -784,7 +848,17 @@ class _SuaDonState extends State<SuaDon> {
             if (error != null)
               Text(error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
             FilledButton(
-              onPressed: busy ? null : save,
+              onPressed: busy
+                  ? null
+                  : () {
+                      if (widget.order == null && !locked && kind == 'Theo giờ' &&
+                          (!bookingSlots(config, minimum, true).contains(start) ||
+                              !bookingSlots(config, minimum, false).contains(end))) {
+                        setState(() => error = 'Chọn giờ nhận và trả trong khung giờ quy định.');
+                        return;
+                      }
+                      save();
+                    },
               child: Text(
                 busy
                     ? 'Đang lưu…'

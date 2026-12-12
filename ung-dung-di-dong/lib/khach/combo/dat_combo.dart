@@ -49,6 +49,9 @@ class _ComboDatState extends State<ComboDat> {
               api: widget.api,
               room: room,
               initialCombo: widget.combo,
+              initialKind: laComboLuuTru(widget.combo)
+                  ? (widget.combo['kieu_combo'] as String? ?? 'Theo giờ')
+                  : null,
               initialQuantity: quantity,
             ),
           ),

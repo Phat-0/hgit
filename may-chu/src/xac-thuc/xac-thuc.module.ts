@@ -9,4 +9,4 @@ import { XacThucService } from './xac-thuc.service.js';
   providers: [GioiHanTruyCapService, XacThucService, SupabaseAuthGuard],
   exports: [GioiHanTruyCapService, XacThucService, SupabaseAuthGuard],
 })
-export class XacThucModule {}
+export class XacThucModule {}

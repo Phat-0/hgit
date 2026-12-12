@@ -2,6 +2,21 @@ import ChatbotThu from "./ChatbotThu";
 import ThongTinChung from "./ThongTinChung";
 import { useCallback, useEffect, useState } from "react";
 import "./chatbot.css";
+
+const skipReasons: Record<string, string> = {
+  "NHAN_VIEN_TIEP_QUAN": "Nhân viên đã tiếp quản hội thoại.",
+  "THIEU_HOI_THOAI": "Không tìm thấy hội thoại.",
+  "KHONG_PHAI_HOI_THOAI_HO_TRO": "Hội thoại không thuộc luồng hỗ trợ.",
+  "HOI_THOAI_DA_DONG": "Hội thoại đã đóng.",
+  "AI_KHONG_XU_LY_HOI_THOAI": "Hội thoại đã đổi chế độ xử lý.",
+  "TAC_VU_QUA_CU": "Tác vụ đã chờ quá 5 phút.",
+  "TIN_NHAN_DA_THAY_DOI": "Tin nhắn gốc không còn là tin cuối cùng.",
+  "TAC_VU_KHONG_CON_QUYEN_XU_LY": "Tác vụ đã đổi trạng thái hoặc được tiến trình khác tiếp nhận.",
+  "HET_HAN_KHOA_TAC_VU": "Tiến trình đã hết thời hạn xử lý tác vụ.",
+  "AI_DA_TAT": "Trả lời tự động đã bị tắt.",
+  "CAU_HINH_AI_DA_DOI": "Cấu hình AI đã thay đổi trong lúc xử lý."
+};
+
 type Config = {
   bat: boolean;
   ten_bot: string;
@@ -660,7 +675,11 @@ export default function Chatbot({ token }: { token: string }) {
                         <td>{new Date(j.ngay_tao).toLocaleString("vi-VN")}</td>
                         <td>
                           {status[j.trang_thai] || j.trang_thai}
-                          {j.ma_loi && <small>{j.ma_loi}</small>}
+                          {j.trang_thai === "bo_qua" ? (
+                            <small>{j.ma_loi
+                              ? skipReasons[j.ma_loi] ?? j.ma_loi
+                              : "Chưa ghi nhận lý do."}</small>
+                          ) : j.ma_loi && <small>{j.ma_loi}</small>}
                         </td>
                         <td>
                           {j.cong_cu.join(", ") || "—"}

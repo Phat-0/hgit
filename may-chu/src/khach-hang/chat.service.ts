@@ -1,9 +1,5 @@
 import { ChatbotService, getBotKey } from '../chatbot/chatbot.service.js';
-import {
-  assignStaff,
-  releaseStaff,
-  resumeUnassigned,
-} from '../chatbot/tiep-quan.js';
+import { assignStaff } from '../chatbot/tiep-quan.js';
 import {
   chatStorage,
   docTepChat,
@@ -309,7 +305,11 @@ export class ChatService {
           WHERE m.cuoc_tro_chuyen_id=e.id
         )=2 AND (SELECT count(*) FROM public.thanh_vien_tro_chuyen m WHERE m.cuoc_tro_chuyen_id=e.id)=2) AS noi_bo,
         CASE WHEN e.loai='truc_tiep' THEN COALESCE((SELECT n2.ho_ten FROM public.thanh_vien_tro_chuyen m JOIN public.nguoi_dung n2 ON n2.id=m.nguoi_dung_id WHERE m.cuoc_tro_chuyen_id=e.id AND m.nguoi_dung_id<>$1 LIMIT 1),'Người liên hệ')
-        WHEN e.staff AND e.khach_hang_id IS DISTINCT FROM $1 THEN COALESCE(e.ho_ten,'Khách #'||lpad(e.ma_khach_chat::text,greatest(6,length(e.ma_khach_chat::text)),'0')) ELSE 'Hỗ trợ HomeStay' END AS ten_hien_thi,
+        WHEN e.loai='ho_tro' AND e.staff AND e.khach_hang_id IS DISTINCT FROM $1 AND EXISTS(
+          SELECT 1 FROM public.nguoi_dung_vai_tro nv JOIN public.vai_tro v ON v.id=nv.vai_tro_id
+          WHERE nv.nguoi_dung_id=e.khach_hang_id AND nv.ngay_thu_hoi IS NULL AND v.ma_vai_tro<>'Khách hàng'
+        ) THEN 'Hỗ trợ'
+        WHEN e.staff AND e.khach_hang_id IS DISTINCT FROM $1 THEN COALESCE(e.ho_ten,'Khách #'||lpad(e.ma_khach_chat::text,greatest(6,length(e.ma_khach_chat::text)),'0')) ELSE 'Hỗ trợ' END AS ten_hien_thi,
         last.noi_dung AS tin_cuoi,last.ngay_gui AS tin_cuoi_luc,
         (SELECT count(*)::int FROM public.tin_nhan m WHERE m.cuoc_tro_chuyen_id=e.id AND
           CASE WHEN $1::uuid IS NOT NULL THEN m.nguoi_gui_id IS DISTINCT FROM $1 AND NOT(e.khach_hang_id IS NOT DISTINCT FROM $1 AND m.loai_nguoi_gui='Khách vãng lai') ELSE m.loai_nguoi_gui<>'Khách vãng lai' END
@@ -434,6 +434,7 @@ export class ChatService {
             noi_dung: m.noi_dung,
             ngay_gui: m.ngay_gui,
             cua_toi: own,
+            loai_nguoi_gui: m.loai_nguoi_gui,
             ten_nguoi_gui: own
               ? 'Bạn'
               : m.loai_nguoi_gui === 'AI'
@@ -558,10 +559,6 @@ export class ChatService {
       );
       if (t.loai === 'ho_tro') {
         if (staff) await assignStaff(c, id, user!.id);
-        await c.query(
-          "UPDATE public.cuoc_tro_chuyen SET che_do_xu_ly='Nhân viên tiếp quản' WHERE id=$1",
-          [id],
-        );
         if (!staff && t.che_do_xu_ly === 'AI hỗ trợ')
           await c.query(
             "INSERT INTO public.tin_nhan(cuoc_tro_chuyen_id,loai_nguoi_gui,noi_dung) VALUES($1,'Hệ thống','Ảnh hoặc tệp của bạn đã được chuyển đến nhân viên để xem và hỗ trợ.')",
@@ -716,15 +713,14 @@ export class ChatService {
             'Bot chưa được bật trong thiết lập hoặc chưa có khóa',
           );
       }
-      if (mode === 'AI hỗ trợ') await releaseStaff(c, id);
-      else await assignStaff(c, id, user.id);
+      if (mode === 'Nhân viên tiếp quản') await assignStaff(c, id, user.id);
       await c.query(
         'UPDATE public.cuoc_tro_chuyen SET che_do_xu_ly=$2,ngay_cap_nhat=now() WHERE id=$1',
         [id, mode],
       );
       if (mode === 'Nhân viên tiếp quản')
         await c.query(
-          "UPDATE public.chatbot_tac_vu SET trang_thai='bo_qua',hoan_thanh_luc=now() WHERE cuoc_tro_chuyen_id=$1 AND trang_thai IN ('cho','dang_chay')",
+          "UPDATE public.chatbot_tac_vu SET trang_thai='bo_qua',ma_loi='NHAN_VIEN_TIEP_QUAN',hoan_thanh_luc=now() WHERE cuoc_tro_chuyen_id=$1 AND trang_thai IN ('cho','dang_chay')",
           [id],
         );
       await c.query('COMMIT');
@@ -776,14 +772,7 @@ export class ChatService {
       if (r.rowCount && t.loai === 'ho_tro') {
         if (staff) {
           await assignStaff(c, id, user!.id);
-          await c.query(
-            "UPDATE public.cuoc_tro_chuyen SET che_do_xu_ly='Nhân viên tiếp quản' WHERE id=$1",
-            [id],
-          );
-        } else if (
-          getBotKey() &&
-          (t.che_do_xu_ly === 'AI hỗ trợ' || (await resumeUnassigned(c, id)))
-        ) {
+        } else if (getBotKey() && t.che_do_xu_ly === 'AI hỗ trợ') {
           await c.query('SELECT pg_advisory_xact_lock(776635)');
           const cfg = (
             await c.query(
@@ -807,10 +796,6 @@ export class ChatService {
             );
             queued = !!task.rowCount;
           } else {
-            await c.query(
-              "UPDATE public.cuoc_tro_chuyen SET che_do_xu_ly='Nhân viên tiếp quản' WHERE id=$1",
-              [id],
-            );
             await c.query(
               "INSERT INTO public.tin_nhan(cuoc_tro_chuyen_id,loai_nguoi_gui,noi_dung) VALUES($1,'Hệ thống','Yêu cầu đã được chuyển đến nhân viên để hỗ trợ bạn.')",
               [id],

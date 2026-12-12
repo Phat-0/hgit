@@ -102,4 +102,4 @@ export class PhongController {
   @Delete(':id') remove(@Req() req: AuthRequest, @Param('id') id: string) {
     return this.service.remove(req.nguoiDung.id, id);
   }
-}
+}

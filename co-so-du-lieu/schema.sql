@@ -700,25 +700,53 @@ END $function$
 ;
 
 CREATE OR REPLACE FUNCTION public.thong_bao_su_kien_dat_phong()
- RETURNS trigger
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO ''
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
 AS $function$
-DECLARE event_type text;
+DECLARE
+  booking public.dat_phong%ROWTYPE;
+  event_type text;
 BEGIN
- IF TG_OP='INSERT' THEN event_type:='Đơn mới';
- ELSIF NEW.trang_thai='Đã hủy' AND OLD.trang_thai IS DISTINCT FROM NEW.trang_thai THEN event_type:='Đơn hủy';
- ELSE RETURN NEW; END IF;
- INSERT INTO public.thong_bao(nguoi_dung_id,tieu_de,noi_dung,loai,du_lieu)
- SELECT DISTINCT n.id,event_type||' · '||NEW.ma_dat_phong,coalesce(NEW.ten_don,'Khách hàng')||' · '||NEW.ma_dat_phong,event_type,
- jsonb_build_object('dat_phong_id',NEW.id,'homestay_id',NEW.homestay_id,'ma_dat_phong',NEW.ma_dat_phong)
- FROM public.nguoi_dung n JOIN public.nguoi_dung_vai_tro nv ON nv.nguoi_dung_id=n.id JOIN public.vai_tro v ON v.id=nv.vai_tro_id
- WHERE n.trang_thai='Đang hoạt động' AND nv.ngay_thu_hoi IS NULL AND
- (v.ma_vai_tro='Quản trị hệ thống' AND nv.homestay_id IS NULL OR v.ma_vai_tro='Quản lý' AND nv.homestay_id=NEW.homestay_id);
- RETURN NEW;
-END $function$
-;
+  IF TG_TABLE_NAME = 'nhat_ky_don_dat_phong' THEN
+    SELECT d.* INTO booking
+    FROM public.dat_phong d
+    WHERE d.id = NEW.dat_phong_id AND d.nguoi_dung_id = NEW.nguoi_thuc_hien_id;
+    IF NOT FOUND THEN RETURN NEW; END IF;
+    event_type := 'Đơn hủy';
+  ELSIF TG_OP = 'INSERT' THEN
+    booking := NEW;
+    event_type := 'Đơn mới';
+  ELSE
+    IF NEW.trang_thai = 'Đã hủy' AND OLD.trang_thai IS DISTINCT FROM NEW.trang_thai
+       AND NEW.nguoi_dung_id IS NOT NULL THEN
+      INSERT INTO public.thong_bao (nguoi_dung_id, tieu_de, noi_dung, loai, du_lieu)
+      VALUES (
+        NEW.nguoi_dung_id, 'Đơn đã hủy · ' || NEW.ma_dat_phong,
+        'Đơn đặt phòng ' || NEW.ma_dat_phong || ' đã bị hủy.',
+        'Đơn đã hủy',
+        jsonb_build_object('dat_phong_id', NEW.id, 'homestay_id', NEW.homestay_id,
+                           'ma_dat_phong', NEW.ma_dat_phong)
+      );
+    END IF;
+    RETURN NEW;
+  END IF;
+
+  INSERT INTO public.thong_bao (nguoi_dung_id, tieu_de, noi_dung, loai, du_lieu)
+  SELECT DISTINCT n.id, event_type || ' · ' || booking.ma_dat_phong,
+         coalesce(booking.ten_don, 'Khách hàng') || ' · ' || booking.ma_dat_phong, event_type,
+         jsonb_build_object('dat_phong_id', booking.id, 'homestay_id', booking.homestay_id,
+                            'ma_dat_phong', booking.ma_dat_phong)
+  FROM public.nguoi_dung n
+  JOIN public.nguoi_dung_vai_tro nv ON nv.nguoi_dung_id = n.id
+  JOIN public.vai_tro v ON v.id = nv.vai_tro_id
+  WHERE n.trang_thai = 'Đang hoạt động' AND nv.ngay_thu_hoi IS NULL
+    AND ((v.ma_vai_tro = 'Quản trị hệ thống' AND nv.homestay_id IS NULL)
+      OR (v.ma_vai_tro = 'Quản lý' AND nv.homestay_id = booking.homestay_id));
+  RETURN NEW;
+END;
+$function$;
 
 ALTER TABLE public.anh_don_dat_phong ADD CONSTRAINT anh_don_dat_phong_dung_luong_check CHECK (((dung_luong >= 1) AND (dung_luong <= 5242880)));
 
@@ -1422,6 +1450,12 @@ CREATE TRIGGER trg_khoa_dat_phong BEFORE INSERT OR UPDATE OF phong_id, nhan_phon
 CREATE TRIGGER trg_lich_su_dat AFTER INSERT OR UPDATE OF trang_thai ON public.dat_phong FOR EACH ROW EXECUTE FUNCTION public.ghi_lich_su_dat_phong();
 
 CREATE TRIGGER trg_thong_bao_su_kien_dat_phong AFTER INSERT OR UPDATE OF trang_thai ON public.dat_phong FOR EACH ROW EXECUTE FUNCTION public.thong_bao_su_kien_dat_phong();
+
+CREATE TRIGGER trg_thong_bao_khach_huy_don
+AFTER INSERT ON public.nhat_ky_don_dat_phong
+FOR EACH ROW
+WHEN (NEW.hanh_dong = 'khach_huy_don' AND NEW.du_lieu_moi->>'trang_thai' = 'Đã hủy')
+EXECUTE FUNCTION public.thong_bao_su_kien_dat_phong();
 
 CREATE TRIGGER trg_nhat_ky_homestay AFTER INSERT OR DELETE OR UPDATE ON public.homestay FOR EACH ROW EXECUTE FUNCTION public.ghi_nhat_ky_danh_muc();
 
@@ -2471,5 +2505,35 @@ GRANT SELECT ON TABLE public.xac_nhan_dat_phong TO service_role;
 GRANT TRIGGER ON TABLE public.xac_nhan_dat_phong TO service_role;
 GRANT TRUNCATE ON TABLE public.xac_nhan_dat_phong TO service_role;
 GRANT UPDATE ON TABLE public.xac_nhan_dat_phong TO service_role;
+
+-- Cấu hình cách tính giá và khung áp dụng combo.
+create table public.combo_cach_tinh_gia (
+  combo_id uuid primary key references public.combo(id) on delete cascade,
+  hinh_thuc_dat text not null check (hinh_thuc_dat in ('Theo giờ', 'Theo ngày', 'Theo đêm')),
+  cach_tinh text not null check (cach_tinh in ('gia_phong', 'gia_co_dinh')),
+  so_don_vi smallint not null check (so_don_vi between 1 and 168),
+  so_phut_tang smallint not null default 0 check (so_phut_tang between 0 and 1440 and so_phut_tang % 30 = 0),
+  gia_co_dinh numeric(14,2),
+  constraint combo_cach_tinh_gia_hop_le check (
+    (cach_tinh = 'gia_phong' and gia_co_dinh is null)
+    or (cach_tinh = 'gia_co_dinh' and gia_co_dinh is not null and gia_co_dinh >= 0 and so_phut_tang = 0)
+  )
+);
+
+create table public.combo_khung_ap_dung (
+  combo_id uuid not null references public.combo_cach_tinh_gia(combo_id) on delete cascade,
+  thu_iso smallint not null check (thu_iso between 1 and 7),
+  tu_phut smallint not null check (tu_phut between 0 and 1439 and tu_phut % 30 = 0),
+  den_phut smallint not null check (den_phut between 30 and 1440 and den_phut % 30 = 0),
+  primary key (combo_id, thu_iso, tu_phut),
+  constraint combo_khung_ap_dung_dung_thu_tu check (tu_phut < den_phut)
+);
+
+alter table public.combo_cach_tinh_gia enable row level security;
+alter table public.combo_khung_ap_dung enable row level security;
+revoke all on public.combo_cach_tinh_gia, public.combo_khung_ap_dung from public, anon, authenticated;
+
+comment on table public.combo_cach_tinh_gia is 'Cấu hình giá theo hình thức đặt. Combo cũ không có dòng cấu hình mới.';
+comment on table public.combo_khung_ap_dung is 'Khung nhận lượt theo thứ ISO và phút địa phương Asia/Ho_Chi_Minh. Khung qua nửa đêm lưu thành hai hàng.';
 
 COMMIT;

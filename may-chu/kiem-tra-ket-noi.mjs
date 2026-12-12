@@ -22,4 +22,4 @@ try {
   console.error('Thong bao:', error.message);
 } finally {
   await client.end().catch(() => {});
-}
+}

@@ -456,7 +456,10 @@ class _TroChuyenState extends State<TroChuyen> with WidgetsBindingObserver {
   }
 
   Widget bubble(Json message) {
-    final own = message['cua_toi'] == true;
+    final sender = message['loai_nguoi_gui'];
+    final own = templates && aiMode != null && sender != null
+        ? sender == 'Nhân viên'
+        : message['cua_toi'] == true;
     final stamp = DateTime.tryParse(label(message, 'ngay_gui'));
     final colors = Theme.of(context).colorScheme;
     return Align(
@@ -466,7 +469,15 @@ class _TroChuyenState extends State<TroChuyen> with WidgetsBindingObserver {
         child: Card(
           elevation: 0,
           margin: const EdgeInsets.symmetric(vertical: 4),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.only(
+              topLeft: const Radius.circular(17),
+              topRight: const Radius.circular(17),
+              bottomLeft: Radius.circular(own ? 17 : 5),
+              bottomRight: Radius.circular(own ? 5 : 17),
+            ),
+            side: BorderSide(color: colors.outlineVariant),
+          ),
           color: own ? colors.primaryContainer : colors.surfaceContainerHigh,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -478,7 +489,7 @@ class _TroChuyenState extends State<TroChuyen> with WidgetsBindingObserver {
                   children: [
                     Text(
                       label(message, 'ten_nguoi_gui'),
-                      style: Theme.of(context).textTheme.labelMedium,
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w700),
                     ),
                     if (stamp != null)
                       Text(
@@ -594,6 +605,21 @@ class _TroChuyenState extends State<TroChuyen> with WidgetsBindingObserver {
           Expanded(
             child: id == null && error == null
                 ? const Center(child: CircularProgressIndicator())
+                : messages.isEmpty && error == null
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.forum_outlined, size: 38,
+                            color: Theme.of(context).colorScheme.primary),
+                          const SizedBox(height: 10),
+                          const Text('Chưa có tin nhắn'),
+                        ],
+                      ),
+                    ),
+                  )
                 : ListView.builder(
                     controller: scroll,
                     padding: const EdgeInsets.all(12),
@@ -609,8 +635,12 @@ class _TroChuyenState extends State<TroChuyen> with WidgetsBindingObserver {
               return const Align(alignment: Alignment.centerLeft, child: _BaChamChat());
             },
           ),
-          Padding(
-            padding: const EdgeInsets.all(12),
+          Container(
+            padding: const EdgeInsets.fromLTRB(8, 8, 12, 12),
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surfaceContainerLow,
+              border: Border(top: BorderSide(color: Theme.of(context).colorScheme.outlineVariant)),
+            ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
@@ -632,8 +662,10 @@ class _TroChuyenState extends State<TroChuyen> with WidgetsBindingObserver {
                     maxLines: 5,
                     maxLength: 4000,
                     decoration: const InputDecoration(
-                      hintText: 'Nhập tin nhắn',
+                      hintText: 'Nhập tin nhắn…',
                       counterText: '',
+                      filled: true,
+                      contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.all(Radius.circular(20)),
                       ),

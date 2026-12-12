@@ -10,4 +10,4 @@ export function chuanHoaSoDienThoai(raw: unknown) {
       'Nhập số điện thoại hợp lệ, ví dụ 0901234567',
     );
   return v;
-}
+}

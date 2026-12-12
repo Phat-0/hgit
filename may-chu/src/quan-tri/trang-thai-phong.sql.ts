@@ -9,4 +9,4 @@ export const TRANG_THAI_PHONG = `(CASE
      AND coalesce(d.da_tra_phong_luc,d.tra_phong_luc)>now()-interval '30 minutes'
      AND NOT EXISTS(SELECT 1 FROM public.cong_viec_ve_sinh v WHERE v.dat_phong_id=d.id AND v.phong_id=p.id AND v.trang_thai='Hoàn thành')
  ) THEN 'Đang dọn'
- ELSE p.trang_thai_van_hanh END)`;
+ ELSE p.trang_thai_van_hanh END)`;

@@ -65,4 +65,4 @@ bị từ chối và cần tải lại; không âm thầm lưu sai thời gian.
 
 Transaction thất bại tự rollback. Sau khi đã có đơn kiểu Theo ngày, không quay
 về backend cũ vốn chỉ hiểu gói giờ/đêm. Giữ schema mở rộng và khôi phục phiên
-bản code phù hợp; không DROP cột/tính lại tiền đơn để ép tương thích code cũ.
+bản code phù hợp; không DROP cột/tính lại tiền đơn để ép tương thích code cũ.

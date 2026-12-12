@@ -5,6 +5,7 @@ import type { DonGioHang } from "./gio-hang";
 
 export type DonKhach = DonGioHang & {
   tong_tien?: number | string;
+  tien_da_thanh_toan?: number | string;
   hinh_thuc_dat?: string;
   combo_da_chon?: { ten_combo: string; so_luong?: number }[];
   ten_phong?: string;
@@ -19,6 +20,8 @@ export type DonKhach = DonGioHang & {
   diem_danh_gia?: number | null;
   tien_giam?: number | string;
 };
+
+const cancelLeadTime = 15 * 60_000;
 
 const tabs = ["Đơn đặt", "Đã hoàn thành", "Đơn hủy"] as const;
 const group = (d: DonKhach) =>
@@ -44,6 +47,51 @@ const shortTime = (value?: string) =>
 const money = (value?: string | number) =>
   value == null ? "—" : Number(value).toLocaleString("vi-VN") + " ₫";
 
+type PaymentQr = {
+  anh_png: string;
+  so_tien: number;
+  ten_chu_tai_khoan: string;
+  so_tai_khoan: string;
+  noi_dung: string;
+};
+
+function BookingPaymentQr({ code, token, branch }: { code: string; token: string; branch?: string }) {
+  const [qr, setQr] = useState<PaymentQr | null>(null);
+  const [status, setStatus] = useState("Đang tải mã QR…");
+
+  useEffect(() => {
+    let active = true;
+    setQr(null);
+    setStatus("Đang tải mã QR…");
+    void khachApi<PaymentQr | null>(
+      "/don-cua-toi/" + encodeURIComponent(code) + "/qr-thanh-toan",
+      "GET",
+      undefined,
+      token,
+    ).then((result) => {
+      if (!active) return;
+      setQr(result);
+      setStatus(result ? "" : "Chi nhánh chưa có mã QR cho đơn này.");
+    }).catch(() => {
+      if (active) setStatus("Chưa tải được mã QR chuyển khoản.");
+    });
+    return () => { active = false; };
+  }, [code, token]);
+
+  return (
+    <section aria-label="QR chuyển khoản">
+      <h4>QR chuyển khoản{branch ? " · " + branch : ""}</h4>
+      {qr ? (
+        <>
+          <img src={qr.anh_png} alt="Mã QR chuyển khoản" width={180} height={180} />
+          <p>{money(qr.so_tien)} · {qr.ten_chu_tai_khoan} · {qr.so_tai_khoan}</p>
+          <p>{qr.noi_dung}</p>
+        </>
+      ) : <p role="status">{status}</p>}
+    </section>
+  );
+}
+
 export default function GioHangKhach({
   orders,
   target,
@@ -53,7 +101,6 @@ export default function GioHangKhach({
   onArrival,
   onChanged,
   onNotice,
-  receipt,
 }: {
   orders: DonKhach[];
   target: string;
@@ -62,16 +109,7 @@ export default function GioHangKhach({
   busy: string;
   onArrival: (code: string) => void;
   onNotice: (text: string) => void;
-  receipt?: {
-    ma_dat_phong: string;
-    thanh_toan_qr?: {
-      anh_png: string;
-      so_tien?: number;
-      ten_chu_tai_khoan: string;
-      so_tai_khoan: string;
-      noi_dung: string;
-    };
-  } | null;
+
   onChanged: (code: string, data: Partial<DonKhach>) => void;
 }) {
   const [review, setReview] = useState<{ code: string; stars: number; message: string } | null>(
@@ -113,7 +151,7 @@ export default function GioHangKhach({
   }, [error]);
   const order = orders.find((d) => d.ma_dat_phong === detail);
   const checkIn = Date.parse(order?.nhan_phong_luc || "");
-  const cutoff = checkIn - 15 * 60_000;
+  const cutoff = checkIn - cancelLeadTime;
   const canCancel = !!(order?.co_the_sua && order.chua_thanh_toan && now < cutoff);
   useEffect(() => {
     const current = Date.now();
@@ -140,7 +178,7 @@ export default function GioHangKhach({
 
   async function cancel(d: DonKhach) {
     if (saving) return;
-    if (Date.now() >= Date.parse(d.nhan_phong_luc || "") - 15 * 60_000) {
+    if (Date.now() >= Date.parse(d.nhan_phong_luc || "") - cancelLeadTime) {
       setCancelTarget(null);
       setNow(Date.now());
       onNotice("Đã hết thời hạn hủy đơn.");
@@ -257,7 +295,6 @@ export default function GioHangKhach({
                 }
               }}
             >
-              <p>Hủy đơn {cancelTarget.ma_dat_phong}?</p>
               <div>
                 <button type="button" autoFocus onClick={() => setCancelTarget(null)}>
                   Giữ đơn
@@ -328,23 +365,16 @@ export default function GioHangKhach({
                 <dd>{money(order.tong_tien)}</dd>
               </div>
             </dl>
-            {group(order) === 0 &&
-              receipt?.ma_dat_phong === order.ma_dat_phong &&
-              receipt.thanh_toan_qr && (
-                <details>
-                  <summary>QR chuyển khoản</summary>
-                  <img
-                    src={receipt.thanh_toan_qr.anh_png}
-                    alt="Mã QR chuyển khoản"
-                    width={180}
-                    height={180}
-                  />
-                  <p>
-                    {money(receipt.thanh_toan_qr.so_tien ?? order.tong_tien)} ·{" "}
-                    {receipt.thanh_toan_qr.ten_chu_tai_khoan} · {receipt.thanh_toan_qr.so_tai_khoan}
-                  </p>
-                  <p>{receipt.thanh_toan_qr.noi_dung}</p>
-                </details>
+            {token && group(order) === 0 &&
+              ["Đã xác nhận", "Đã nhận phòng"].includes(order.trang_thai) &&
+              order.trang_thai_thanh_toan !== "Đủ" &&
+              Number(order.tong_tien) > Number(order.tien_da_thanh_toan ?? 0) && (
+                <BookingPaymentQr
+                  key={JSON.stringify([order.ma_dat_phong, order.tong_tien, order.tien_da_thanh_toan, order.ten_homestay])}
+                  code={order.ma_dat_phong}
+                  token={token}
+                  branch={order.ten_homestay}
+                />
               )}
             <p className="kh-cart-note">{order.ghi_chu || "Chưa có ghi chú"}</p>
             <div className="kh-cart-actions">
@@ -363,14 +393,20 @@ export default function GioHangKhach({
                 )
               )}
               {token && group(order) === 0 && (
-                <button
-                  className="kh-cart-cancel"
-                  type="button"
-                  disabled={saving || !canCancel}
-                  onClick={() => setCancelTarget(order)}
-                >
-                  {saving ? "Đang hủy…" : "Hủy đơn"}
-                </button>
+                <div className="kh-cart-cancel-wrap">
+                  <button
+                    className="kh-cart-cancel"
+                    type="button"
+                    aria-describedby="kh-cart-cancel-hint"
+                    disabled={saving || !canCancel}
+                    onClick={() => setCancelTarget(order)}
+                  >
+                    {saving ? "Đang hủy…" : "Hủy đơn"}
+                  </button>
+                  <p id="kh-cart-cancel-hint" className="kh-cart-cancel-hint">
+                    Được hủy trước giờ check-in 15 phút.
+                  </p>
+                </div>
               )}
             </div>
           </article>

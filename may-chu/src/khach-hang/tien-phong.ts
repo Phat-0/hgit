@@ -75,4 +75,4 @@ export function tinhGiaKhach(
   if (!Number.isSafeInteger(total) || total < 0 || total > 1e12)
     throw new BadRequestException('Giá phòng chưa được cấu hình hợp lệ');
   return total;
-}
+}

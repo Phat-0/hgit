@@ -70,9 +70,6 @@ export default function BieuDoDoanhThu({
           </div>
         </div>
       </div>
-      <small>
-        Độ cao: doanh thu · Dưới cột: số đơn · Trỏ chuột để xem số tiền đầy đủ.
-      </small>
       {!data.length && <p>Chưa có dữ liệu trong khoảng này.</p>}
     </figure>
   );

@@ -1,6 +1,17 @@
 export function ngayVietNam(now = new Date()) {
   return new Date(now.getTime() + 7 * 3600000).toISOString().slice(0, 10);
 }
+export function ngayDatSomNhat(kind: string, now = new Date()) {
+  const gioVietNam = new Date(now.getTime() + 7 * 3600000).getUTCHours();
+  return ngayVietNam(kind === "dem" && gioVietNam < 6 ? new Date(now.getTime() - 86400000) : now);
+}
+
+export function choPhepDemTruoc(kind: string, start: Date, end: Date, now = new Date()) {
+  return kind === "dem" && end > now &&
+    ngayVietNam(start) < ngayVietNam(now) &&
+    ngayVietNam(start) >= ngayDatSomNhat(kind, now);
+}
+
 export function goiYThoiGian(
   kind: "gio" | "ngay" | "dem",
   config: Record<string, string>,

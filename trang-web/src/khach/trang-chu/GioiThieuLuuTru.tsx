@@ -29,6 +29,8 @@ export type PhongKhach = {
   luot_dat?: number;
   gia_tham_khao?: boolean;
 };
+import { giaHienThiCombo, loaiCombo, nhanLoaiCombo } from "../../dung-chung/phan-loai-combo";
+
 export type ComboGioiThieu = {
   luot_dat?: number;
   bat_dau?: string | null;
@@ -41,6 +43,9 @@ export type ComboGioiThieu = {
   mo_ta: string | null;
   gia_combo: number | string;
   so_gio_bao_gom: number | null;
+  kieu_combo?: string | null;
+  cach_tinh_combo?: string | null;
+  gia_co_dinh_combo?: number | string | null;
   anh: (string | null)[];
 };
 export type ChiNhanhBanDo = {
@@ -177,10 +182,7 @@ export default function GioiThieuLuuTru({
               (p) => p.id === id && p.homestay_id === catalogBranch,
             ),
           )) &&
-        (!comboType ||
-          (comboType === "gio"
-            ? Number(c.so_gio_bao_gom) > 0
-            : !Number(c.so_gio_bao_gom))),
+        (!comboType || loaiCombo(c) === comboType),
     ),
     comboSort,
     comboNoiBat,
@@ -368,8 +370,8 @@ export default function GioiThieuLuuTru({
                 onChange={(e) => setComboType(e.target.value)}
               >
                 <option value="">Tất cả combo</option>
-                <option value="gio">Theo giờ</option>
-                <option value="dich-vu">Dịch vụ</option>
+                <option value="luu_tru">Lưu trú</option>
+                <option value="dich_vu">Dịch vụ</option>
               </select>
             </label>
             {page !== "home" && (
@@ -401,13 +403,11 @@ export default function GioiThieuLuuTru({
                   )}
                   <div className="kh-feature-caption">
                     <small>
-                      {c.so_gio_bao_gom
-                        ? "Combo " + c.so_gio_bao_gom + " giờ"
-                        : "Combo dịch vụ"}
+                      {nhanLoaiCombo(c)}
                     </small>
                     <h3>{c.ten_combo}</h3>
                     <p>{c.mo_ta}</p>
-                    <strong>{money(c.gia_combo)}</strong>
+                    <strong>{giaHienThiCombo(c)}</strong>
                     <span>Chọn lịch áp dụng →</span>
                   </div>
                   {comboNoiBat.includes(c.id) && (
@@ -420,9 +420,6 @@ export default function GioiThieuLuuTru({
           {!shownCombos.length && (
             <p className="kh-empty">Chưa có combo đang bán.</p>
           )}
-          <small className="kh-reference-price">
-            Giá combo; tổng tiền phòng và dịch vụ được xác nhận theo lịch.
-          </small>
         </section>
       )}
     </div>

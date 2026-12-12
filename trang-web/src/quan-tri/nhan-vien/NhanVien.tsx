@@ -22,7 +22,7 @@ const empty = {
   trang_thai: "Đang hoạt động",
   vai_tro: "Chăm sóc khách hàng",
   chi_nhanh_ids: [] as string[],
-  nguoi_dung_id: "",
+
   email: "",
   mat_khau: "",
 };
@@ -39,8 +39,7 @@ export default function NhanVien({ token }: { token: string }) {
     [page, setPage] = useState(1),
     [modal, setModal] = useState<"create" | "edit" | "detail" | null>(null),
     [selected, setSelected] = useState<Employee | null>(null),
-    [form, setForm] = useState({ ...empty }),
-    [mode, setMode] = useState("new");
+    [form, setForm] = useState({ ...empty });
   async function api<T>(path = "", method = "GET", body?: unknown): Promise<T> {
     const r = await fetch("/api/quan-tri/nhan-vien" + path, {
       method,
@@ -98,12 +97,12 @@ export default function NhanVien({ token }: { token: string }) {
             trang_thai: row.trang_thai,
             vai_tro: row.phan_cong[0]?.vai_tro || empty.vai_tro,
             chi_nhanh_ids: row.phan_cong.map((x) => x.chi_nhanh_id),
-            nguoi_dung_id: row.id,
+
             email: row.email || "",
           }
         : { ...empty, chi_nhanh_ids: [] },
     );
-    setMode("new");
+
     setModal(kind);
   }
   async function save(e: React.FormEvent) {
@@ -111,14 +110,10 @@ export default function NhanVien({ token }: { token: string }) {
     setBusy(true);
     setError("");
     try {
-      const { email, mat_khau, nguoi_dung_id, ...profile } = form;
+      const { email, mat_khau, ...profile } = form;
       await api(selected ? "/" + selected.id : "", selected ? "PUT" : "POST", {
         ...profile,
-        ...(!selected
-          ? mode === "new"
-            ? { email, mat_khau }
-            : { nguoi_dung_id }
-          : {}),
+        ...(!selected ? { email, mat_khau } : {}),
       });
       setModal(null);
       setNotice("Đã lưu nhân viên");
@@ -359,20 +354,7 @@ export default function NhanVien({ token }: { token: string }) {
                   ) : (
                     <form onSubmit={save}>
                       <div className="nv-form-grid">
-                        {modal === "create" && (
-                          <label>
-                            Kiểu tài khoản
-                            <select
-                              value={mode}
-                              onChange={(e) => setMode(e.target.value)}
-                            >
-                              <option value="new">Tạo tài khoản mới</option>
-                              <option value="existing">
-                                Dùng tài khoản có sẵn
-                              </option>
-                            </select>
-                          </label>
-                        )}
+
                         <label>
                           Họ tên
                           <input
@@ -385,54 +367,39 @@ export default function NhanVien({ token }: { token: string }) {
                             }
                           />
                         </label>
-                        {modal === "create" &&
-                          (mode === "new" ? (
-                            <>
-                              <label>
-                                Email
-                                <input
-                                  required
-                                  type="email"
-                                  autoComplete="off"
-                                  value={form.email}
-                                  onChange={(e) =>
-                                    setForm({ ...form, email: e.target.value })
-                                  }
-                                />
-                              </label>
-                              <label>
-                                Mật khẩu ban đầu
-                                <input
-                                  type="password"
-                                  required
-                                  minLength={12}
-                                  maxLength={128}
-                                  autoComplete="new-password"
-                                  value={form.mat_khau}
-                                  onChange={(e) =>
-                                    setForm({
-                                      ...form,
-                                      mat_khau: e.target.value,
-                                    })
-                                  }
-                                />
-                              </label>
-                            </>
-                          ) : (
+                        {modal === "create" && (
+                          <>
                             <label>
-                              Mã tài khoản Supabase
+                              Email
                               <input
                                 required
-                                value={form.nguoi_dung_id}
+                                type="email"
+                                autoComplete="off"
+                                value={form.email}
+                                onChange={(e) =>
+                                  setForm({ ...form, email: e.target.value })
+                                }
+                              />
+                            </label>
+                            <label>
+                              Mật khẩu ban đầu
+                              <input
+                                type="password"
+                                required
+                                minLength={12}
+                                maxLength={128}
+                                autoComplete="new-password"
+                                value={form.mat_khau}
                                 onChange={(e) =>
                                   setForm({
                                     ...form,
-                                    nguoi_dung_id: e.target.value,
+                                    mat_khau: e.target.value,
                                   })
                                 }
                               />
                             </label>
-                          ))}
+                          </>
+                        )}
                         <label>
                           Số điện thoại
                           <input
@@ -494,13 +461,6 @@ export default function NhanVien({ token }: { token: string }) {
                           ))}
                         </fieldset>
                       </div>
-                      <p>
-                        Quyền trang áp dụng toàn hệ thống; chi nhánh chỉ là phân
-                        công công việc. Tạm khóa áp dụng cho toàn bộ tài khoản.
-                        Gỡ nhân viên chỉ thu hồi quyền công việc, giữ tài khoản
-                        và lịch sử. Tài khoản mới được quản trị cấp sẵn, không
-                        gửi email mời.
-                      </p>
                       <footer>
                         <button
                           type="button"

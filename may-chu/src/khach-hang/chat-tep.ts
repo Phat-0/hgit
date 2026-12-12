@@ -117,4 +117,4 @@ export function docTepChat(f?: ChatFile) {
   const suffix=ext==='jpg'?/\.(jpe?g)$/i:new RegExp('\\.'+ext+'$','i');
   if(!suffix.test(name))throw new BadRequestException('Phần mở rộng của tên tệp không khớp định dạng');
   return { name, ext, image, mime: f.mimetype };
-}
+}

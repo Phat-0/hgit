@@ -747,66 +747,39 @@ export default function PhongPage({ token }: { token: string }) {
                   />
                 </div>
 
-                {(
-                  [
-                    ["gia_moi_gio", `Giá ${form.so_gio_toi_thieu || "X"} giờ đầu`],
-                    ["gia_phu_thu_gio", "Phụ thu mỗi giờ"],
-                    ["gia_moi_ngay", "Giá mỗi ngày"],
-                    ["gia_moi_dem", "Giá mỗi đêm"],
-                  ] as [
-                    keyof Pick<
-                      Form,
-                      "gia_moi_gio" | "gia_phu_thu_gio" | "gia_moi_ngay" | "gia_moi_dem"
-                    >,
-                    string,
-                  ][]
-                ).map(([key, label]) => (
-                  <div
-                    className="cn-field cn-price-field"
-                    style={{
-                      display: "grid",
-                      gridTemplateColumns:
-                        key === "gia_phu_thu_gio" ? "1fr" : "minmax(108px, 1fr) minmax(0, 1fr)",
-                      alignItems: "center",
-                      gap: 10,
-                    }}
-                    key={key}
-                  >
-                    {key !== "gia_phu_thu_gio" &&
-                      (() => {
-                        const flag =
-                          key === "gia_moi_gio"
-                            ? "cho_dat_theo_gio"
-                            : key === "gia_moi_ngay"
-                              ? "cho_dat_theo_ngay"
-                              : "cho_dat_theo_dem";
-                        return (
-                          <label style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                <fieldset className="cn-room-prices">
+                  <legend>Thiết lập giá</legend>
+                  <div className="cn-room-price-grid">
+                    {([
+                      ["gia_moi_gio", `Giá ${form.so_gio_toi_thieu || "X"} giờ đầu`, "cho_dat_theo_gio", "Mở bán theo giờ"],
+                      ["gia_phu_thu_gio", "Phụ thu mỗi giờ", null, null],
+                      ["gia_moi_ngay", "Giá mỗi ngày", "cho_dat_theo_ngay", "Mở bán theo ngày"],
+                      ["gia_moi_dem", "Giá mỗi đêm", "cho_dat_theo_dem", "Mở bán qua đêm"],
+                    ] as const).map(([key, label, flag, saleLabel]) => (
+                      <div className="cn-room-price" key={key}>
+                        {flag && (
+                          <label className="cn-room-price-option">
                             <input
-                              style={{ width: 18, minWidth: 18, height: 18, padding: 0 }}
                               type="checkbox"
                               checked={form[flag]}
                               onChange={(e) => setForm({ ...form, [flag]: e.target.checked })}
-                            />{" "}
-                            Mở bán{" "}
-                            {key === "gia_moi_gio"
-                              ? "theo giờ"
-                              : key === "gia_moi_ngay"
-                                ? "theo ngày"
-                                : "qua đêm"}
+                            />
+                            {saleLabel}
                           </label>
-                        );
-                      })()}
-                    <div className="cn-field">
-                      <label>{label} (VND)</label>
-                      <NhapTien
-                        required
-                        value={form[key]}
-                        onValueChange={(v) => setForm({ ...form, [key]: v })}
-                      />
-                    </div>
+                        )}
+                        <label className="cn-room-price-label" htmlFor={"phong-" + key}>
+                          {label} (VND)
+                        </label>
+                        <NhapTien
+                          id={"phong-" + key}
+                          required
+                          value={form[key]}
+                          onValueChange={(v) => setForm({ ...form, [key]: v })}
+                        />
+                      </div>
+                    ))}
                   </div>
-                ))}
+                </fieldset>
                 <div className="cn-field">
                   <label htmlFor="phong-mo-ta">Mô tả phòng</label>
                   <textarea

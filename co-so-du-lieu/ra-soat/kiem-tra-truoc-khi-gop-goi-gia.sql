@@ -33,4 +33,4 @@ JOIN pg_rewrite r ON r.oid=d.objid
 JOIN pg_class dependent_view ON dependent_view.oid=r.ev_class
 JOIN pg_namespace dependent_ns ON dependent_ns.oid=dependent_view.relnamespace
 WHERE d.refobjid='public.goi_gia'::regclass
-GROUP BY 1,2 ORDER BY 1,2;
+GROUP BY 1,2 ORDER BY 1,2;

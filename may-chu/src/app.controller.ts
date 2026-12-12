@@ -23,4 +23,4 @@ export class AppController {
       throw new ServiceUnavailableException('Không thể kiểm tra cơ sở dữ liệu');
     }
   }
-}
+}

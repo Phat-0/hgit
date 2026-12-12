@@ -54,4 +54,4 @@ try{
   await client.query('ROLLBACK').catch(()=>{});
   console.error('Migration không hoàn tất, đã rollback:',error instanceof Error?error.message:'Lỗi database');
   process.exitCode=1;
-}finally{await client.end().catch(()=>{});}
+}finally{await client.end().catch(()=>{});}

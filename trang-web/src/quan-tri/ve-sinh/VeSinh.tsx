@@ -6,6 +6,7 @@ export default function VeSinh({ token }: { token: string }) {
   const [rows, setRows] = useState<ViecVeSinh[]>([]),
     [branch, setBranch] = useState(""),
     [error, setError] = useState(""),
+    [loading, setLoading] = useState(true),
     [tab, setTab] = useState<"pending" | "upcoming" | "done">("pending"),
     [now, setNow] = useState(Date.now());
   async function load() {
@@ -15,6 +16,8 @@ export default function VeSinh({ token }: { token: string }) {
       setNow(Date.now());
     } catch (e) {
       setError((e as Error).message);
+    } finally {
+      setLoading(false);
     }
   }
   useEffect(() => {
@@ -43,10 +46,15 @@ export default function VeSinh({ token }: { token: string }) {
   return (
     <section className="ql-page vs-page" aria-label="Vệ sinh">
       <nav className="vs-tabs">
-        {branches.size > 1 && <select style={{width:150,maxWidth:"100%"}} aria-label="Chi nhánh" value={branch} onChange={(e) => setBranch(e.target.value)}>
+        <select
+          aria-label="Chi nhánh"
+          value={branch}
+          disabled={!branches.size}
+          onChange={(e) => setBranch(e.target.value)}
+        >
           <option value="">Tất cả chi nhánh</option>
           {[...branches].map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-        </select>}
+        </select>
         {(
           [
             ["pending", "Chưa hoàn thành"],
@@ -68,18 +76,20 @@ export default function VeSinh({ token }: { token: string }) {
           {error}
         </p>
       )}
-      <div className="vs-grid">
-        {visible.map((v) => (
-          <TheVeSinh
-            key={v.id}
-            viec={v}
-            token={token}
-            now={now}
-            onDone={load}
-          />
-        ))}
+      <div className="vs-board" aria-busy={loading}>
+        {visible.length > 0 && (
+          <div className="vs-grid">
+            {visible.map((v) => (
+              <TheVeSinh key={v.id} viec={v} token={token} now={now} onDone={load} />
+            ))}
+          </div>
+        )}
+        {!visible.length && !error && (
+          <p className="vs-empty" role="status">
+            {loading ? "Đang tải công việc…" : "Chưa có công việc"}
+          </p>
+        )}
       </div>
-      {!visible.length && <p>Chưa có công việc</p>}
     </section>
   );
 }

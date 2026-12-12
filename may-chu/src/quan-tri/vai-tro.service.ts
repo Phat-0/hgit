@@ -73,4 +73,4 @@ export class VaiTroService {
       await c.end();
     }
   }
-}
+}

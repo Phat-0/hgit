@@ -26,6 +26,7 @@ const statuses = [
   ["Đã hủy", "Đã hủy"],
   ["Đã trả phòng", "Hoàn thành"],
   ["Thanh toán", "Thanh toán"],
+  ["Hết hạn", "Hết hạn"],
 ];
 export default function DonDatPhong({
   token,

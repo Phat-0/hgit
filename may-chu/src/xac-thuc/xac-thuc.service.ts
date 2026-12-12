@@ -4,6 +4,7 @@ import { moDb } from '../quan-tri/van-hanh.db.js';
 import { isIP } from 'node:net';
 import { GioiHanTruyCapService } from './gioi-han.service.js';
 import { chuanHoaSoDienThoai } from './so-dien-thoai.js';
+import { bienTheSoDienThoai, gopKhachTheoDienThoai, khoaSoDienThoaiChuaSuDung } from '../khach-hang/gop-khach-theo-dien-thoai.js';
 import {
   BadRequestException,
   Injectable,
@@ -31,22 +32,104 @@ export class XacThucService {
     });
   }
 
-  async dangKy(email: string, matKhau: string) {
-    const { data, error } = await this.supabase.auth.signUp({
-      email,
-      password: matKhau,
-    });
-    if (error) {
-      if (error.status === 429)
-        throw new ServiceUnavailableException('Vui lòng thử lại sau');
-      throw new BadRequestException(
-        'Không thể đăng ký. Hãy kiểm tra email và mật khẩu',
-      );
+  async dangKy(email: string, matKhau: string, input?: unknown) {
+    const phone = input === undefined ? null : chuanHoaSoDienThoai(input);
+    const c = phone ? await moDb() : null;
+    try {
+      if (c && phone) {
+        await c.query('BEGIN');
+        await khoaSoDienThoaiChuaSuDung(c, phone);
+      }
+      const { data, error } = await this.supabase.auth.signUp({
+        email,
+        password: matKhau,
+        ...(phone ? { options: { data: { so_dien_thoai_lien_he: phone } } } : {}),
+      });
+      if (error) {
+        if (error.status === 429)
+          throw new ServiceUnavailableException('Vui lòng thử lại sau');
+        throw new BadRequestException(
+          'Không thể đăng ký. Hãy kiểm tra email và mật khẩu',
+        );
+      }
+      if (c) await c.query('COMMIT');
+      return {
+        thong_bao: 'Nếu đăng ký hợp lệ, hãy kiểm tra email để xác nhận tài khoản',
+        can_xac_nhan_email: !data.session,
+      };
+    } catch (error) {
+      if (c) await c.query('ROLLBACK').catch(() => {});
+      throw error;
+    } finally {
+      if (c) await c.end();
     }
-    return {
-      thong_bao: 'Nếu đăng ký hợp lệ, hãy kiểm tra email để xác nhận tài khoản',
-      can_xac_nhan_email: !data.session,
-    };
+  }
+
+  async xacNhanDienThoaiHoSo(token: string, phoneInput: unknown, otp: unknown) {
+    const { data, error } = await this.supabase.auth.getUser(token);
+    if (error || !data.user) throw new UnauthorizedException('Phiên đăng nhập không hợp lệ');
+    const user = data.user;
+    const phone = chuanHoaSoDienThoai(phoneInput);
+    const verified = user.phone_confirmed_at && user.phone &&
+      '+' + user.phone.replace(/^\+/, '') === phone;
+    let session: { access_token: string; refresh_token: string } | undefined;
+    if (!verified) {
+      if (otp === undefined) {
+        await this.limiter.limit(user.id, 'signup-phone-send', 3, 600);
+        await this.limiter.limit(phone, 'signup-phone-number', 3, 600);
+        const result = await fetch(new URL('/auth/v1/user', process.env.SUPABASE_URL), {
+          method: 'PUT',
+          headers: {
+            apikey: process.env.SUPABASE_ANON_KEY!,
+            Authorization: 'Bearer ' + token,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ phone }),
+          signal: AbortSignal.timeout(10000),
+        });
+        if (!result.ok)
+          throw new BadRequestException('Không gửi được OTP. Kiểm tra số điện thoại hoặc thử lại sau.');
+        return { can_nhap_otp: true };
+      }
+      if (typeof otp !== 'string' || !/^\d{6}$/.test(otp))
+        throw new BadRequestException('Nhập mã OTP gồm 6 chữ số');
+      await this.limiter.limit(user.id, 'signup-phone-verify', 10, 600);
+      const auth = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_ANON_KEY!, {
+        auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+      }).auth;
+      const result = await auth.verifyOtp({ phone, token: otp, type: 'phone_change' });
+      const confirmed = result.data.user;
+      if (result.error || confirmed?.id !== user.id || !confirmed.phone_confirmed_at ||
+          !confirmed.phone || '+' + confirmed.phone.replace(/^\+/, '') !== phone)
+        throw new BadRequestException('Mã OTP không đúng hoặc đã hết hạn');
+      if (result.data.session) {
+        const { access_token, refresh_token } = result.data.session;
+        session = { access_token, refresh_token };
+      }
+    }
+
+    await this.ganDienThoaiHoSo(user.id, phone);
+    return { can_nhap_otp: false, session };
+  }
+
+  private async ganDienThoaiHoSo(id: string, phone: string) {
+    const c = await moDb();
+    try {
+      await c.query('BEGIN');
+      await khoaSoDienThoaiChuaSuDung(c, phone, id);
+      const profile = await c.query(
+        "UPDATE public.nguoi_dung SET so_dien_thoai=$2,ngay_cap_nhat=now() WHERE id=$1 AND trang_thai='Đang hoạt động'",
+        [id, phone],
+      );
+      if (!profile.rowCount) throw new UnauthorizedException('Tài khoản chưa hoạt động');
+      await gopKhachTheoDienThoai(c, id, phone);
+      await c.query('COMMIT');
+    } catch (error) {
+      await c.query('ROLLBACK');
+      throw error;
+    } finally {
+      await c.end();
+    }
   }
 
   async guiOtpDienThoai(phone: string) {
@@ -94,8 +177,14 @@ export class XacThucService {
         'Email hoặc mật khẩu không đúng, hoặc tài khoản chưa được xác nhận',
       );
     }
-    await this.ghiDangNhap(data.user.id, 'Thành công', ip, device);
+    const signupPhone: unknown = data.user.user_metadata.so_dien_thoai_lien_he;
+    const phone = typeof signupPhone === 'string' && /^\+[1-9]\d{8,14}$/.test(signupPhone)
+      ? signupPhone : null;
+    await this.ghiDangNhap(data.user.id, 'Thành công', ip, device, phone);
+    const signupPhoneVerified = phone && data.user.phone_confirmed_at && data.user.phone &&
+      '+' + data.user.phone.replace(/^\+/, '') === phone;
     return {
+      can_xac_minh_so_dang_ky: Boolean(phone && !signupPhoneVerified),
       access_token: data.session.access_token,
       refresh_token: data.session.refresh_token,
       expires_in: data.session.expires_in,
@@ -160,6 +249,8 @@ export class XacThucService {
     }
     const db = await moDb();
     try {
+      await db.query('BEGIN');
+      if (phone) await khoaSoDienThoaiChuaSuDung(db, phone, id);
       const result = await db.query(
         "UPDATE public.nguoi_dung SET ho_ten=$2, so_dien_thoai=$3, anh_dai_dien=CASE WHEN $5::boolean THEN $4 ELSE anh_dai_dien END, ngay_cap_nhat=now() WHERE id=$1 AND trang_thai='Đang hoạt động' RETURNING ho_ten, so_dien_thoai, anh_dai_dien",
         [
@@ -172,8 +263,10 @@ export class XacThucService {
       );
       if (!result.rowCount)
         throw new BadRequestException('Chưa tìm thấy hồ sơ đang hoạt động');
+      await db.query('COMMIT');
       return this.kyAnhHoSo(result.rows[0]);
     } catch (error) {
+      await db.query('ROLLBACK').catch(() => {});
       if ((error as { code?: string }).code === '23505')
         throw new BadRequestException('Số liên hệ đã được sử dụng');
       throw error;
@@ -266,6 +359,7 @@ export class XacThucService {
     result: string,
     ip?: string,
     device?: string,
+    phone: string | null = null,
   ) {
     try {
       const c = await moDb();
@@ -275,6 +369,16 @@ export class XacThucService {
             'INSERT INTO public.nguoi_dung(id,ho_ten) VALUES($1,$2) ON CONFLICT(id) DO NOTHING',
             [uid, 'Khách ' + uid.slice(0, 6)],
           );
+        if (uid && phone)
+          await c.query(
+            `UPDATE public.nguoi_dung SET so_dien_thoai=$2
+             WHERE id=$1 AND so_dien_thoai IS NULL AND trang_thai='Đang hoạt động'
+               AND NOT EXISTS (SELECT 1 FROM public.lich_su_dang_nhap WHERE nguoi_dung_id=$1 AND ket_qua='Thành công')
+               AND NOT EXISTS (SELECT 1 FROM public.nguoi_dung WHERE id<>$1 AND so_dien_thoai=ANY($3::text[]))`,
+            [uid, phone, bienTheSoDienThoai(phone)],
+          ).catch((error) => {
+            if ((error as { code?: string }).code !== '23505') throw error;
+          });
         await c.query(
           'INSERT INTO public.lich_su_dang_nhap(nguoi_dung_id,ket_qua,dia_chi_ip,thiet_bi) VALUES($1,$2,$3,$4)',
           [

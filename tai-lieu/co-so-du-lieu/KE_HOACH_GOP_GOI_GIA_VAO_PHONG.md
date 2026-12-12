@@ -26,4 +26,4 @@ Pha 3: Sau khi tat ca truy van khong dung goi_gia_id, xoa FK/cot cu va bang goi_
 - Don cu phai luu snapshot gia va hinh thuc de tranh tinh lai.
 - Supabase RLS, function, view, trigger co the phu thuoc goi_gia.
 - DROP CASCADE khong duoc dung.
-- Tranh thay doi schema khi backend cu van dang chay.
+- Tranh thay doi schema khi backend cu van dang chay.

@@ -26,4 +26,4 @@ export const THEO_NHOM = (
 ) =>
   DON_BAO_CAO +
   ` SELECT ${key} AS ten,count(*)::int AS so_don,count(*) FILTER(WHERE trang_thai='Đã hủy')::int AS so_huy,
- ${DOANH_THU} AS doanh_thu FROM don GROUP BY ${key} ORDER BY so_don DESC,ten`;
+ ${DOANH_THU} AS doanh_thu FROM don GROUP BY ${key} ORDER BY so_don DESC,ten`;

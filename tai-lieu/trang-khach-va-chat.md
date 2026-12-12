@@ -102,4 +102,4 @@ cd ..\trang-web
 npm.cmd run build
 ```
 
-Kiểm thử tích hợp dùng PostgreSQL WASM cục bộ, dữ liệu thử và mock lớp xác thực đã kiểm soát; không gửi SMS thật, không chạm Supabase của dự án. Kiểm tra truy cập thực trên domain, OTP/SMS, proxy, ảnh Storage và tải đồng thời phải được thực hiện sau khi cấu hình môi trường online.
+Kiểm thử tích hợp dùng PostgreSQL WASM cục bộ, dữ liệu thử và mock lớp xác thực đã kiểm soát; không gửi SMS thật, không chạm Supabase của dự án. Kiểm tra truy cập thực trên domain, OTP/SMS, proxy, ảnh Storage và tải đồng thời phải được thực hiện sau khi cấu hình môi trường online.

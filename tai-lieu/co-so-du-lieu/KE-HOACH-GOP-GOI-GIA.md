@@ -119,4 +119,4 @@ nhưng bật Qua đêm. Không dùng giá 0 biểu diễn ngừng bán.
 Đã rà soát phụ thuộc từ code/schema trong Git; chưa truy cập dữ liệu Supabase,
 chưa xác nhận FK/trigger thực tế. Không chạy SQL hay xóa dữ liệu. Đây là phương
 án chính theo yêu cầu được làm rõ; các tài liệu cũ cùng thư mục chỉ tham khảo,
-không được chạy toàn bộ file SQL như một chuỗi migration.
+không được chạy toàn bộ file SQL như một chuỗi migration.

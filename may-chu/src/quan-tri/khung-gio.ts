@@ -10,6 +10,21 @@ export const GIO_MAC_DINH = {
 };
 export type KhungGio = typeof GIO_MAC_DINH;
 export type HinhThucDat = 'Theo giờ' | 'Theo ngày' | 'Theo đêm';
+export function choPhepDatDemTruoc(
+  kind: HinhThucDat,
+  start: Date,
+  end: Date,
+  now = Date.now(),
+): boolean {
+  if (kind !== 'Theo đêm' || !(+end > now)) return false;
+  const offset = 7 * 3600000;
+  const local = new Date(now + offset);
+  if (local.getUTCHours() >= 6) return false;
+  const midnight =
+    Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate()) - offset;
+  return +start >= midnight - 86400000 && +start < midnight;
+}
+
 export function kiemTraCauHinhGio(raw: unknown): KhungGio {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw))
     throw new BadRequestException('Khung giờ không hợp lệ');
@@ -89,4 +104,4 @@ export function kiemTraThoiGianDat(
         'Khoảng ngày không khớp khung giờ đã thiết lập',
       );
   }
-}
+}

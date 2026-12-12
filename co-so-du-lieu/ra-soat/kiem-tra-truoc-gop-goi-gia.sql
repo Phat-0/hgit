@@ -100,4 +100,4 @@ FROM public.quy_tac_gia a JOIN public.quy_tac_gia b
  ON a.goi_gia_id=b.goi_gia_id AND a.id<b.id
  AND a.bat_dau<b.ket_thuc AND b.bat_dau<a.ket_thuc;
 -- Kết quả rỗng không chứng minh không có phụ thuộc từ code ngoài DB.
--- Chưa có bước DROP/ALTER/UPDATE trong file này.
+-- Chưa có bước DROP/ALTER/UPDATE trong file này.

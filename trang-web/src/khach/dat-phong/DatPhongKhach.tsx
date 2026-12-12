@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { loaiCombo, nhanLoaiCombo } from "../../dung-chung/phan-loai-combo";
 import { createPortal } from "react-dom";
 import { KhachApiError, khachApi } from "../../dung-chung/api/khach-api";
 import { RangePicker } from "../../dung-chung/lich/RangePicker";
-import { goiYThoiGian, ngayVietNam } from "../../dung-chung/lich/mac-dinh-thoi-gian";
+import { choPhepDemTruoc, goiYThoiGian, ngayDatSomNhat, ngayVietNam } from "../../dung-chung/lich/mac-dinh-thoi-gian";
 import { khoangThoiGianLich } from "../../dung-chung/lich/khung-gio-dat-phong";
 import ChonKhoangGio from "./ChonKhoangGio";
 import { mocTraPhong } from "./moc-gio-khach";
@@ -25,6 +26,7 @@ export type MucDatPhong = {
   seed?: Record<string, string>;
   comboId?: string;
   comboQuantity?: number;
+  comboBookingKind?: "gio" | "ngay" | "dem";
   roomIds?: string[];
 };
 type Kind = "" | "gio" | "ngay" | "dem";
@@ -79,7 +81,7 @@ export default function DatPhongKhach({
           ? "ngay"
           : seed?.hinh_thuc_dat === "Theo đêm"
             ? "dem"
-            : "";
+            : target.comboBookingKind ?? "";
   const initial = initialKind
     ? goiYThoiGian(initialKind, config)
     : { day: ngayVietNam(), endDay: ngayVietNam(), start: "", end: "" };
@@ -102,6 +104,7 @@ export default function DatPhongKhach({
     ),
     [showCombos, setShowCombos] = useState(false),
     [comboFilter, setComboFilter] = useState(""),
+    [comboCategory, setComboCategory] = useState(""),
     [early, setEarly] = useState(0),
     [late, setLate] = useState(0),
     [comboNotice, setComboNotice] = useState<{ id: string; text: string } | null>(null),
@@ -168,7 +171,7 @@ export default function DatPhongKhach({
     }
     if (!Number.isFinite(+time.start) || !Number.isFinite(+time.end) || time.end <= time.start)
       return { q: null, message: "Chọn giờ trả sau giờ nhận." };
-    if (+time.start < Date.now() - 60000)
+    if (+time.start < Date.now() - 60000 && !choPhepDemTruoc(kind, time.start, time.end))
       return { q: null, message: "Vui lòng chọn thời gian sắp tới." };
     if (+time.end - +time.start > 31 * 86400000)
       return { q: null, message: "Khoảng đặt tối đa 31 ngày." };
@@ -225,79 +228,76 @@ export default function DatPhongKhach({
   hiddenRef.current = hidden;
 
   useEffect(() => {
-    if (!request.q) setPrice(null);
+    if (hidden) return;
     setQuoteKey("");
     setConflictKey("");
     setError("");
     if (!request.q) {
+      setPrice(null);
       setCombos([]);
-    }
-    if (!request.q) {
       setQuoting(false);
       return;
     }
-    let active = true;
-    setQuoting(true);
+
     const q = request.q;
-    const timer = setTimeout(() => {
-      void Promise.all([
-        khachApi<Combo[]>("/combo", "POST", q).then((list) => {
-          if (active && Array.isArray(list)) {
-            list.forEach((c) => comboCache.current.set(c.id, c));
-            setCombos(list);
-          }
-          return list;
-        }),
-        khachApi<{
+    const controller = new AbortController();
+    const { signal } = controller;
+    setQuoting(true);
+    const timer = setTimeout(async () => {
+      try {
+        const total = await khachApi<{
           tien_phong: number;
-          tien_phu_thu?: number;
           tong_tien?: number;
           tien_giam?: number;
           combo_da_chon?: BaoGiaCombo[];
           nhan_phong_luc: string;
           tra_phong_luc: string;
-        }>("/bao-gia", "POST", q),
-      ])
-        .then(([list, total]) => {
-          if (!active) return;
-          if (
-            !Array.isArray(list) ||
-            !Number.isSafeInteger(Number(total.tien_phong)) ||
-            Number(total.tien_phong) < 0
-          )
-            throw Error("Chưa tính được giá phòng. Vui lòng thử lại.");
-          setCombos(list);
-          if (comboIds.some((id) => !list.some((c) => c.id === id)))
-            throw Error("Combo không áp dụng cho phòng hoặc lịch này. Vui lòng chọn lại combo.");
-          setPrice(Number(total.tong_tien ?? total.tien_phong));
-          setQuotedTime(total);
-          setQuoteKey(serialized);
-        })
-        .catch((e) => {
-          if (!active) return;
-          if (e instanceof KhachApiError && e.phongKhongKhaDung) {
-            setConflictKey(serialized);
-          }
-          if (e instanceof KhachApiError && e.code?.startsWith("COMBO_HET_HAN:")) {
-            const [, rejected, allowed] = e.code.split(":");
-            const count = Number(allowed);
+        }>("/bao-gia", "POST", q, undefined, undefined, signal);
+        if (signal.aborted) return;
+        const list = await khachApi<Combo[]>("/combo", "POST", q, undefined, undefined, signal);
+        if (signal.aborted) return;
+        if (
+          !Array.isArray(list) ||
+          !Number.isSafeInteger(Number(total.tien_phong)) ||
+          Number(total.tien_phong) < 0
+        )
+          throw Error("Chưa tính được giá phòng. Vui lòng thử lại.");
+        list.forEach((c) => comboCache.current.set(c.id, c));
+        setCombos(list);
+        if (q.combo_ids.some((id) => !list.some((c) => c.id === id)))
+          throw Error("Combo không áp dụng cho phòng hoặc lịch này. Vui lòng chọn lại combo.");
+        setPrice(Number(total.tong_tien ?? total.tien_phong));
+        setQuotedTime(total);
+        setQuoteKey(serialized);
+      } catch (e) {
+        if (signal.aborted) return;
+        if (e instanceof KhachApiError && e.phongKhongKhaDung) {
+          setConflictKey(serialized);
+        }
+        if (e instanceof KhachApiError && e.code?.startsWith("COMBO_HET_HAN:")) {
+          const [, rejected, allowed] = e.code.split(":");
+          const count = Number(allowed);
+          const requested = q.combo_so_luong[rejected] ?? 0;
+          if (requested > 0 && Number.isInteger(count) && count >= 0 && count < requested) {
             setComboNotice({ id: rejected, text: e.message });
-            if (Number.isInteger(count) && count > 0) {
+            if (count > 0) {
               setComboQuantities((values) => ({ ...values, [rejected]: count }));
             } else {
               setComboIds((ids) => ids.filter((id) => id !== rejected));
             }
-          } else setError(e.message);
-        })
-        .finally(() => {
-          if (active) setQuoting(false);
-        });
-    }, 80);
+            return;
+          }
+        }
+        setError((e as Error).message);
+      } finally {
+        if (!signal.aborted) setQuoting(false);
+      }
+    }, 250);
     return () => {
-      active = false;
       clearTimeout(timer);
+      controller.abort();
     };
-  }, [serialized]);
+  }, [serialized, hidden]);
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null,
       overflow = document.body.style.overflow;
@@ -434,6 +434,14 @@ export default function DatPhongKhach({
       setShowCombos(false);
       return;
     }
+    const nameLength = form.ten_khach.trim().length;
+    if (nameLength < 2 || nameLength > 150) {
+      dialog.current?.querySelector<HTMLInputElement>('input[name="ten_khach"]')?.focus();
+      setError(nameLength === 0
+        ? "Vui lòng nhập tên khách hàng."
+        : "Tên khách hàng phải có từ 2 đến 150 ký tự.");
+      return;
+    }
     if (!form.so_dien_thoai) {
       setError(token ? "Cập nhật số điện thoại trong Thông tin tài khoản trước khi đặt." : "Nhập số điện thoại liên hệ.");
       return;
@@ -540,11 +548,16 @@ export default function DatPhongKhach({
                   value={comboFilter}
                   onChange={(e) => setComboFilter(e.target.value)}
                 />
+                <select aria-label="Loại combo" value={comboCategory} onChange={(e) => setComboCategory(e.target.value)}>
+                  <option value="">Tất cả combo</option>
+                  <option value="luu_tru">Lưu trú</option>
+                  <option value="dich_vu">Dịch vụ</option>
+                </select>
                 {!combos.length && <p>Chưa có combo phù hợp với lịch này.</p>}
                 {combos
                   .filter((c) =>
-                    c.ten_combo
-                      .toLocaleLowerCase("vi")
+                    (!comboCategory || loaiCombo(c) === comboCategory) &&
+                    c.ten_combo.toLocaleLowerCase("vi")
                       .includes(comboFilter.trim().toLocaleLowerCase("vi")),
                   )
                   .map((c) => {
@@ -562,6 +575,7 @@ export default function DatPhongKhach({
                       <article className="kh-reserve-combo-card" key={c.id}>
                         <div>
                           <strong>{c.ten_combo}</strong>
+                          <small>{nhanLoaiCombo(c)}</small>
                           <div>{comboPrice}</div>
                         </div>
                         {renderComboQuantity(c.id, c.ten_combo)}
@@ -657,7 +671,7 @@ export default function DatPhongKhach({
                 <RangePicker
                   start={start}
                   end={end}
-                  minDate={ngayVietNam()}
+                  minDate={ngayDatSomNhat(kind)}
                   onChange={(a, b) => {
                     setStart(a);
                     setEnd(b);
@@ -718,6 +732,7 @@ export default function DatPhongKhach({
                   required
                   minLength={2}
                   maxLength={150}
+                  name="ten_khach"
                   autoComplete="name"
                   value={form.ten_khach}
                   onChange={(e) => setForm({ ...form, ten_khach: e.target.value })}

@@ -26,6 +26,7 @@ type Message = {
   tep?: TepChat | null;
   nguoi_gui_id: string | null;
   cua_toi: boolean;
+  loai_nguoi_gui?: string;
   noi_dung: string;
   ngay_gui: string;
   ten_nguoi_gui: string;
@@ -552,7 +553,7 @@ function ChatSession({
         sessionStorage.setItem("homestay_chat_guest:" + (branch || "all"), r.guest_token);
       }
       setCurrent(r.id);
-      setCurrentName(person?.ten_hien_thi || "Hỗ trợ HomeStay");
+      setCurrentName(person?.ten_hien_thi || "Hỗ trợ");
       setPeopleMode(false);
       setSearch("");
       await list();
@@ -910,7 +911,7 @@ function ChatSession({
                     disabled={busy}
                     onClick={() => void start()}
                   >
-                    + Hỗ trợ đặt phòng
+                    + Hỗ trợ homestay
                   </button>
                 </div>
                 <div className="chat-thread-list">

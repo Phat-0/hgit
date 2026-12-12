@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../../dung_chung/api.dart';
 import '../../dung_chung/thong_bao.dart';
@@ -19,6 +20,7 @@ class _TaiKhoanState extends State<TaiKhoan> with SingleTickerProviderStateMixin
     duration: const Duration(seconds: 16),
   )..repeat(reverse: true);
   final email = TextEditingController(), password = TextEditingController();
+  final signupPhone = TextEditingController();
   bool remember = true, registering = false;
   String? notice;
   bool busy = false;
@@ -110,7 +112,14 @@ class _TaiKhoanState extends State<TaiKhoan> with SingleTickerProviderStateMixin
 
   Future<void> showOrderDetails(Json order) async {
     final combos = rows(order['combo_da_chon']);
-    await showDialog<void>(
+    final remaining = (num.tryParse('${order['tong_tien']}') ?? 0) -
+        (num.tryParse('${order['tien_da_thanh_toan']}') ?? 0);
+    final qr = orderGroup(order) == 0 &&
+        ['Đã xác nhận', 'Đã nhận phòng'].contains(order['trang_thai']) &&
+        order['trang_thai_thanh_toan'] != 'Đủ' && remaining > 0
+        ? widget.api.request('/don-cua-toi/${Uri.encodeComponent(label(order, 'ma_dat_phong'))}/qr-thanh-toan')
+        : null;
+    final cancelRequested = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         scrollable: true,
@@ -131,6 +140,47 @@ class _TaiKhoanState extends State<TaiKhoan> with SingleTickerProviderStateMixin
             ],
             const SizedBox(height: 12),
             Text("Tổng tiền: ${order['tong_tien'] ?? 0} ₫"),
+            if (qr != null)
+              FutureBuilder<dynamic>(
+                future: qr,
+                builder: (context, snapshot) {
+                  if (snapshot.hasError) return const Text('Chưa tải được QR chuyển khoản.');
+                  if (snapshot.connectionState != ConnectionState.done)
+                    return const Padding(padding: EdgeInsets.only(top: 8), child: Text('Đang tải mã QR…'));
+                  final payment = snapshot.data;
+                  if (payment is! Map) return const Text('Chi nhánh chưa có QR cho đơn này.');
+                  final image = payment['anh_png'];
+                  if (image is! String || !image.startsWith('data:image/png;base64,')) {
+                    return const Text('Chưa tải được QR chuyển khoản.');
+                  }
+                  return Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('QR chuyển khoản · ${label(order, 'ten_homestay')}'),
+                        Image.memory(base64Decode(image.substring(image.indexOf(',') + 1)),
+                          width: 180, height: 180, semanticLabel: 'QR chuyển khoản'),
+                        Text("${payment['so_tien']} ₫ · ${payment['ten_chu_tai_khoan']}"),
+                        Text("${payment['so_tai_khoan']} · ${payment['noi_dung']}"),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            if (orderGroup(order) == 0) ...[
+              const SizedBox(height: 12),
+              TextButton(
+                onPressed: orderBusy || !canCancel(order)
+                    ? null
+                    : () => Navigator.pop(context, true),
+                child: const Text('Hủy đơn'),
+              ),
+              Text(
+                'Được hủy trước giờ check-in 15 phút.',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
           ],
         ),
         actions: [
@@ -141,6 +191,9 @@ class _TaiKhoanState extends State<TaiKhoan> with SingleTickerProviderStateMixin
         ],
       ),
     );
+    if (cancelRequested == true && mounted && canCancel(order)) {
+      await cancelOrder(order);
+    }
   }
 
   Future<void> cancelOrder(Json d) async {
@@ -221,6 +274,7 @@ class _TaiKhoanState extends State<TaiKhoan> with SingleTickerProviderStateMixin
     motion.dispose();
     email.dispose();
     password.dispose();
+    signupPhone.dispose();
     super.dispose();
   }
 
@@ -244,7 +298,11 @@ class _TaiKhoanState extends State<TaiKhoan> with SingleTickerProviderStateMixin
       final session = await widget.api.request(
         registering ? '/dang-ky' : '/dang-nhap',
         auth: true,
-        body: {'email': email.text.trim(), 'matKhau': password.text},
+        body: {
+          'email': email.text.trim(),
+          'matKhau': password.text,
+          if (registering) 'so_dien_thoai': signupPhone.text.trim(),
+        },
       );
       if (registering) {
         if (mounted)
@@ -252,6 +310,7 @@ class _TaiKhoanState extends State<TaiKhoan> with SingleTickerProviderStateMixin
             registering = false;
             notice = label(session, 'thong_bao');
             password.clear();
+            signupPhone.clear();
           });
         return;
       }
@@ -339,6 +398,15 @@ class _TaiKhoanState extends State<TaiKhoan> with SingleTickerProviderStateMixin
                               decoration: const InputDecoration(labelText: 'Email'),
                             ),
                             const SizedBox(height: 12),
+                            if (registering) ...[
+                              TextField(
+                                controller: signupPhone,
+                                keyboardType: TextInputType.phone,
+                                autofillHints: const [AutofillHints.telephoneNumber],
+                                decoration: const InputDecoration(labelText: 'Số điện thoại'),
+                              ),
+                              const SizedBox(height: 12),
+                            ],
                             TextField(
                               controller: password,
                               obscureText: true,

@@ -96,4 +96,4 @@ npm.cmd --prefix may-chu run build
 npm.cmd --prefix trang-web run build
 ```
 
-Khởi động lại backend/frontend đang chạy. Với project Supabase homestay-db hiện tại migration đã áp dụng; không cần chạy lại. Với DB khác chưa đồng bộ, chạy `cd may-chu` rồi `npm.cmd run db:trang-chu` sau các migration cũ. Script dùng CA hiện có, transaction và có thể chạy lại mà không ghi đè cấu hình.
+Khởi động lại backend/frontend đang chạy. Với project Supabase homestay-db hiện tại migration đã áp dụng; không cần chạy lại. Với DB khác chưa đồng bộ, chạy `cd may-chu` rồi `npm.cmd run db:trang-chu` sau các migration cũ. Script dùng CA hiện có, transaction và có thể chạy lại mà không ghi đè cấu hình.

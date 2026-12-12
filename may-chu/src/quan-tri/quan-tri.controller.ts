@@ -19,4 +19,4 @@ export class QuanTriController {
   tongQuan(@Req() req: RequestNguoiDung) {
     return this.service.tongQuan(req.nguoiDung.id);
   }
-}
+}

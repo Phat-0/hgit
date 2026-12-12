@@ -12,6 +12,7 @@ import {
 } from './danh-sach-don.sql.js';
 import { randomUUID } from 'node:crypto';
 import {
+  choPhepDatDemTruoc,
   kiemTraCauHinhGio,
   kiemTraThoiGianDat,
   type HinhThucDat,
@@ -98,7 +99,7 @@ export class LichPhongService {
             throw e;
           });
         const bookings = await c.query(
-          "SELECT d.id,d.phong_id,d.nhan_phong_luc AS bat_dau,d.tra_phong_luc AS ket_thuc,d.trang_thai,d.trang_thai_thanh_toan,d.hinh_thuc_dat,d.ten_don,d.ma_dat_phong,COALESCE(NULLIF(NULLIF(trim(d.ten_don),d.ma_dat_phong),''),NULLIF(trim(n.ho_ten),''),d.ma_dat_phong) AS ten_khach FROM public.dat_phong d LEFT JOIN public.nguoi_dung n ON n.id=d.nguoi_dung_id WHERE d.phong_id=ANY($1::uuid[]) AND d.nhan_phong_luc<$3::timestamptz+interval '30 minutes' AND d.tra_phong_luc>$2::timestamptz-interval '30 minutes' AND d.trang_thai IN ('Chờ thanh toán','Chờ xác nhận','Đã xác nhận','Đã nhận phòng')",
+          "SELECT d.id,d.phong_id,d.nhan_phong_luc AS bat_dau,d.tra_phong_luc AS ket_thuc,d.da_tra_phong_luc,d.trang_thai,d.trang_thai_thanh_toan,d.hinh_thuc_dat,d.ten_don,d.ma_dat_phong,COALESCE(NULLIF(NULLIF(trim(d.ten_don),d.ma_dat_phong),''),NULLIF(trim(n.ho_ten),''),d.ma_dat_phong) AS ten_khach FROM public.dat_phong d LEFT JOIN public.nguoi_dung n ON n.id=d.nguoi_dung_id WHERE d.phong_id=ANY($1::uuid[]) AND d.nhan_phong_luc<$3::timestamptz+interval '30 minutes' AND GREATEST(d.tra_phong_luc,d.da_tra_phong_luc)>$2::timestamptz-interval '30 minutes' AND d.trang_thai NOT IN ('Đã hủy','Hết hạn')",
           [ids, a, b],
         );
         const prices = await c.query(
@@ -310,9 +311,13 @@ export class LichPhongService {
       throw new BadRequestException(
         'Thời gian trả phòng phải sau thời gian nhận phòng',
       );
-    if (start.getTime() < Date.now() - 60000)
+    const now = Date.now();
+    if (
+      (+start < now - 60000 && !choPhepDatDemTruoc(kind, start, end, now)) ||
+      (kind === 'Theo đêm' && +end <= now)
+    )
       throw new BadRequestException(
-        'Giờ nhận phòng đã qua. Vui lòng chọn giờ sắp tới hoặc ngày khác',
+        'Giờ nhận phòng đã qua. Đêm liền trước chỉ đặt được trước 06:00 và khi chưa đến giờ trả phòng',
       );
     if (end.getTime() - start.getTime() > 31 * 86400000)
       throw new BadRequestException('Mỗi đơn chỉ được đặt tối đa 31 ngày');
@@ -430,16 +435,7 @@ export class LichPhongService {
         x.tien_da_thanh_toan,
         amount - (voucher?.tien_giam || 0),
       );
-      const customer = await c.query(
-        `SELECT id FROM public.nguoi_dung
-     WHERE trang_thai='Đang hoạt động'
-       AND regexp_replace(regexp_replace(so_dien_thoai,'[^0-9]','','g'),'^(84|0)([0-9]{9})$','84\\2')
-         =regexp_replace(regexp_replace($1,'[^0-9]','','g'),'^(84|0)([0-9]{9})$','84\\2')
-     LIMIT 2`,
-        [phone],
-      );
-      const customerId =
-        customer.rows.length === 1 ? customer.rows[0].id : null;
+      const customerId = (await this.guestByPhone(c, phone))?.id ?? null;
       const state = customerId ? 'Đã xác nhận' : 'Chờ xác nhận';
       const code = 'DP' + randomUUID().replace(/-/g, '').toUpperCase();
       const snapshot = {
@@ -571,6 +567,17 @@ export class LichPhongService {
       await c.end();
     }
   }
+  private async guestByPhone(c: Client, phone: string) {
+    const result = await c.query<{ id: string; ho_ten: string; so_dien_thoai: string }>(
+        `SELECT id,ho_ten,so_dien_thoai FROM public.nguoi_dung
+     WHERE trang_thai='Đang hoạt động'
+       AND regexp_replace(regexp_replace(so_dien_thoai,'[^0-9]','','g'),'^(84|0)([0-9]{9})$','84\\2')
+         =regexp_replace(regexp_replace($1,'[^0-9]','','g'),'^(84|0)([0-9]{9})$','84\\2')
+     LIMIT 2`,
+        [phone],
+    );
+    return result.rows.length === 1 ? result.rows[0] : null;
+  }
   async findGuest(uid: string, phone: string) {
     await this.admin.kiemTraTrang(uid, 'lich|dat-phong');
     const normalized = phone.replace(/[\s().-]/g, '');
@@ -578,11 +585,8 @@ export class LichPhongService {
       throw new BadRequestException('Số điện thoại không hợp lệ');
     const c = await this.db();
     try {
-      const r = await c.query(
-        'SELECT id,ho_ten,so_dien_thoai FROM public.nguoi_dung WHERE so_dien_thoai=$1 LIMIT 1',
-        [normalized],
-      );
-      return r.rowCount ? { found: true, guest: r.rows[0] } : { found: false };
+      const guest = await this.guestByPhone(c, normalized);
+      return guest ? { found: true, guest } : { found: false };
     } finally {
       await c.end();
     }
@@ -591,8 +595,8 @@ export class LichPhongService {
     const room = String(x?.trang_thai_phong || 'Bị khóa'),
       pay = String(x?.trang_thai_thanh_toan || 'Chưa thanh toán');
     const r = await c.query(
-      'SELECT 1 FROM public.cau_hinh_hien_thi_lich WHERE id=1 AND $1=ANY(trang_thai_phong) AND $2=ANY(trang_thai_thanh_toan)',
-      [room, pay],
+      'SELECT 1 FROM public.cau_hinh_hien_thi_lich WHERE id=1 AND $1=ANY(trang_thai_phong) AND ($2=ANY(trang_thai_thanh_toan) OR $2=$3)',
+      [room, pay, 'Không làm mặc định'],
     );
     if (!r.rowCount)
       throw new BadRequestException(
@@ -625,6 +629,25 @@ export class LichPhongService {
       ).getTime()
     )
       throw new BadRequestException('Không được khóa ngày trong quá khứ');
+    const mode = x?.che_do_gio ?? 'khoang';
+    if (mode !== 'khoang' && (mode !== 'chu-ky' || kind !== 'gio'))
+      throw new BadRequestException('Kiểu khóa theo giờ không hợp lệ');
+    const starts = [a], ends = [b];
+    if (mode === 'chu-ky') {
+      const day = 86400000;
+      const from = Date.parse(a), to = Date.parse(b);
+      const firstDay = Math.floor((from + 7 * 3600000) / day);
+      const lastDay = Math.floor((to + 7 * 3600000) / day);
+      const duration = to - from - (lastDay - firstDay) * day;
+      if (duration <= 0)
+        throw new BadRequestException('Giờ kết thúc chu kỳ phải sau giờ bắt đầu trong ngày');
+      starts.length = 0;
+      ends.length = 0;
+      for (let index = 0; index <= lastDay - firstDay; index++) {
+        starts.push(new Date(from + index * day).toISOString());
+        ends.push(new Date(from + index * day + duration).toISOString());
+      }
+    }
     const note = String(x?.ghi_chu || '').trim(),
       guest = String(x?.ten_khach || '').trim(),
       phone = String(x?.so_dien_thoai || '').replace(/[\s().-]/g, ''),
@@ -643,11 +666,11 @@ export class LichPhongService {
     try {
       const [roomState, payState] = await this.lockStates(c, x);
       const r = await c.query(
-        'INSERT INTO public.chan_lich_phong(phong_id,bat_dau,ket_thuc,ly_do,loai_khoa,co_dinh,ghi_chu,ten_khach,so_dien_thoai,gia_ghi_nhan,trang_thai_phong,trang_thai_thanh_toan) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *',
+        'INSERT INTO public.chan_lich_phong(phong_id,bat_dau,ket_thuc,ly_do,loai_khoa,co_dinh,ghi_chu,ten_khach,so_dien_thoai,gia_ghi_nhan,trang_thai_phong,trang_thai_thanh_toan) SELECT $1,t.bat_dau,t.ket_thuc,$4,$5,$6,$7,$8,$9,$10,$11,$12 FROM unnest($2::timestamptz[],$3::timestamptz[]) AS t(bat_dau,ket_thuc) RETURNING *',
         [
           room,
-          a,
-          b,
+          starts,
+          ends,
           reason,
           kind,
           kind === 'ngay' && x?.co_dinh === true,

@@ -42,4 +42,4 @@ cd ..\trang-web
 npm.cmd run build
 ```
 
-Cần kiểm tra ảnh thực trên Supabase sau khi chạy migration và cấu hình khóa Storage. Không có khóa hoặc DB thực trong môi trường kiểm tra mã nguồn thì chưa thể xác nhận thao tác đó trên dự án online.
+Cần kiểm tra ảnh thực trên Supabase sau khi chạy migration và cấu hình khóa Storage. Không có khóa hoặc DB thực trong môi trường kiểm tra mã nguồn thì chưa thể xác nhận thao tác đó trên dự án online.
